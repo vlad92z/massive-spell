@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MapLocationId, MapRoadId, MapTravelTarget } from '../types/game';
+import type { MapLocationId, MapRoadId, MapTravelTarget, MonsterId } from '../types/game';
 import {
   completeActiveMapEncounter,
   createForestMapTile,
@@ -17,12 +17,12 @@ import {
 } from './soloMap';
 import { getRegionDefinition } from './regionCatalog';
 
-function initializeCombatOnlyMap() {
+function initializeCombatOnlyMap(monsterId?: MonsterId) {
   const map = initializeSoloMap();
   return {
     ...map,
     availableEventTokenIds: getRegionDefinition('greenwood').eventTokens
-      .filter((token) => token.kind === 'combat')
+      .filter((token) => token.kind === 'combat' && (monsterId === undefined || token.monsterId === monsterId))
       .map((token) => token.id),
   };
 }
@@ -197,7 +197,7 @@ describe('soloMap', () => {
     { roadId: 'bottom-75', tileKey: '0,1', locationId: 'A' },
     { roadId: 'bottom-195', tileKey: '0,1', locationId: 'B' },
   ])('maps start road $roadId to $tileKey location $locationId', ({ roadId, tileKey, locationId }) => {
-    const result = travelWithoutBoss(initializeCombatOnlyMap(), roadTarget(roadId));
+    const result = travelWithoutBoss(initializeCombatOnlyMap('goblin'), roadTarget(roadId));
 
     expect(result.enteredEncounter).toBe(true);
     expect(result.map.playerPosition).toEqual({ tileKey, locationId });

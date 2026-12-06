@@ -3,10 +3,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { setNavigationCallback } from '../systems/gameplayOrchestrator';
 import { subscribeGameplayState } from '../state/stores/gameplayState';
 import { GameContainer } from '../features/gameplay/components/GameContainer';
+import { CombatPreview } from '../features/gameplay/components/CombatPreview';
 import { useArtefactActions, useGameplayActions } from '../hooks/useGameActions';
 import { useGameStarted } from '../hooks/useGameState';
 import { hasSavedSoloState, loadSoloState, clearSoloState, getLongestSoloRun, updateLongestSoloRun } from '../utils/soloPersistence';
@@ -14,9 +15,18 @@ import { ArtefactsView, type ArtefactsViewHandle } from '../components/Artefacts
 import { ClickSoundButton } from '../components/ClickSoundButton';
 import { useClickSound } from '../hooks/useClickSound';
 
-type SoloStartAction = 'back' | 'manage' | 'continue' | 'new';
+type SoloStartAction = 'back' | 'manage' | 'continue' | 'new' | 'preview';
 
 export function SoloStartScreen() {
+  const { search } = useLocation();
+  if (import.meta.env.DEV && new URLSearchParams(search).has('combat-preview')) {
+    return <CombatPreview />;
+  }
+
+  return <AdventureStartScreen />;
+}
+
+function AdventureStartScreen() {
   const navigate = useNavigate();
   const gameStarted = useGameStarted();
   const { startSoloRun, prepareSoloMode, hydrateGameState } = useGameplayActions();
@@ -38,6 +48,7 @@ export function SoloStartScreen() {
     manage: null,
     continue: null,
     new: null,
+    preview: null,
   });
 
   useEffect(() => {
@@ -95,6 +106,10 @@ export function SoloStartScreen() {
     navigate('/');
   }, [navigate]);
 
+  const handlePreview = useCallback(() => {
+    if (import.meta.env.DEV) navigate('/solo?combat-preview');
+  }, [navigate]);
+
   const handleManage = useCallback(() => {
     setShowArtefactsModal(true);
   }, []);
@@ -118,9 +133,8 @@ export function SoloStartScreen() {
       return;
     }
 
-    const order: SoloStartAction[] = hasSavedSoloRun
-      ? ['back', 'continue', 'new', 'manage']
-      : ['back', 'new', 'manage'];
+    const actions: SoloStartAction[] = ['back', 'continue', 'new', 'preview', 'manage'];
+    const order = actions.filter((action) => buttonRefs.current[action]);
 
     const moveSelection = (direction: 'up' | 'down') => {
       if (activeElement === null) {
@@ -152,6 +166,9 @@ export function SoloStartScreen() {
           return;
         case 'new':
           handleStartSolo();
+          return;
+        case 'preview':
+          handlePreview();
           return;
         default:
           return;
@@ -205,7 +222,7 @@ export function SoloStartScreen() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeElement, gameStarted, handleBack, handleContinueSolo, handleManage, handleStartSolo, hasSavedSoloRun, playClickSound, selectAction, showArtefactsModal]);
+  }, [activeElement, gameStarted, handleBack, handleContinueSolo, handleManage, handlePreview, handleStartSolo, hasSavedSoloRun, playClickSound, selectAction, showArtefactsModal]);
 
   if (gameStarted) {
     return <GameContainer/>;
@@ -269,6 +286,19 @@ export function SoloStartScreen() {
               }}
               onPointerDown={() => setActiveElement(null)}
             />
+            {import.meta.env.DEV && (
+              <ClickSoundButton
+                ref={(element) => { buttonRefs.current.preview = element; }}
+                title="Combat Preview"
+                action={handlePreview}
+                className="pixel-button pixel-button--utility"
+                isActive={activeElement === 'preview'}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) setActiveElement('preview');
+                }}
+                onPointerDown={() => setActiveElement(null)}
+              />
+            )}
           </div>
         </div>
 

@@ -64,6 +64,17 @@ Add a temporary dev-only entry to a fixed match inside `/solo`, using the existi
 
 **Pass when** the current Adventure launch works as it did at baseline and the dev entry mounts the fixture. Each later pull request should pass its focused Vitest files, build, and lint. Compare the full suite against the baseline and reconcile replaced combat expectations at cutover. Address still-relevant map regressions before enabling the new flow.
 
+**Preview entry:** Run `npm run dev` and select **Combat Preview** on the Adventure start screen, or open `/solo?combat-preview`. The fixed fixture shares Adventure's layout and has its own data. Run `npx vitest run src/routes/SoloStartScreen.test.tsx` to check the fixture route, next to the regular Adventure launch and production behavior.
+
+**Baseline after fixture cleanup:** 209 passing, 52 failing. Map navigation, persistence, tooltip, artwork, shield, and focused gameplay audio checks pass. Compare full-suite failures by test name until the old combat is retired. Carry forward behavior that belongs in the redesign as its replacement lands.
+
+| Remaining failures | Count | Stage for replacement coverage |
+| --- | ---: | --- |
+| Encounter initialization and gameplay-store rules | 13 | Stages 2, 5, 6, and 8 cover turn flow, effects, and Adventure events. |
+| Separate boards, legacy effects, and rune catalogs | 31 | Stages 3–6 cover shield damage, targeting, triggers, and card definitions. |
+| Scripted monster and Arena catalogues | 5 | Stage 7 covers opponent configuration and Arena presentation. |
+| Add-only victory rewards and the mana artefact | 3 | Stage 8 covers reward swaps and the Greenwood event pool. |
+
 ### 1. Model the shared board and card zones
 
 Introduce the Discipline catalog, card definitions and instances, character roster, each side's health and zones, board dimensions, and match rules. Give both sides the same shape. Keep the run roster independent of match zones. Accept commands through pure rule functions with injectable or seeded random decisions. Derive legal slots and board Power from state. A store action commits the result, and React renders it.

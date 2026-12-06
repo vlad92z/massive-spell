@@ -19,10 +19,11 @@ describe('cardCatalog artwork', () => {
   });
 
   it('gives Barricade its stone sound and forward-and-back stone animation', () => {
-    expect(CARD_DEFINITIONS.Barricade.spellSound).toContain('spell_stone.mp3');
-    expect(CARD_DEFINITIONS.Barricade.spellAnimation.frames).toHaveLength(9);
-    expect(CARD_DEFINITIONS.Barricade.spellAnimation.frames[0]).toBe(CARD_DEFINITIONS.Barricade.spellAnimation.frames[8]);
-    expect(CARD_DEFINITIONS.Barricade.spellAnimation.frames[4]).not.toBe(CARD_DEFINITIONS.Barricade.spellAnimation.frames[0]);
+    const { spellSound, spellAnimation: { frames } } = CARD_DEFINITIONS.Barricade;
+    expect(spellSound).toContain('spell_stone.mp3');
+    expect(frames.map((frame) => frame.split('/').at(-1))).toEqual(
+      [1, 2, 3, 4, 5, 5, 5, 4, 3, 2, 1].map((frame) => `orb_stone_${frame}.png`),
+    );
   });
 
   it('gives Void Tendrils its dedicated void blast sound', () => {

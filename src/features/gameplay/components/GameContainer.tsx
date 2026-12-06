@@ -2,7 +2,7 @@
  * GameContainer - shared logic and layout shell for the solo board
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { RuneZoneOverlay } from './DeckOverlay';
 import { SettingsOverlay } from '../../../components/SettingsOverlay';
 import { useGameplayActions } from '../../../hooks/useGameActions';
@@ -18,7 +18,7 @@ import { useRuneSound } from '../../../hooks/useRuneSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import type { RuneSoundSignals } from '../../../types/game';
 import { SoloGameView } from './SoloGameBoard';
-import { computeBoardScale, SCALING_CONFIG } from '../../../utils/boardScaling';
+import { AdventureShell } from './AdventureShell';
 import { SoloMapView } from './map/SoloMapView';
 
 export function GameContainer() {
@@ -35,26 +35,6 @@ export function GameContainer() {
   const previousEnemyAttackSoundSignalRef = useRef(enemyAttackSoundSignal);
   const previousShieldSoundSignalRef = useRef(shieldSoundSignal);
   const hiddenWallSlots = useMemo(() => new Set<string>(), []);
-
-  const [boardScale, setBoardScale] = useState(() => {
-    if (typeof window === 'undefined') {
-      return 1;
-    }
-    return computeBoardScale(window.innerWidth, window.innerHeight);
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const handleResize = () => {
-      setBoardScale(computeBoardScale(window.innerWidth, window.innerHeight));
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   useEffect(() => {
     Object.entries(runeSoundSignals).forEach(([soundUrl, signal]) => {
@@ -87,38 +67,16 @@ export function GameContainer() {
     previousShieldSoundSignalRef.current = shieldSoundSignal;
   }, [playShieldSound, shieldSoundSignal]);
 
-  const scaledBoardWidth = SCALING_CONFIG.baseWidth * boardScale;
-  const scaledBoardHeight = SCALING_CONFIG.baseHeight * boardScale;
-
   return (
-    <div
-      className="pixel-screen relative box-border flex min-h-screen w-full items-center justify-center"
-    >
-      <div className="relative" style={{ width: `${scaledBoardWidth}px`, height: `${scaledBoardHeight}px` }}>
-        <div
-          className="pixel-game-shell absolute left-0 top-0 flex origin-top-left flex-col overflow-hidden"
-          style={{
-            width: `${SCALING_CONFIG.baseWidth}px`,
-            height: `${SCALING_CONFIG.baseHeight}px`,
-            transform: `scale(${boardScale})`,
-            transformOrigin: 'top left',
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {soloPhase === 'map'
-            ? <SoloMapView />
-            : (
-              <SoloGameView
-                hiddenWallSlots={hiddenWallSlots}
-              />
-            )}
-        </div>
-      </div>
-
-      {activeRuneZoneOverlay && (<RuneZoneOverlay zone={activeRuneZoneOverlay} />)}
-      {showSettingsOverlay && (
-        <SettingsOverlay onQuitRun={returnToStartScreen} />
+    <AdventureShell
+      overlays={(
+        <>
+          {activeRuneZoneOverlay && <RuneZoneOverlay zone={activeRuneZoneOverlay} />}
+          {showSettingsOverlay && <SettingsOverlay onQuitRun={returnToStartScreen} />}
+        </>
       )}
-    </div>
+    >
+      {soloPhase === 'map' ? <SoloMapView /> : <SoloGameView hiddenWallSlots={hiddenWallSlots} />}
+    </AdventureShell>
   );
-};
+}
