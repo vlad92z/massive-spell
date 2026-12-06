@@ -54,11 +54,7 @@ describe('Adventure combat preview entry', () => {
     const { match, dispatch } = store.getState();
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
-    const state = store.getState();
-    const board = state.match.board.map((cells) => cells.map((card) => (
-      card && state.match.cards[card.cardId].owner === 'opponent' ? { ...card, shield: 2 } : card
-    )));
-    const renderStore = createStore(() => ({ ...state, match: { ...state.match, board } }));
+    const renderStore = createStore(() => store.getState());
     vi.spyOn(combatPreviewStore, 'createCombatPreviewStore').mockReturnValue(renderStore);
 
     const html = renderSoloRoute('/solo?combat-preview');
@@ -75,6 +71,21 @@ describe('Adventure combat preview entry', () => {
     expect(opponentCell).toContain('>S</span>2');
   });
 
+  it('renders the shield absorption and break under the attack that caused them', () => {
+    vi.stubEnv('DEV', true);
+    const store = combatPreviewStore.createCombatPreviewStore();
+    const { match, dispatch } = store.getState();
+    dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
+    dispatch({ type: 'end-turn', seat: 'player' });
+    dispatch({ type: 'end-turn', seat: 'player' });
+    vi.spyOn(combatPreviewStore, 'createCombatPreviewStore').mockReturnValue(createStore(() => store.getState()));
+
+    const html = renderSoloRoute('/solo?combat-preview');
+    expect(html).toContain('Turn 3 · Arcane Apprentice · End Turn');
+    expect(html).toContain('Attacked Goblin with 3 Power.');
+    expect(html).toMatch(/Rimeguard \(R1 C2\) absorbed 2 damage.*Rimeguard \(R1 C3\) absorbed 1 damage.*Rimeguard \(R1 C2\) went to discard/);
+  });
+
   it('renders the result and replay control after a complete preview match', () => {
     vi.stubEnv('DEV', true);
     const store = combatPreviewStore.createCombatPreviewStore();
@@ -89,7 +100,7 @@ describe('Adventure combat preview entry', () => {
     expect(html).toContain('Defeat');
     expect(html).toContain('0 HP');
     expect(html).toContain('Play Again');
-    expect(html).not.toContain('End Turn');
+    expect(html).not.toContain('>End Turn</button>');
   });
 
   it('loads the normal Adventure launch for the preview URL in production', () => {

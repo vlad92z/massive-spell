@@ -7,7 +7,7 @@ export const PREVIEW_COMBAT_CATALOG = {
   disciplines: STARTER_DISCIPLINES,
   cards: {
     cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 3, shield: 0 },
-    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 1, shield: 0 },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 1, shield: 2 },
     gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0 },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 2, shield: 0 },
     sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 2, shield: 0 },

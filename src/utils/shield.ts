@@ -1,5 +1,27 @@
 import type { Rune, ScoringWall, WallPosition } from '../types/game';
+import type { CombatLogEvent, MatchSeat, SharedMatch } from '../types/sharedCombat';
 import { removeRuneAtPosition } from './runeRemoval';
+
+export function allocateSharedBoardShields(match: SharedMatch, defender: MatchSeat, damage: number) {
+  let remainingDamage = Math.max(0, damage);
+  const absorptions: Extract<CombatLogEvent, { type: 'shield-absorbed' }>[] = [];
+
+  for (let row = 0; row < match.board.length && remainingDamage > 0; row += 1) {
+    const cells = match.board[row];
+    for (let column = 0; column < cells.length && remainingDamage > 0; column += 1) {
+      const card = cells[column];
+      if (!card || card.shield <= 0 || match.cards[card.cardId].owner !== defender) continue;
+
+      const amount = Math.min(card.shield, remainingDamage);
+      remainingDamage -= amount;
+      absorptions.push({
+        type: 'shield-absorbed', cardId: card.cardId, position: { row, column }, amount, shieldLeft: card.shield - amount,
+      });
+    }
+  }
+
+  return { absorptions, remainingDamage };
+}
 
 export interface ShieldDamageResult {
   wall: ScoringWall;

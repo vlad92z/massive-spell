@@ -5,6 +5,10 @@ import type { CombatCatalog } from '../../../types/sharedCombat';
 import { CARD_DEFINITIONS } from '../../../utils/cardCatalog';
 import { createCombatPreviewStore, PREVIEW_COMBAT_CATALOG } from '../../../state/stores/combatPreviewStore';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
+import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
+import { useShieldSound } from '../../../hooks/useShieldSound';
+import { useRuneSound } from '../../../hooks/useRuneSound';
+import { CombatLog } from './CombatLog';
 import { EndTurnControl } from './EndTurnButton';
 import { CardView } from './Player/CardView';
 
@@ -51,6 +55,10 @@ export function CombatPreview() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const boardRef = useRef<HTMLTableElement>(null);
   const turnControlRef = useRef<HTMLDivElement>(null);
+  const playedLogEntries = useRef(match.combatLog.length);
+  const playAttackSound = useEnemyAttackSound();
+  const playShieldSound = useShieldSound();
+  const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
   const legalPositions = selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId) : [];
   const round = Math.ceil((match.completedTurns + (match.result ? 0 : 1)) / 2);
@@ -59,6 +67,28 @@ export function CombatPreview() {
   useEffect(() => {
     if (selectedCardId) boardRef.current?.querySelector('button')?.focus();
   }, [selectedCardId]);
+
+  useEffect(() => {
+    const newEntries = match.combatLog.slice(playedLogEntries.current);
+    playedLogEntries.current = match.combatLog.length;
+    for (const { events } of newEntries) {
+      if (events.some((event) => event.type === 'health-damaged')) playAttackSound();
+      else if (events.some((event) => event.type === 'shield-absorbed')) playShieldSound();
+
+      for (const event of events) {
+        if (event.type === 'card-played') {
+          playRuneSound(cardArt[match.cards[event.cardId].definitionId].spellSound);
+        }
+        if (event.type === 'shield-absorbed' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const { row, column } = event.position;
+          boardRef.current?.rows[row]?.cells[column]?.animate?.(
+            [{ filter: 'brightness(1.8)', outline: '3px solid #9ed9f5' }, { filter: 'brightness(1)', outline: '3px solid transparent' }],
+            380,
+          );
+        }
+      }
+    }
+  }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
 
   return (
     <main className="flex h-full flex-col gap-3 px-8 py-6 text-[#fff8d8]">
@@ -83,55 +113,58 @@ export function CombatPreview() {
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
-      <table ref={boardRef} aria-label="Shared board" className="mx-auto table-fixed border-separate border-spacing-1.5">
-        <tbody>
-          {match.board.map((cells, row) => (
-            <tr key={row}>
-              {cells.map((cell, column) => {
-                const legal = legalPositions.some((position) => position.row === row && position.column === column);
-                const instance = cell ? match.cards[cell.cardId] : null;
-                const card = instance ? cardDefinitions[instance.definitionId] : null;
-                const isPlayerCard = instance?.owner === 'player';
-                const label = card && cell
-                  ? `${isPlayerCard ? 'Player' : 'Opponent'} card, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
-                  : 'Empty square';
-                return (
-                  <td key={column} aria-label={label} className="p-0">
-                    <div className={`relative size-20 border-[3px] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
-                      {card && cell && (
-                        <>
-                          <img src={cardArt[card.id].cardImageSrc} alt={card.name} className="block size-full object-cover [image-rendering:pixelated]" />
-                          <div aria-hidden="true" className="absolute inset-x-1 bottom-1 flex items-end justify-between gap-0.5">
-                            <span className={`${boardStatBadge} text-[#f2c14e]`}><span className="text-[8px]">P</span>{cell.power}</span>
-                            {cell.shield > 0 && (
-                              <span className={`${boardStatBadge} text-[#9ed9f5]`}><span className="text-[8px]">S</span>{cell.shield}</span>
-                            )}
-                          </div>
-                        </>
-                      )}
-                      {legal && selectedCardId && (
-                        <button
-                          type="button"
-                          className="pixel-button pixel-button--utility absolute inset-0"
-                          aria-label={`Place at row ${row + 1}, column ${column + 1}`}
-                          onKeyDown={(event) => moveBoardFocus(event, row, column)}
-                          onClick={() => {
-                            dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position: { row, column } });
-                            setSelectedCardId(null);
-                            turnControlRef.current?.querySelector('button')?.focus();
-                          }}
-                        >
-                          +
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-5">
+        <table ref={boardRef} aria-label="Shared board" className="col-start-2 table-fixed border-separate border-spacing-1.5">
+          <tbody>
+            {match.board.map((cells, row) => (
+              <tr key={row}>
+                {cells.map((cell, column) => {
+                  const legal = legalPositions.some((position) => position.row === row && position.column === column);
+                  const instance = cell ? match.cards[cell.cardId] : null;
+                  const card = instance ? cardDefinitions[instance.definitionId] : null;
+                  const isPlayerCard = instance?.owner === 'player';
+                  const label = card && cell
+                    ? `${isPlayerCard ? 'Player' : 'Opponent'} card, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
+                    : 'Empty square';
+                  return (
+                    <td key={column} aria-label={label} className="p-0">
+                      <div className={`relative size-20 border-[3px] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
+                        {card && cell && (
+                          <>
+                            <img src={cardArt[card.id].cardImageSrc} alt={card.name} className="block size-full object-cover [image-rendering:pixelated]" />
+                            <div aria-hidden="true" className="absolute inset-x-1 bottom-1 flex items-end justify-between gap-0.5">
+                              <span className={`${boardStatBadge} text-[#f2c14e]`}><span className="text-[8px]">P</span>{cell.power}</span>
+                              {cell.shield > 0 && (
+                                <span className={`${boardStatBadge} text-[#9ed9f5]`}><span className="text-[8px]">S</span>{cell.shield}</span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        {legal && selectedCardId && (
+                          <button
+                            type="button"
+                            className="pixel-button pixel-button--utility absolute inset-0"
+                            aria-label={`Place at row ${row + 1}, column ${column + 1}`}
+                            onKeyDown={(event) => moveBoardFocus(event, row, column)}
+                            onClick={() => {
+                              dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position: { row, column } });
+                              setSelectedCardId(null);
+                              turnControlRef.current?.querySelector('button')?.focus();
+                            }}
+                          >
+                            +
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <CombatLog match={match} catalog={PREVIEW_COMBAT_CATALOG} />
+      </div>
       <ul aria-label="Player hand" className="flex min-h-54 justify-center gap-4">
         {player.hand.map((cardId) => {
           const card = cardDefinitions[match.cards[cardId].definitionId];
@@ -155,7 +188,10 @@ export function CombatPreview() {
       </ul>
       <div ref={turnControlRef} className="flex justify-center">
         {match.result ? (
-          <button type="button" className="pixel-button pixel-button--utility" onClick={() => setStore(createCombatPreviewStore())}>
+          <button type="button" className="pixel-button pixel-button--utility" onClick={() => {
+            playedLogEntries.current = 0;
+            setStore(createCombatPreviewStore());
+          }}>
             Play Again
           </button>
         ) : (

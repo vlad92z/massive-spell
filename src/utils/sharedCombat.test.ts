@@ -225,3 +225,45 @@ describe('plain match turns', () => {
     expect(getLegalPlacementPositions(result, 'player', result.sides.player.hand[0])).toEqual([]);
   });
 });
+
+describe('shared combat shield damage and log', () => {
+  it.each([
+    { power: 4, damage: 0, lastShield: 1, removed: 1 },
+    { power: 6, damage: 1, lastShield: 0, removed: 2 },
+  ])('allocates $power damage in board order before hitting health', ({ power, damage, lastShield, removed }) => {
+    const initial = createSharedMatch(entries, catalog, () => 0.99);
+    const attackerPosition = { row: 0, column: 1 };
+    const [attacker] = initial.sides.player.hand;
+    const playerPlaced = placeMatchCard(initial, { seat: 'player', cardId: attacker, position: attackerPosition }, catalog);
+    let opponentTurn = endTurn(playerPlaced);
+    const [first, last] = opponentTurn.sides.opponent.hand;
+    const firstPosition = { row: 0, column: 0 };
+    const lastPosition = { row: 1, column: 0 };
+    opponentTurn = placeMatchCard(opponentTurn, { seat: 'opponent', cardId: first, position: firstPosition }, catalog);
+    opponentTurn = placeMatchCard(opponentTurn, { seat: 'opponent', cardId: last, position: lastPosition }, catalog);
+    const next = endTurn(opponentTurn);
+    const board = next.board.map((row) => [...row]);
+    board[0][1] = { cardId: attacker, power, shield: 7 };
+    board[1][0] = { ...board[1][0]!, shield: 3 };
+
+    const attacked = endTurn({ ...next, board });
+    expect(attacked.sides.opponent.health).toBe(initial.sides.opponent.health - damage);
+    expect(attacked.board[0][0]).toBeNull();
+    expect(attacked.board[0][1]).toEqual({ cardId: attacker, power, shield: 7 });
+    expect(attacked.board[1][0]).toEqual(lastShield ? { cardId: last, power: 1, shield: lastShield } : null);
+    expect(attacked.sides.opponent.discardPile).toEqual([first, last].slice(0, removed));
+    expect(board[0][0]?.shield).toBe(2);
+    expect(board[1][0]?.shield).toBe(3);
+    expectOneZonePerCard(attacked);
+    expect(attacked.combatLog.at(-1)).toEqual({
+      turn: 3, seat: 'player', action: 'end-turn', events: [
+        { type: 'attack-committed', defender: 'opponent', power },
+        { type: 'shield-absorbed', cardId: first, position: firstPosition, amount: 2, shieldLeft: 0 },
+        { type: 'shield-absorbed', cardId: last, position: lastPosition, amount: 3 - lastShield, shieldLeft: lastShield },
+        { type: 'card-removed', cardId: first, position: firstPosition, reason: 'shield-break' },
+        ...(removed === 2 ? [{ type: 'card-removed', cardId: last, position: lastPosition, reason: 'shield-break' }] : []),
+        ...(damage ? [{ type: 'health-damaged', defender: 'opponent', amount: damage, healthLeft: 9 }] : []),
+      ],
+    });
+  });
+});

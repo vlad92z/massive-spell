@@ -1,7 +1,8 @@
 import type {
-  BoardPosition, CombatCatalog, MatchCard, MatchCommand, MatchEntry, MatchRules, MatchSeat, MatchSide,
+  BoardPosition, CombatCatalog, CombatLogEvent, MatchCard, MatchCommand, MatchEntry, MatchResult, MatchRules, MatchSeat, MatchSide,
   PlaceCardCommand, SharedMatch,
 } from '../types/sharedCombat';
+import { allocateSharedBoardShields } from './shield';
 
 export const DEFAULT_MATCH_RULES: Readonly<MatchRules> = {
   rows: 4,
@@ -110,6 +111,7 @@ export function createSharedMatch(
     activeSeat: rules.firstSeat,
     completedTurns: 0,
     result: null,
+    combatLog: [],
     sides,
     cards: Object.fromEntries([...playerCards, ...opponentCards].map((card) => [card.id, card])),
     board: Array.from({ length: rules.rows }, () => Array.from({ length: rules.columns }, () => null)),
@@ -148,7 +150,39 @@ export function placeMatchCard(match: SharedMatch, { seat, cardId, position }: P
     ...match,
     board,
     sides: { ...match.sides, [seat]: { ...side, hand: side.hand.filter((id) => id !== cardId) } },
+    combatLog: [...match.combatLog, {
+      turn: match.completedTurns + 1, seat, action: 'place-card', events: [{ type: 'card-played', cardId, position }],
+    }],
   };
+}
+
+function resolveSharedMatchDamage(match: SharedMatch, defender: MatchSeat, power: number, events: CombatLogEvent[]) {
+  const { absorptions, remainingDamage } = allocateSharedBoardShields(match, defender, power);
+  events.push(...absorptions);
+
+  const defendingSide = match.sides[defender];
+  const discardPile = [...defendingSide.discardPile];
+  let board = match.board;
+  if (absorptions.length > 0) {
+    const nextBoard = board.map((row) => [...row]);
+    for (const { cardId, position, shieldLeft } of absorptions) {
+      const { row, column } = position;
+      const card = nextBoard[row][column]!;
+      if (shieldLeft > 0) {
+        nextBoard[row][column] = { ...card, shield: shieldLeft };
+      } else {
+        nextBoard[row][column] = null;
+        discardPile.push(cardId);
+        events.push({ type: 'card-removed', cardId, position, reason: 'shield-break' });
+      }
+    }
+    board = nextBoard;
+  }
+
+  const amount = Math.min(defendingSide.health, remainingDamage);
+  const health = defendingSide.health - amount;
+  if (amount > 0) events.push({ type: 'health-damaged', defender, amount, healthLeft: health });
+  return { board, side: { ...defendingSide, health, discardPile } };
 }
 
 function endMatchTurn(match: SharedMatch, seat: MatchSeat, random: () => number): SharedMatch {
@@ -157,18 +191,29 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, random: () => number)
   const defender = seat === 'player' ? 'opponent' : 'player';
   const skipAttack = match.completedTurns === 0 && match.rules.skipOpeningAttack;
   const attackPower = skipAttack ? 0 : getBoardPower(match, seat);
-  const health = Math.max(0, match.sides[defender].health - attackPower);
   const completedTurns = match.completedTurns + 1;
-  const sides = { ...match.sides, [defender]: { ...match.sides[defender], health } };
+  const events: CombatLogEvent[] = [skipAttack
+    ? { type: 'attack-skipped' }
+    : { type: 'attack-committed', defender, power: attackPower }];
+  const { board, side } = resolveSharedMatchDamage(match, defender, attackPower, events);
+  const sides = { ...match.sides, [defender]: side };
 
-  if (health === 0) return { ...match, sides, completedTurns, result: { reason: 'health', winner: seat } };
-  if (completedTurns / 2 >= match.rules.roundLimit) {
+  let result: MatchResult | null = null;
+  if (side.health === 0) {
+    result = { reason: 'health', winner: seat };
+  } else if (completedTurns / 2 >= match.rules.roundLimit) {
     const winner = match.rules.timeoutOutcome === 'draw' ? null : 'opponent';
-    return { ...match, sides, completedTurns, result: { reason: 'timeout', winner } };
+    result = { reason: 'timeout', winner };
   }
 
-  sides[defender] = drawTurnCard(sides[defender], match.rules.handLimit, random);
-  return { ...match, sides, completedTurns, activeSeat: defender };
+  if (result) events.push({ type: 'match-ended', result });
+  else sides[defender] = drawTurnCard(side, match.rules.handLimit, random);
+
+  const activeSeat = result ? seat : defender;
+  return {
+    ...match, board, sides, completedTurns, result, activeSeat,
+    combatLog: [...match.combatLog, { turn: completedTurns, seat, action: 'end-turn', events }],
+  };
 }
 
 export function applyMatchCommand(match: SharedMatch, command: MatchCommand, catalog: CombatCatalog, random: () => number): SharedMatch {

@@ -80,6 +80,7 @@ export interface SharedMatch {
   sides: Readonly<Record<MatchSeat, MatchSide>>;
   cards: Readonly<Record<string, MatchCard>>;
   board: readonly (readonly (PlacedCard | null)[])[];
+  combatLog: readonly CombatLogEntry[];
 }
 
 export type MatchResult =
@@ -95,3 +96,19 @@ export interface PlaceCardCommand {
 export type MatchCommand =
   | ({ type: 'place-card' } & PlaceCardCommand)
   | { type: 'end-turn'; seat: MatchSeat };
+
+export type CombatLogEvent =
+  | { type: 'card-played'; cardId: string; position: BoardPosition }
+  | { type: 'attack-skipped' }
+  | { type: 'attack-committed'; defender: MatchSeat; power: number }
+  | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
+  | { type: 'card-removed'; cardId: string; position: BoardPosition; reason: 'shield-break' }
+  | { type: 'health-damaged'; defender: MatchSeat; amount: number; healthLeft: number }
+  | { type: 'match-ended'; result: MatchResult };
+
+export interface CombatLogEntry {
+  turn: number;
+  seat: MatchSeat;
+  action: MatchCommand['type'];
+  events: readonly CombatLogEvent[];
+}
