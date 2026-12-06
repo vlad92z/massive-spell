@@ -1,0 +1,87 @@
+export type MatchSeat = 'player' | 'opponent';
+
+export interface Discipline {
+  id: string;
+  name: string;
+}
+
+export interface CombatCardDefinition {
+  id: string;
+  name: string;
+  disciplineId: string;
+  power: number;
+  shield: number;
+}
+
+export interface CombatCatalog {
+  disciplines: readonly Discipline[];
+  cards: Readonly<Record<string, CombatCardDefinition>>;
+}
+
+export interface RosterCard {
+  id: string;
+  definitionId: string;
+}
+
+export interface CharacterRoster {
+  name: string;
+  maxHealth: number;
+  disciplines: readonly { disciplineId: string; cards: readonly RosterCard[] }[];
+}
+
+export interface MatchEntry {
+  roster: CharacterRoster;
+  draftedDisciplines: readonly string[];
+}
+
+export interface MatchRules {
+  rows: number;
+  columns: number;
+  firstSeat: MatchSeat;
+  openingHandSize: number;
+  handLimit: number;
+  skipOpeningAttack: boolean;
+  roundLimit: number;
+  timeoutOutcome: 'defeat' | 'draw';
+}
+
+export interface MatchCard {
+  id: string;
+  definitionId: string;
+  owner: MatchSeat;
+}
+
+export interface MatchSide {
+  name: string;
+  health: number;
+  maxHealth: number;
+  draftedDisciplines: readonly string[];
+  drawPile: readonly string[];
+  hand: readonly string[];
+  discardPile: readonly string[];
+}
+
+export interface PlacedCard {
+  cardId: string;
+  power: number;
+  shield: number;
+}
+
+export interface BoardPosition {
+  row: number;
+  column: number;
+}
+
+export interface SharedMatch {
+  rules: Readonly<MatchRules>;
+  activeSeat: MatchSeat;
+  sides: Readonly<Record<MatchSeat, MatchSide>>;
+  cards: Readonly<Record<string, MatchCard>>;
+  board: readonly (readonly (PlacedCard | null)[])[];
+}
+
+export interface PlaceCardCommand {
+  seat: MatchSeat;
+  cardId: string;
+  position: BoardPosition;
+}
