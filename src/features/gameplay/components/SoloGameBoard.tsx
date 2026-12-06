@@ -16,6 +16,12 @@ import { PlayerPanel } from './PlayerPanel';
 import { EnemySpellBoard } from './EnemySpellBoard';
 import { SoloVictoryModal } from './SoloVictoryModal';
 import { RuneTargetPrompt } from './RuneTargetPrompt';
+import { AdventureShell } from './AdventureShell';
+import { CombatPreview } from './CombatPreview';
+
+export function SoloCombatPreview() {
+  return <AdventureShell><CombatPreview /></AdventureShell>;
+}
 
 interface SoloGameViewProps {
   hiddenWallSlots: Set<string>;

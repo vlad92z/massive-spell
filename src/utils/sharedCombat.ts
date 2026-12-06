@@ -1,5 +1,5 @@
 import type {
-  BoardPosition, CombatCatalog, MatchCard, MatchEntry, MatchRules, MatchSeat, MatchSide,
+  BoardPosition, CombatCatalog, MatchCard, MatchCommand, MatchEntry, MatchRules, MatchSeat, MatchSide,
   PlaceCardCommand, SharedMatch,
 } from '../types/sharedCombat';
 
@@ -46,8 +46,8 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
   return cards;
 }
 
-function shuffleCardIds(cards: readonly MatchCard[], random: () => number): string[] {
-  const ids = cards.map(({ id }) => id);
+function shuffleCardIds(cardIds: readonly string[], random: () => number): string[] {
+  const ids = [...cardIds];
   for (let index = ids.length - 1; index > 0; index -= 1) {
     const roll = random();
     if (!(roll >= 0 && roll < 1)) throw new Error('Random draws must be in [0, 1)');
@@ -55,6 +55,17 @@ function shuffleCardIds(cards: readonly MatchCard[], random: () => number): stri
     [ids[index], ids[otherIndex]] = [ids[otherIndex], ids[index]];
   }
   return ids;
+}
+
+function drawTurnCard(side: MatchSide, handLimit: number, random: () => number): MatchSide {
+  if (side.drawPile.length === 0 && side.discardPile.length === 0) return side;
+
+  const recycle = side.drawPile.length === 0;
+  const [cardId, ...drawPile] = recycle ? shuffleCardIds(side.discardPile, random) : side.drawPile;
+  const discardPile = recycle ? [] : side.discardPile;
+  return side.hand.length < handLimit
+    ? { ...side, drawPile, discardPile, hand: [...side.hand, cardId] }
+    : { ...side, drawPile, discardPile: [...discardPile, cardId] };
 }
 
 function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize: number): MatchSide {
@@ -89,20 +100,25 @@ export function createSharedMatch(
   }
   const playerCards = createMatchCards('player', entries.player, catalog);
   const opponentCards = createMatchCards('opponent', entries.opponent, catalog);
+  const sides = {
+    player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize),
+    opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize),
+  };
+  sides[rules.firstSeat] = drawTurnCard(sides[rules.firstSeat], rules.handLimit, random);
   return {
     rules,
     activeSeat: rules.firstSeat,
-    sides: {
-      player: createSide(entries.player, shuffleCardIds(playerCards, random), rules.openingHandSize),
-      opponent: createSide(entries.opponent, shuffleCardIds(opponentCards, random), rules.openingHandSize),
-    },
+    completedTurns: 0,
+    result: null,
+    sides,
     cards: Object.fromEntries([...playerCards, ...opponentCards].map((card) => [card.id, card])),
     board: Array.from({ length: rules.rows }, () => Array.from({ length: rules.columns }, () => null)),
   };
 }
 
 function canPlayFromHand(match: SharedMatch, seat: MatchSeat, cardId: string): boolean {
-  return match.activeSeat === seat && match.cards[cardId]?.owner === seat && match.sides[seat].hand.includes(cardId);
+  return match.result === null && match.activeSeat === seat
+    && match.cards[cardId]?.owner === seat && match.sides[seat].hand.includes(cardId);
 }
 
 export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, cardId: string): BoardPosition[] {
@@ -133,4 +149,30 @@ export function placeMatchCard(match: SharedMatch, { seat, cardId, position }: P
     board,
     sides: { ...match.sides, [seat]: { ...side, hand: side.hand.filter((id) => id !== cardId) } },
   };
+}
+
+function endMatchTurn(match: SharedMatch, seat: MatchSeat, random: () => number): SharedMatch {
+  if (match.result || match.activeSeat !== seat) return match;
+
+  const defender = seat === 'player' ? 'opponent' : 'player';
+  const skipAttack = match.completedTurns === 0 && match.rules.skipOpeningAttack;
+  const attackPower = skipAttack ? 0 : getBoardPower(match, seat);
+  const health = Math.max(0, match.sides[defender].health - attackPower);
+  const completedTurns = match.completedTurns + 1;
+  const sides = { ...match.sides, [defender]: { ...match.sides[defender], health } };
+
+  if (health === 0) return { ...match, sides, completedTurns, result: { reason: 'health', winner: seat } };
+  if (completedTurns / 2 >= match.rules.roundLimit) {
+    const winner = match.rules.timeoutOutcome === 'draw' ? null : 'opponent';
+    return { ...match, sides, completedTurns, result: { reason: 'timeout', winner } };
+  }
+
+  sides[defender] = drawTurnCard(sides[defender], match.rules.handLimit, random);
+  return { ...match, sides, completedTurns, activeSeat: defender };
+}
+
+export function applyMatchCommand(match: SharedMatch, command: MatchCommand, catalog: CombatCatalog, random: () => number): SharedMatch {
+  return command.type === 'place-card'
+    ? placeMatchCard(match, command, catalog)
+    : endMatchTurn(match, command.seat, random);
 }

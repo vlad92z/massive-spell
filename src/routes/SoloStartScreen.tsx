@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { setNavigationCallback } from '../systems/gameplayOrchestrator';
 import { subscribeGameplayState } from '../state/stores/gameplayState';
 import { GameContainer } from '../features/gameplay/components/GameContainer';
-import { CombatPreview } from '../features/gameplay/components/CombatPreview';
+import { SoloCombatPreview } from '../features/gameplay/components/SoloGameBoard';
 import { useArtefactActions, useGameplayActions } from '../hooks/useGameActions';
 import { useGameStarted } from '../hooks/useGameState';
 import { hasSavedSoloState, loadSoloState, clearSoloState, getLongestSoloRun, updateLongestSoloRun } from '../utils/soloPersistence';
@@ -20,7 +20,7 @@ type SoloStartAction = 'back' | 'manage' | 'continue' | 'new' | 'preview';
 export function SoloStartScreen() {
   const { search } = useLocation();
   if (import.meta.env.DEV && new URLSearchParams(search).has('combat-preview')) {
-    return <CombatPreview />;
+    return <SoloCombatPreview />;
   }
 
   return <AdventureStartScreen />;

@@ -1,13 +1,13 @@
-import { createStore } from 'zustand/vanilla';
-import type { CharacterRoster, CombatCatalog, PlaceCardCommand, SharedMatch } from '../../types/sharedCombat';
-import { createSharedMatch, placeMatchCard } from '../../utils/sharedCombat';
+import type { CharacterRoster, CombatCatalog, MatchCommand, SharedMatch } from '../../types/sharedCombat';
+import { createSharedMatch, getLegalPlacementPositions } from '../../utils/sharedCombat';
 import { STARTER_DISCIPLINES } from '../../utils/sharedCombatCatalog';
+import { createSharedCombatStore } from './gameplayStore';
 
 export const PREVIEW_COMBAT_CATALOG = {
   disciplines: STARTER_DISCIPLINES,
   cards: {
     cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 3, shield: 0 },
-    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 1, shield: 2 },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 1, shield: 0 },
     gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0 },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 2, shield: 0 },
     sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 2, shield: 0 },
@@ -26,20 +26,19 @@ function createPreviewRoster(name: string, maxHealth: number): CharacterRoster {
   };
 }
 
-interface CombatPreviewState {
-  match: SharedMatch;
-  placeCard: (command: PlaceCardCommand) => void;
+function choosePreviewOpponentCommand(match: SharedMatch): MatchCommand {
+  for (const cardId of match.sides.opponent.hand) {
+    const [position] = getLegalPlacementPositions(match, 'opponent', cardId);
+    if (position) return { type: 'place-card', seat: 'opponent', cardId, position };
+  }
+  return { type: 'end-turn', seat: 'opponent' };
 }
 
 export function createCombatPreviewStore() {
-  return createStore<CombatPreviewState>()((set) => ({
-    match: createSharedMatch({
-      player: { roster: createPreviewRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'wind', 'life'] },
-      opponent: { roster: createPreviewRoster('Goblin', 18), draftedDisciplines: ['frost', 'void', 'lightning'] },
-    }, PREVIEW_COMBAT_CATALOG, () => 0.99),
-    placeCard: (command) => set((state) => {
-      const match = placeMatchCard(state.match, command, PREVIEW_COMBAT_CATALOG);
-      return match === state.match ? state : { match };
-    }),
-  }));
+  const random = () => 0.99;
+  const match = createSharedMatch({
+    player: { roster: createPreviewRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'wind', 'life'] },
+    opponent: { roster: createPreviewRoster('Goblin', 18), draftedDisciplines: ['frost', 'void', 'lightning'] },
+  }, PREVIEW_COMBAT_CATALOG, random);
+  return createSharedCombatStore(match, PREVIEW_COMBAT_CATALOG, random, choosePreviewOpponentCommand);
 }

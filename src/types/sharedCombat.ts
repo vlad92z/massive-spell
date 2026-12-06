@@ -75,13 +75,23 @@ export interface BoardPosition {
 export interface SharedMatch {
   rules: Readonly<MatchRules>;
   activeSeat: MatchSeat;
+  completedTurns: number;
+  result: MatchResult | null;
   sides: Readonly<Record<MatchSeat, MatchSide>>;
   cards: Readonly<Record<string, MatchCard>>;
   board: readonly (readonly (PlacedCard | null)[])[];
 }
+
+export type MatchResult =
+  | { reason: 'health'; winner: MatchSeat }
+  | { reason: 'timeout'; winner: 'opponent' | null };
 
 export interface PlaceCardCommand {
   seat: MatchSeat;
   cardId: string;
   position: BoardPosition;
 }
+
+export type MatchCommand =
+  | ({ type: 'place-card' } & PlaceCardCommand)
+  | { type: 'end-turn'; seat: MatchSeat };
