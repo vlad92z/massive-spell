@@ -37,7 +37,7 @@ describe('Adventure combat preview entry', () => {
     vi.stubEnv('DEV', true);
     const loadSave = vi.spyOn(soloPersistence, 'loadSoloState');
 
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
 
     expect(html).toContain('Shared board');
     expect(html.match(/<tr>/g)).toHaveLength(4);
@@ -53,6 +53,19 @@ describe('Adventure combat preview entry', () => {
     expect(loadSave).not.toHaveBeenCalled();
   });
 
+  it('shows the encounter restrictions before dealing a hand or showing the combat board', () => {
+    vi.stubEnv('DEV', true);
+    const html = renderSoloRoute('/solo?combat-preview&encounter=witch');
+    expect(html).toContain('Discipline Draft');
+    expect(html).toContain('Opponent starts with Wind.');
+    expect(html).toContain('You cannot pick Lightning.');
+    expect(html).toContain('aria-label="Wind · Reserved for Witch"');
+    expect(html).toContain('aria-label="Lightning · Blocked by encounter"');
+    expect(html).toContain('Furnace');
+    expect(html).not.toContain('Shared board');
+    expect(html).not.toContain('Start Match');
+  });
+
   it('overlays board stats on square artwork with a distinct border for each owner', () => {
     vi.stubEnv('DEV', true);
     const store = combatPreviewStore.createCombatPreviewStore();
@@ -62,7 +75,7 @@ describe('Adventure combat preview entry', () => {
     const renderStore = createStore(() => store.getState());
     vi.spyOn(combatPreviewStore, 'createCombatPreviewStore').mockReturnValue(renderStore);
 
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
     const playerCell = html.match(/<td aria-label="Player card, Cinder, 3 Power".*?<\/td>/)?.[0];
     const opponentCell = html.match(/<td aria-label="Opponent card, Rimeguard, 1 Power, 2 Shield".*?<\/td>/)?.[0];
     expect(playerCell).toContain('border-[#65baff]');
@@ -85,7 +98,7 @@ describe('Adventure combat preview entry', () => {
     dispatch({ type: 'end-turn', seat: 'player' });
     vi.spyOn(combatPreviewStore, 'createCombatPreviewStore').mockReturnValue(createStore(() => store.getState()));
 
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
     expect(html).toContain('Turn 3 · Arcane Apprentice · End Turn');
     expect(html).toContain('Attacked Goblin with 3 Power.');
     expect(html).toMatch(/Rimeguard \(R1 C2\) absorbed 2 damage.*Rimeguard \(R1 C3\) absorbed 1 damage.*Rimeguard \(R1 C2\) went to discard/);
@@ -108,14 +121,14 @@ describe('Adventure combat preview entry', () => {
     const renderFixture = vi.spyOn(combatPreviewStore, 'createCombatPreviewStore');
     renderFixture.mockReturnValue(createStore(() => store.getState()));
 
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
     expect(html).toContain('Select 1 card to destroy.');
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
 
     dispatch({ type: 'select-target', seat: 'player', position: targets[0] });
     renderFixture.mockReturnValue(createStore(() => store.getState()));
-    const resolved = renderSoloRoute('/solo?combat-preview');
+    const resolved = renderSoloRoute('/solo?combat-preview=fixed');
     expect(resolved).not.toContain('Select 1 card to destroy.');
     expect(resolved).toContain('was destroyed by Scorch.');
     expect(resolved).toContain('title="End turn"');
@@ -131,7 +144,7 @@ describe('Adventure combat preview entry', () => {
     expect(store.getState().match.result).toEqual({ reason: 'health', winner: 'opponent' });
     const finishedStore = createStore(() => store.getState());
     vi.spyOn(combatPreviewStore, 'createCombatPreviewStore').mockReturnValue(finishedStore);
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
     expect(html).toContain('Defeat');
     expect(html).toContain('0 HP');
     expect(html).toContain('Play Again');
@@ -141,7 +154,7 @@ describe('Adventure combat preview entry', () => {
   it('loads the normal Adventure launch for the preview URL in production', () => {
     vi.stubEnv('DEV', false);
 
-    const html = renderSoloRoute('/solo?combat-preview');
+    const html = renderSoloRoute('/solo?combat-preview=fixed');
 
     expect(html).toContain('New Game');
     expect(html).not.toContain('Combat Preview');

@@ -73,13 +73,15 @@ const starterRosterCards: Record<string, readonly (keyof typeof STARTER_COMBAT_C
   lightning: ['spark', 'spark', 'spark', 'arcflash', 'thunderclap'],
 };
 
-export function createStarterRoster(name: string, maxHealth: number): CharacterRoster {
+export function createStarterRoster(
+  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof STARTER_COMBAT_CATALOG.cards)[]>> = {},
+): CharacterRoster {
   return {
     name,
     maxHealth,
     disciplines: STARTER_DISCIPLINES.map(({ id }) => ({
       disciplineId: id,
-      cards: starterRosterCards[id].map((definitionId, index) => ({ id: `${id}-${index + 1}`, definitionId })),
+      cards: (overrides[id] ?? starterRosterCards[id]).map((definitionId, index) => ({ id: `${id}-${index + 1}`, definitionId })),
     })),
   };
 }

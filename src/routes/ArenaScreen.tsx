@@ -94,7 +94,7 @@ export function ArenaScreen() {
                 Arena
               </h1>
               <p className="mt-3 text-[10px] uppercase tracking-[0.1em] text-[#b5d3bd]">
-                Inspect turn cycles and possible loot
+                Inspect Disciplines, draft rules, and possible loot
               </p>
             </div>
             <ClickSoundButton

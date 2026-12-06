@@ -14,13 +14,19 @@ import { hasSavedSoloState, loadSoloState, clearSoloState, getLongestSoloRun, up
 import { ArtefactsView, type ArtefactsViewHandle } from '../components/ArtefactsView';
 import { ClickSoundButton } from '../components/ClickSoundButton';
 import { useClickSound } from '../hooks/useClickSound';
+import type { MonsterId } from '../types/game';
+import { MONSTER_CATALOG } from '../utils/monsterCatalog';
 
 type SoloStartAction = 'back' | 'manage' | 'continue' | 'new' | 'preview';
 
 export function SoloStartScreen() {
   const { search } = useLocation();
-  if (import.meta.env.DEV && new URLSearchParams(search).has('combat-preview')) {
-    return <SoloCombatPreview />;
+  if (import.meta.env.DEV) {
+    const params = new URLSearchParams(search);
+    const preview = params.get('combat-preview');
+    const requestedEncounter = params.get('encounter');
+    const encounter = requestedEncounter && Object.hasOwn(MONSTER_CATALOG, requestedEncounter) ? requestedEncounter as MonsterId : undefined;
+    if (preview !== null) return <SoloCombatPreview fixed={preview === 'fixed'} encounter={encounter} />;
   }
 
   return <AdventureStartScreen />;

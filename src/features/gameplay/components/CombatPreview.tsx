@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from 'zustand';
-import type { BoardPosition, CardTargetFilter, CastEffect, CombatCardDefinition, CombatCatalog } from '../../../types/sharedCombat';
+import type { BoardPosition, CombatCatalog } from '../../../types/sharedCombat';
 import { createCombatPreviewStore, PREVIEW_MATCHUPS, type PreviewMatchup } from '../../../state/stores/combatPreviewStore';
+import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA, STARTER_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
@@ -19,52 +20,6 @@ const playerCardBorder = 'border-[#65baff]';
 const opponentCardBorder = 'border-[#ffa45e]';
 const boardStatBadge = 'flex min-w-6 items-center justify-center gap-0.5 rounded-sm bg-[#141313]/95 px-1 py-0.5 font-pixel text-xs leading-none';
 const cardArt: Record<string, (typeof STARTER_CARD_MEDIA)[keyof typeof STARTER_CARD_MEDIA]> = STARTER_CARD_MEDIA;
-
-function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun = 'card') {
-  const discipline = STARTER_COMBAT_CATALOG.disciplines.find(({ id }) => id === filter.disciplineId)?.name;
-  const bounds = [
-    filter.minPower && `Power ${filter.minPower.inclusive ? '≥' : '>'} ${filter.minPower.value}`,
-    filter.maxPower && `Power ${filter.maxPower.inclusive ? '≤' : '<'} ${filter.maxPower.value}`,
-  ].filter(Boolean).join(', ');
-  return [filter.adjacent && 'adjacent', filter.owner, discipline, `${noun}${bounds ? ` (${bounds})` : ''}`].filter(Boolean).join(' ');
-}
-
-function describeEffect(effect: CastEffect): string {
-  switch (effect.type) {
-    case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power.`;
-    case 'grant-shield': {
-      const target = effect.target === 'self' ? 'this card' : `the ${effect.adjacent ? 'adjacent ' : ''}friendly card with the least Shield`;
-      return `Give ${effect.amount} Shield to ${target}.`;
-    }
-    case 'draw': {
-      const cards = `${effect.amount} ${effect.amount === 1 ? 'card' : 'cards'}`;
-      if (effect.target === 'both') return `Both sides draw ${cards}.`;
-      return effect.target === 'opponent' ? `Opponent draws ${cards}.` : `Draw ${cards}.`;
-    }
-    case 'discard-random':
-      return `${effect.target === 'opponent' ? 'Opponent discards' : 'Discard'} ${effect.amount} random ${effect.amount === 1 ? 'card' : 'cards'}.`;
-    case 'heal': return `Heal ${effect.amount} HP.`;
-    case 'self-damage': return `Take ${effect.amount} damage.`;
-    case 'return': return `Return one ${describeTarget(effect.filter)} to its owner's hand.`;
-    case 'destroy': {
-      const count = effect.selection === 'all' ? 'all' : `${effect.count}${effect.selection === 'random' ? ' random' : ''}`;
-      const noun = effect.selection === 'all' || effect.count !== 1 ? 'cards' : 'card';
-      const target = describeTarget(effect.filter ?? {}, noun);
-      return `Destroy ${count} ${target}.${effect.powerPerDestroyed ? ` +${effect.powerPerDestroyed} Power each.` : ''}`;
-    }
-  }
-}
-
-const passiveLabels = { 'start-turn': 'Start of turn', 'end-turn': 'End of turn', overload: 'Overload' };
-
-function describePreviewCard({ power, shield, consume, cast, passive }: CombatCardDefinition): string {
-  const stats = `${power} Power${shield ? ` · ${shield} Shield` : ''}`;
-  const lines = [stats];
-  if (consume) lines.push(`Consume a ${describeTarget(consume)}. Absorb its Power.`);
-  if (cast) lines.push(describeEffect(cast));
-  if (passive) lines.push(`${passiveLabels[passive.trigger]} · ${describeEffect(passive.effect)}`);
-  return lines.join('\n');
-}
 
 const arrowOffsets: Record<string, readonly [number, number]> = {
   ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
@@ -89,9 +44,12 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-export function CombatPreview() {
+export function CombatPreview({ initialStore, onNewDraft }: {
+  initialStore?: ReturnType<typeof createCombatPreviewStore>;
+  onNewDraft?: () => void;
+}) {
   const [matchup, setMatchup] = useState<PreviewMatchup>('fire-frost');
-  const [store, setStore] = useState(createCombatPreviewStore);
+  const [store, setStore] = useState(() => initialStore ?? createCombatPreviewStore());
   const match = useStore(store, (state) => state.match);
   const dispatch = useStore(store, (state) => state.dispatch);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -102,6 +60,7 @@ export function CombatPreview() {
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
+  const disciplineNames = (ids: readonly string[]) => ids.map((id) => STARTER_COMBAT_CATALOG.disciplines.find((entry) => entry.id === id)?.name ?? id).join(' · ');
   const pendingTarget = match.pendingTarget;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const legalPositions = pendingTarget
@@ -156,13 +115,13 @@ export function CombatPreview() {
     <main className="flex h-full flex-col gap-3 px-8 py-6 text-[#fff8d8]">
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-pixel text-2xl">Combat Preview</h1>
-        <label className="flex items-center gap-2 text-sm">
+        {!onNewDraft && <label className="flex items-center gap-2 text-sm">
           Matchup
           <select value={matchup} onChange={(event) => startMatch(event.currentTarget.value as PreviewMatchup)}
             className="border border-[#7c735a] bg-[#202827] px-2 py-1">
             {Object.entries(PREVIEW_MATCHUPS).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
           </select>
-        </label>
+        </label>}
         <Link to="/solo" replace className="pixel-button pixel-button--utility pixel-button--compact w-auto">
           Back to Adventure
         </Link>
@@ -175,10 +134,12 @@ export function CombatPreview() {
       <div className="flex justify-between gap-8">
         <section aria-label="Player" className="pixel-panel px-4 py-3">
           <h2 className="font-pixel">{player.name}</h2>
+          {onNewDraft && <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>}
           <p>{player.health} HP · {getBoardPower(match, 'player')} Board Power</p>
         </section>
         <section aria-label="Opponent" className="pixel-panel px-4 py-3 text-right">
           <h2 className="font-pixel">{opponent.name}</h2>
+          {onNewDraft && <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>}
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
@@ -245,7 +206,7 @@ export function CombatPreview() {
                 title={card.name}
                 imageSrc={art.cardImageSrc}
                 runeTypes={[...art.runeTypes]}
-                description={describePreviewCard(card)}
+                description={describeSharedCombatCard(card)}
                 size="compact"
                 className={playerCardBorder}
                 disabled={match.result !== null || pendingTarget !== null}
@@ -258,7 +219,7 @@ export function CombatPreview() {
       </ul>
       <div ref={turnControlRef} className="flex justify-center">
         {match.result ? (
-          <button type="button" className="pixel-button pixel-button--utility" onClick={() => startMatch(matchup)}>
+          <button type="button" className="pixel-button pixel-button--utility" onClick={onNewDraft ?? (() => startMatch(matchup))}>
             Play Again
           </button>
         ) : (

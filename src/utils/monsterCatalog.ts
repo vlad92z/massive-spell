@@ -5,6 +5,18 @@ import witchImageSrc from '../assets/enemies/witch.png';
 import shadeImageSrc from '../assets/enemies/shade.png';
 import type { MonsterId } from '../types/game';
 import type { CardName } from './cardCatalog';
+import type { DraftOverrides } from './disciplineDraft';
+import type { STARTER_COMBAT_CATALOG } from './sharedCombatCatalog';
+
+type StarterCardId = keyof typeof STARTER_COMBAT_CATALOG.cards;
+
+export interface SharedMonsterLoadout {
+  difficulty: 'introductory' | 'standard' | 'advanced' | 'boss';
+  preferredDisciplines: readonly string[];
+  rosterOverrides?: Readonly<Record<string, readonly StarterCardId[]>>;
+  draftOverrides?: DraftOverrides;
+  lootCardIds?: readonly StarterCardId[];
+}
 
 export interface MonsterTurnCard {
   idSuffix: string;
@@ -21,6 +33,7 @@ export interface MonsterDefinition {
   arcaneDustRewardRange: readonly [minimum: number, maximum: number];
   rewardCardNames: readonly CardName[];
   turnCycle: readonly (readonly MonsterTurnCard[])[];
+  sharedCombat: SharedMonsterLoadout;
 }
 
 export const MONSTER_CATALOG = {
@@ -30,6 +43,7 @@ export const MONSTER_CATALOG = {
     imageSrc: goblinImageSrc,
     isBoss: false,
     maxHealth: 18,
+    sharedCombat: { difficulty: 'introductory', preferredDisciplines: ['frost', 'life', 'void'] },
     arcaneDustRewardRange: [4, 7],
     rewardCardNames: ['ThrowRock', 'Hide', 'Scorch', 'Heal'],
     turnCycle: [[
@@ -44,6 +58,10 @@ export const MONSTER_CATALOG = {
     imageSrc: witchImageSrc,
     isBoss: false,
     maxHealth: 15,
+    sharedCombat: {
+      difficulty: 'standard', preferredDisciplines: ['wind', 'lightning', 'life'],
+      draftOverrides: { forced: { opponent: ['wind'] }, blocked: { player: ['lightning'] } },
+    },
     arcaneDustRewardRange: [4, 7],
     rewardCardNames: ['LightningBolt', 'AmplifyMagic', 'Heal'],
     turnCycle: [
@@ -66,6 +84,11 @@ export const MONSTER_CATALOG = {
     imageSrc: shadeImageSrc,
     isBoss: false,
     maxHealth: 28,
+    sharedCombat: {
+      difficulty: 'advanced', preferredDisciplines: ['void', 'fire', 'wind'],
+      rosterOverrides: { void: ['void-shard', 'void-shard', 'hollow-grasp', 'unmake', 'unmake'] },
+      lootCardIds: ['void-shard', 'hollow-grasp', 'unmake'],
+    },
     arcaneDustRewardRange: [4, 7],
     rewardCardNames: ['ShadowBolt', 'VoidTendrils', 'Heal'],
     turnCycle: [[
@@ -79,6 +102,12 @@ export const MONSTER_CATALOG = {
     imageSrc: golemImageSrc,
     isBoss: true,
     maxHealth: 50,
+    sharedCombat: {
+      difficulty: 'boss', preferredDisciplines: ['frost', 'life', 'lightning'],
+      rosterOverrides: { frost: ['rimeguard', 'rimeguard', 'icebound', 'icebound', 'thaw'] },
+      draftOverrides: { forced: { opponent: ['frost'] }, blocked: { player: ['life'] } },
+      lootCardIds: [],
+    },
     arcaneDustRewardRange: [0, 0],
     rewardCardNames: [],
     turnCycle: [

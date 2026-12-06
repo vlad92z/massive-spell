@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useClickSound } from '../../../hooks/useClickSound';
-import type { Rune } from '../../../types/game';
+import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { ArenaMonsterDetails } from '../../../utils/arenaCatalog';
-import { buildRuneTooltipCards } from '../../../utils/tooltipCards';
+import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
+import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
+import { STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
 import { CardView } from '../../gameplay/components/Player/CardView';
 
 interface ArenaEnemyOverlayProps {
@@ -10,27 +12,22 @@ interface ArenaEnemyOverlayProps {
   onClose: () => void;
 }
 
-interface ArenaRuneRowProps {
-  runes: Rune[];
-}
-
-function ArenaRuneRow({ runes }: ArenaRuneRowProps) {
-  const cards = buildRuneTooltipCards(runes);
-
+function ArenaRuneRow({ cards }: { cards: CombatCardDefinition[] }) {
   return (
     <div className="flex min-w-max gap-3 pb-2">
-      {cards.map((card) => (
-        <CardView
-          key={card.id}
-          title={card.title}
-          imageSrc={card.imageSrc}
-          manaCost={card.manaCost}
-          description={card.description}
-          runeTypes={card.runeTypes}
-          variant={card.variant}
-          size="compact"
-        />
-      ))}
+      {cards.map((card, index) => {
+        const art = STARTER_CARD_MEDIA[card.id as keyof typeof STARTER_CARD_MEDIA];
+        return (
+          <CardView
+            key={`${card.id}-${index}`}
+            title={card.name}
+            imageSrc={art.cardImageSrc}
+            description={describeSharedCombatCard(card)}
+            runeTypes={[...art.runeTypes]}
+            size="compact"
+          />
+        );
+      })}
     </div>
   );
 }
@@ -124,7 +121,7 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
                 {details.monster.name}
               </h2>
               <p className="mt-3 text-[10px] uppercase tracking-[0.12em] text-[#b5d3bd]">
-                Turn cycle repeats after Turn {details.turns.length}
+                {details.monster.maxHealth} HP · {details.monster.sharedCombat.difficulty}
               </p>
             </div>
             <button
@@ -138,19 +135,17 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
           </header>
 
           <div className="min-h-0 flex-1 space-y-7 overflow-y-auto pr-2 pt-6">
-            <section aria-labelledby={`${titleId}-turns`}>
-              <h3 id={`${titleId}-turns`} className="mb-4 text-sm uppercase tracking-[0.18em] text-[#fff8d8]">
-                Turn Cards
-              </h3>
+            <section aria-labelledby={`${titleId}-roster`}>
+              <h3 id={`${titleId}-roster`} className="mb-4 text-sm uppercase tracking-[0.18em] text-[#fff8d8]">Discipline Roster</h3>
+              <p className="mb-2 text-xs">Preferred picks · {details.monster.sharedCombat.preferredDisciplines.map(disciplineName).join(', ')}</p>
+              <ul className="mb-4 space-y-1 text-xs text-[#f2c14e]">
+                {describeDraftRestrictions(details.monster.sharedCombat.draftOverrides).map((text) => <li key={text}>{text}</li>)}
+              </ul>
               <div className="space-y-5">
-                {details.turns.map((turn, turnIndex) => (
-                  <div key={turnIndex} className="pixel-game-panel-inset p-4">
-                    <h4 className="mb-3 text-xs uppercase tracking-[0.16em] text-[#f2c14e]">
-                      Turn {turnIndex + 1}
-                    </h4>
-                    <div className="overflow-x-auto">
-                      <ArenaRuneRow runes={turn} />
-                    </div>
+                {details.roster.map(({ discipline, cards }) => (
+                  <div key={discipline} className="pixel-game-panel-inset p-4">
+                    <h4 className="mb-3 text-xs uppercase tracking-[0.16em] text-[#f2c14e]">{discipline}</h4>
+                    <div className="overflow-x-auto"><ArenaRuneRow cards={cards} /></div>
                   </div>
                 ))}
               </div>
@@ -160,9 +155,11 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
               <h3 id={`${titleId}-loot`} className="mb-4 text-sm uppercase tracking-[0.18em] text-[#fff8d8]">
                 Possible Loot
               </h3>
-              {details.loot.length > 0 ? (
+              {details.loot === null ? (
+                <p className="text-xs">One reward option from each Discipline you drafted.</p>
+              ) : details.loot.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <ArenaRuneRow runes={details.loot} />
+                  <ArenaRuneRow cards={details.loot} />
                 </div>
               ) : (
                 <div className="pixel-game-panel-inset border-dashed px-6 py-8 text-center text-xs uppercase tracking-[0.14em] text-[#b5d3bd]">

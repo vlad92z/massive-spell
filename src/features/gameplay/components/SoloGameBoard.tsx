@@ -3,7 +3,7 @@
  */
 
 import { memo, useCallback, useState } from 'react';
-import type { Rune } from '../../../types/game';
+import type { MonsterId, Rune } from '../../../types/game';
 import { SoloGameOverModal } from './SoloGameOverModal';
 import { DeckDraftingModal } from './DeckDraftingModal';
 import { GameMetadataView } from './Center/GameMetadataView';
@@ -18,9 +18,10 @@ import { SoloVictoryModal } from './SoloVictoryModal';
 import { RuneTargetPrompt } from './RuneTargetPrompt';
 import { AdventureShell } from './AdventureShell';
 import { CombatPreview } from './CombatPreview';
+import { CombatPreviewDraft } from './CombatPreviewDraft';
 
-export function SoloCombatPreview() {
-  return <AdventureShell><CombatPreview /></AdventureShell>;
+export function SoloCombatPreview({ fixed, encounter }: { fixed: boolean; encounter?: MonsterId }) {
+  return <AdventureShell>{fixed ? <CombatPreview /> : <CombatPreviewDraft initialEncounter={encounter} />}</AdventureShell>;
 }
 
 interface SoloGameViewProps {

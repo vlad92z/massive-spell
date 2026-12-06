@@ -64,7 +64,7 @@ Add a temporary dev-only entry to a fixed match inside `/solo`, using the existi
 
 **Pass when** the current Adventure launch works as it did at baseline and the dev entry mounts the fixture. Each later pull request should pass its focused Vitest files, build, and lint. Compare the full suite against the baseline and reconcile replaced combat expectations at cutover. Address still-relevant map regressions before enabling the new flow.
 
-**Preview entry:** Run `npm run dev` and select **Combat Preview** on the Adventure start screen, or open `/solo?combat-preview`. The fixed fixture shares Adventure's layout and has its own data. Run `npx vitest run src/routes/SoloStartScreen.test.tsx` to check the fixture route, next to the regular Adventure launch and production behavior.
+**Preview entry:** Run `npm run dev` and select **Combat Preview** on the Adventure start screen, or open `/solo?combat-preview`. The preview opens with the Discipline draft. Use `/solo?combat-preview&encounter=witch` to inspect a restricted draft, or `/solo?combat-preview=fixed` for the fixed matchups. Run `npx vitest run src/routes/SoloStartScreen.test.tsx` to check the preview alongside the regular Adventure launch and production behavior.
 
 **Baseline after fixture cleanup:** 209 passing, 52 failing. Map navigation, persistence, tooltip, artwork, shield, and focused gameplay audio checks pass. Compare full-suite failures by test name until the old combat is retired. Carry forward behavior that belongs in the redesign as its replacement lands.
 
