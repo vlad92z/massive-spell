@@ -25,7 +25,17 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
     case 'no-destroy-targets':
       return `${cardName} had no eligible Destroy targets.`;
     case 'no-effect-targets':
-      return `${cardName} had no eligible Shield targets.`;
+      return `${cardName} had no eligible ${event.effect === 'return' ? 'Return' : 'Shield'} targets.`;
+    case 'cards-drawn':
+      return `${match.sides[event.seat].name} drew ${event.amount} ${event.amount === 1 ? 'card' : 'cards'}${event.overflow ? ` · ${event.overflow} sent to discard` : ''}.`;
+    case 'cards-discarded':
+      return `${match.sides[event.seat].name} discarded ${event.amount} ${event.amount === 1 ? 'card' : 'cards'}.`;
+    case 'card-returned':
+      return `${cardName} (${square}) returned to ${match.sides[event.owner].name}’s ${event.destination === 'hand' ? 'hand' : 'discard because their hand was full'}.`;
+    case 'self-damage-committed':
+      return `${match.sides[event.seat].name} took a ${event.amount}-damage self-hit.`;
+    case 'health-healed':
+      return `${match.sides[event.seat].name} healed ${event.amount} HP · ${event.healthLeft} HP now.`;
     case 'health-damaged':
       return `${match.sides[event.defender].name} took ${event.amount} HP damage · ${event.healthLeft} HP left.`;
     case 'match-ended': {

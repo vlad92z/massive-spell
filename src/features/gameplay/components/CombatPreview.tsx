@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from 'zustand';
 import type { BoardPosition, CardTargetFilter, CastEffect, CombatCardDefinition, CombatCatalog } from '../../../types/sharedCombat';
-import { CARD_DEFINITIONS } from '../../../utils/cardCatalog';
-import { createCombatPreviewStore, PREVIEW_COMBAT_CATALOG } from '../../../state/stores/combatPreviewStore';
+import { createCombatPreviewStore, PREVIEW_MATCHUPS, type PreviewMatchup } from '../../../state/stores/combatPreviewStore';
+import { STARTER_CARD_MEDIA, STARTER_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
-import { getPendingDestroyPositions } from '../../../utils/sharedCombatEffects';
+import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
@@ -14,24 +14,14 @@ import { EndTurnControl } from './EndTurnButton';
 import { CardView } from './Player/CardView';
 import { RuneTargetMessage } from './RuneTargetPrompt';
 
-const cardDefinitions: CombatCatalog['cards'] = PREVIEW_COMBAT_CATALOG.cards;
+const cardDefinitions: CombatCatalog['cards'] = STARTER_COMBAT_CATALOG.cards;
 const playerCardBorder = 'border-[#65baff]';
 const opponentCardBorder = 'border-[#ffa45e]';
 const boardStatBadge = 'flex min-w-6 items-center justify-center gap-0.5 rounded-sm bg-[#141313]/95 px-1 py-0.5 font-pixel text-xs leading-none';
-const cardArt: Record<string, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]> = {
-  cinder: CARD_DEFINITIONS.Firebolt,
-  furnace: CARD_DEFINITIONS.Firebolt,
-  scorch: CARD_DEFINITIONS.Scorch,
-  rimeguard: CARD_DEFINITIONS.FrostShield,
-  gust: CARD_DEFINITIONS.Headwind,
-  'void-shard': CARD_DEFINITIONS.ShadowBolt,
-  sprout: CARD_DEFINITIONS.Heal,
-  spark: CARD_DEFINITIONS.LightningBolt,
-  thunderclap: CARD_DEFINITIONS.LightningBolt,
-};
+const cardArt: Record<string, (typeof STARTER_CARD_MEDIA)[keyof typeof STARTER_CARD_MEDIA]> = STARTER_CARD_MEDIA;
 
 function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun = 'card') {
-  const discipline = PREVIEW_COMBAT_CATALOG.disciplines.find(({ id }) => id === filter.disciplineId)?.name;
+  const discipline = STARTER_COMBAT_CATALOG.disciplines.find(({ id }) => id === filter.disciplineId)?.name;
   const bounds = [
     filter.minPower && `Power ${filter.minPower.inclusive ? '≥' : '>'} ${filter.minPower.value}`,
     filter.maxPower && `Power ${filter.maxPower.inclusive ? '≤' : '<'} ${filter.maxPower.value}`,
@@ -40,15 +30,29 @@ function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun 
 }
 
 function describeEffect(effect: CastEffect): string {
-  if (effect.type === 'gain-power') return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power.`;
-  if (effect.type === 'grant-shield') {
-    const target = effect.target === 'self' ? 'this card' : `the ${effect.adjacent ? 'adjacent ' : ''}friendly card with the least Shield`;
-    return `Give ${effect.amount} Shield to ${target}.`;
+  switch (effect.type) {
+    case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power.`;
+    case 'grant-shield': {
+      const target = effect.target === 'self' ? 'this card' : `the ${effect.adjacent ? 'adjacent ' : ''}friendly card with the least Shield`;
+      return `Give ${effect.amount} Shield to ${target}.`;
+    }
+    case 'draw': {
+      const cards = `${effect.amount} ${effect.amount === 1 ? 'card' : 'cards'}`;
+      if (effect.target === 'both') return `Both sides draw ${cards}.`;
+      return effect.target === 'opponent' ? `Opponent draws ${cards}.` : `Draw ${cards}.`;
+    }
+    case 'discard-random':
+      return `${effect.target === 'opponent' ? 'Opponent discards' : 'Discard'} ${effect.amount} random ${effect.amount === 1 ? 'card' : 'cards'}.`;
+    case 'heal': return `Heal ${effect.amount} HP.`;
+    case 'self-damage': return `Take ${effect.amount} damage.`;
+    case 'return': return `Return one ${describeTarget(effect.filter)} to its owner's hand.`;
+    case 'destroy': {
+      const count = effect.selection === 'all' ? 'all' : `${effect.count}${effect.selection === 'random' ? ' random' : ''}`;
+      const noun = effect.selection === 'all' || effect.count !== 1 ? 'cards' : 'card';
+      const target = describeTarget(effect.filter ?? {}, noun);
+      return `Destroy ${count} ${target}.${effect.powerPerDestroyed ? ` +${effect.powerPerDestroyed} Power each.` : ''}`;
+    }
   }
-  const count = effect.selection === 'all' ? 'all' : `${effect.count}${effect.selection === 'random' ? ' random' : ''}`;
-  const plural = effect.selection === 'all' || effect.count !== 1 ? 's' : '';
-  const target = describeTarget(effect.filter ?? {}, `card${plural}`);
-  return `Destroy ${count} ${target}.${effect.powerPerDestroyed ? ` +${effect.powerPerDestroyed} Power each.` : ''}`;
 }
 
 const passiveLabels = { 'start-turn': 'Start of turn', 'end-turn': 'End of turn', overload: 'Overload' };
@@ -86,6 +90,7 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
 }
 
 export function CombatPreview() {
+  const [matchup, setMatchup] = useState<PreviewMatchup>('fire-frost');
   const [store, setStore] = useState(createCombatPreviewStore);
   const match = useStore(store, (state) => state.match);
   const dispatch = useStore(store, (state) => state.dispatch);
@@ -97,25 +102,32 @@ export function CombatPreview() {
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
-  const pendingDestroy = match.pendingDestroy;
+  const pendingTarget = match.pendingTarget;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
-  const legalPositions = pendingDestroy
-    ? getPendingDestroyPositions(match, PREVIEW_COMBAT_CATALOG)
-    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, PREVIEW_COMBAT_CATALOG) : [];
-  const boardAction = pendingDestroy ? 'Destroy' : currentCard?.consume ? 'Consume' : 'Place';
-  const remainingTargets = pendingDestroy ? Math.min(pendingDestroy.remaining, legalPositions.length) : 0;
+  const legalPositions = pendingTarget
+    ? getPendingTargetPositions(match, STARTER_COMBAT_CATALOG)
+    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, STARTER_COMBAT_CATALOG) : [];
+  const boardAction = pendingTarget ? (pendingTarget.kind === 'return' ? 'Return' : 'Destroy') : currentCard?.consume ? 'Consume' : 'Place';
+  const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
   const round = Math.ceil((match.completedTurns + (match.result ? 0 : 1)) / 2);
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
 
   useEffect(() => {
-    if (selectedCardId || pendingDestroy) boardRef.current?.querySelector('button')?.focus();
-  }, [selectedCardId, pendingDestroy]);
+    if (selectedCardId || pendingTarget) boardRef.current?.querySelector('button')?.focus();
+  }, [selectedCardId, pendingTarget]);
+
+  function startMatch(next: PreviewMatchup) {
+    playedLogEntries.current = 0;
+    setSelectedCardId(null);
+    setMatchup(next);
+    setStore(createCombatPreviewStore(next));
+  }
 
   function chooseSquare(position: BoardPosition) {
-    if (pendingDestroy) dispatch({ type: 'select-target', seat: 'player', position });
+    if (pendingTarget) dispatch({ type: 'select-target', seat: 'player', position });
     else if (selectedCardId) dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position });
     setSelectedCardId(null);
-    if (!store.getState().match.pendingDestroy) turnControlRef.current?.querySelector('button')?.focus();
+    if (!store.getState().match.pendingTarget) turnControlRef.current?.querySelector('button')?.focus();
   }
 
   useEffect(() => {
@@ -144,6 +156,13 @@ export function CombatPreview() {
     <main className="flex h-full flex-col gap-3 px-8 py-6 text-[#fff8d8]">
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-pixel text-2xl">Combat Preview</h1>
+        <label className="flex items-center gap-2 text-sm">
+          Matchup
+          <select value={matchup} onChange={(event) => startMatch(event.currentTarget.value as PreviewMatchup)}
+            className="border border-[#7c735a] bg-[#202827] px-2 py-1">
+            {Object.entries(PREVIEW_MATCHUPS).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
+          </select>
+        </label>
         <Link to="/solo" replace className="pixel-button pixel-button--utility pixel-button--compact w-auto">
           Back to Adventure
         </Link>
@@ -163,8 +182,8 @@ export function CombatPreview() {
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
-      {pendingDestroy ? (
-        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'card' : 'cards'} to destroy.</RuneTargetMessage>
+      {pendingTarget ? (
+        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'card' : 'cards'} to {boardAction.toLowerCase()}.</RuneTargetMessage>
       ) : currentCard && legalPositions.length === 0 && (
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
@@ -214,7 +233,7 @@ export function CombatPreview() {
             ))}
           </tbody>
         </table>
-        <CombatLog match={match} catalog={PREVIEW_COMBAT_CATALOG} />
+        <CombatLog match={match} catalog={STARTER_COMBAT_CATALOG} />
       </div>
       <ul aria-label="Player hand" className="flex min-h-54 justify-center gap-4">
         {player.hand.map((cardId) => {
@@ -229,7 +248,7 @@ export function CombatPreview() {
                 description={describePreviewCard(card)}
                 size="compact"
                 className={playerCardBorder}
-                disabled={match.result !== null || pendingDestroy !== null}
+                disabled={match.result !== null || pendingTarget !== null}
                 isSelected={selectedCardId === cardId}
                 onClick={() => setSelectedCardId((current) => current === cardId ? null : cardId)}
               />
@@ -239,15 +258,12 @@ export function CombatPreview() {
       </ul>
       <div ref={turnControlRef} className="flex justify-center">
         {match.result ? (
-          <button type="button" className="pixel-button pixel-button--utility" onClick={() => {
-            playedLogEntries.current = 0;
-            setStore(createCombatPreviewStore());
-          }}>
+          <button type="button" className="pixel-button pixel-button--utility" onClick={() => startMatch(matchup)}>
             Play Again
           </button>
         ) : (
           <EndTurnControl
-            disabled={match.activeSeat !== 'player' || pendingDestroy !== null}
+            disabled={match.activeSeat !== 'player' || pendingTarget !== null}
             onClick={() => {
               setSelectedCardId(null);
               dispatch({ type: 'end-turn', seat: 'player' });

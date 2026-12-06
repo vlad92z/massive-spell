@@ -6,7 +6,8 @@ import { SoloStartScreen } from './SoloStartScreen';
 import * as soloPersistence from '../utils/soloPersistence';
 import * as combatPreviewStore from '../state/stores/combatPreviewStore';
 import { getLegalPlacementPositions } from '../utils/sharedCombat';
-import { getPendingDestroyPositions } from '../utils/sharedCombatEffects';
+import { STARTER_COMBAT_CATALOG } from '../utils/sharedCombatCatalog';
+import { getPendingTargetPositions } from '../utils/sharedCombatEffects';
 
 function renderSoloRoute(path: string) {
   return renderToStaticMarkup(
@@ -43,6 +44,8 @@ describe('Adventure combat preview entry', () => {
     expect(html.match(/aria-label="Empty square"/g)).toHaveLength(16);
     expect(html.match(/relative size-20 border-\[3px\]/g)).toHaveLength(16);
     expect(html).toContain('Cinder');
+    expect(html).toContain('Fire vs Lightning');
+    expect(html).toContain('Frost vs Wind');
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
     expect(html).toContain('End Turn');
     expect(html).toContain('Back to Adventure');
@@ -92,7 +95,7 @@ describe('Adventure combat preview entry', () => {
     vi.stubEnv('DEV', true);
     const store = combatPreviewStore.createCombatPreviewStore();
     const { match, dispatch } = store.getState();
-    const catalog = combatPreviewStore.PREVIEW_COMBAT_CATALOG;
+    const catalog = STARTER_COMBAT_CATALOG;
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
     dispatch({ type: 'end-turn', seat: 'player' });
@@ -100,7 +103,7 @@ describe('Adventure combat preview entry', () => {
     const scorch = current.sides.player.hand.find((id) => current.cards[id].definitionId === 'scorch')!;
     const [position] = getLegalPlacementPositions(current, 'player', scorch, catalog);
     dispatch({ type: 'place-card', seat: 'player', cardId: scorch, position });
-    const targets = getPendingDestroyPositions(store.getState().match, catalog);
+    const targets = getPendingTargetPositions(store.getState().match, catalog);
     expect(targets.length).toBeGreaterThan(0);
     const renderFixture = vi.spyOn(combatPreviewStore, 'createCombatPreviewStore');
     renderFixture.mockReturnValue(createStore(() => store.getState()));

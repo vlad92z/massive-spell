@@ -34,8 +34,13 @@ export type DestroyEffect = {
 export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload';
 type PowerEffect = { type: 'gain-power'; amount: number };
 type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly'; adjacent?: boolean };
-export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | PowerEffect | ShieldEffect;
-export type CastEffect = DestroyEffect | PowerEffect | ShieldEffect;
+type CardZoneEffect = { type: 'draw'; amount: number; target: 'self' | 'opponent' | 'both' }
+  | { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
+type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
+export type ReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean } };
+type ImmediateEffect = PowerEffect | ShieldEffect | CardZoneEffect | HealthEffect;
+export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | ImmediateEffect;
+export type CastEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 
 export interface CombatCatalog {
   disciplines: readonly Discipline[];
@@ -67,6 +72,7 @@ export interface MatchRules {
   skipOpeningAttack: boolean;
   roundLimit: number;
   timeoutOutcome: 'defeat' | 'draw';
+  simultaneousDefeatOutcome: 'defeat' | 'draw';
 }
 
 export interface MatchCard {
@@ -105,21 +111,30 @@ export interface SharedMatch {
   cards: Readonly<Record<string, MatchCard>>;
   board: readonly (readonly (PlacedCard | null)[])[];
   combatLog: readonly CombatLogEntry[];
-  pendingDestroy: PendingDestroy | null;
+  pendingTarget: PendingTarget | null;
 }
 
-export interface PendingDestroy {
+export interface EffectSource {
   seat: MatchSeat;
   sourceId: string;
   origin: BoardPosition;
-  effect: DestroyEffect;
-  remaining: number;
-  destroyed: number;
+}
+
+interface PendingSelection extends EffectSource {
   parentEventId: string;
 }
 
+export interface PendingDestroy extends PendingSelection {
+  kind: 'destroy';
+  effect: DestroyEffect;
+  remaining: number;
+  destroyed: number;
+}
+
+export type PendingTarget = PendingDestroy | (PendingSelection & { kind: 'return'; effect: ReturnEffect });
+
 export type MatchResult =
-  | { reason: 'health'; winner: MatchSeat }
+  | { reason: 'health'; winner: MatchSeat | null }
   | { reason: 'timeout'; winner: 'opponent' | null };
 
 export interface PlaceCardCommand {
@@ -151,7 +166,12 @@ export type CombatLogEvent = (
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
   | { type: 'shield-granted'; cardId: string; position: BoardPosition; amount: number; shield: number }
   | { type: 'no-destroy-targets'; cardId: string }
-  | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' }
+  | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' | 'return' }
+  | { type: 'cards-drawn'; seat: MatchSeat; amount: number; overflow: number }
+  | { type: 'cards-discarded'; seat: MatchSeat; amount: number }
+  | { type: 'card-returned'; cardId: string; owner: MatchSeat; position: BoardPosition; destination: 'hand' | 'discard' }
+  | { type: 'health-healed'; seat: MatchSeat; amount: number; healthLeft: number }
+  | { type: 'self-damage-committed'; seat: MatchSeat; amount: number }
   | { type: 'health-damaged'; defender: MatchSeat; amount: number; healthLeft: number }
   | { type: 'match-ended'; result: MatchResult }
 ) & { parentEventId?: string };

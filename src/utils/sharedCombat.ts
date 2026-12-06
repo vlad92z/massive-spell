@@ -2,10 +2,10 @@ import type {
   BoardPosition, CastEffect, CombatCatalog, CombatLogEntry, MatchCard, MatchCommand, MatchEntry, MatchResult, MatchRules, MatchSeat, MatchSide,
   PlaceCardCommand, SharedMatch,
 } from '../types/sharedCombat';
-import { allocateSharedBoardShields } from './shield';
+import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDestroySelection, resolveOverloads,
-  resolveTimedPassives, triggerMatchEffect, type EffectResolution,
+  getHealthResult, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveTargetSelection, resolveOverloads,
+  resolveSharedMatchDamage, resolveTimedPassives, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
 export const DEFAULT_MATCH_RULES: Readonly<MatchRules> = {
@@ -17,6 +17,7 @@ export const DEFAULT_MATCH_RULES: Readonly<MatchRules> = {
   skipOpeningAttack: true,
   roundLimit: 40,
   timeoutOutcome: 'defeat',
+  simultaneousDefeatOutcome: 'defeat',
 };
 
 function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: MatchEntry, catalog: CombatCatalog) {
@@ -59,31 +60,11 @@ function validateEffect(effect: CastEffect, passive = false) {
       || (effect.selection !== 'all' && (!Number.isSafeInteger(effect.count) || effect.count <= 0))) {
       throw new Error('Invalid Destroy effect');
     }
-  } else if (!Number.isSafeInteger(effect.amount) || (effect.type === 'grant-shield' && effect.amount <= 0)) {
+  } else if (effect.type === 'return') {
+    if (passive) throw new Error('Return requires a Cast target choice');
+  } else if (!Number.isSafeInteger(effect.amount) || (effect.type !== 'gain-power' && effect.amount <= 0)) {
     throw new Error('Invalid effect amount');
   }
-}
-
-function shuffleCardIds(cardIds: readonly string[], random: () => number): string[] {
-  const ids = [...cardIds];
-  for (let index = ids.length - 1; index > 0; index -= 1) {
-    const roll = random();
-    if (!(roll >= 0 && roll < 1)) throw new Error('Random draws must be in [0, 1)');
-    const otherIndex = Math.floor(roll * (index + 1));
-    [ids[index], ids[otherIndex]] = [ids[otherIndex], ids[index]];
-  }
-  return ids;
-}
-
-function drawTurnCard(side: MatchSide, handLimit: number, random: () => number): MatchSide {
-  if (side.drawPile.length === 0 && side.discardPile.length === 0) return side;
-
-  const recycle = side.drawPile.length === 0;
-  const [cardId, ...drawPile] = recycle ? shuffleCardIds(side.discardPile, random) : side.drawPile;
-  const discardPile = recycle ? [] : side.discardPile;
-  return side.hand.length < handLimit
-    ? { ...side, drawPile, discardPile, hand: [...side.hand, cardId] }
-    : { ...side, drawPile, discardPile: [...discardPile, cardId] };
 }
 
 function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize: number): MatchSide {
@@ -122,14 +103,14 @@ export function createSharedMatch(
     player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize),
     opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize),
   };
-  sides[rules.firstSeat] = drawTurnCard(sides[rules.firstSeat], rules.handLimit, random);
+  sides[rules.firstSeat] = drawMatchCard(sides[rules.firstSeat], rules.handLimit, random);
   return {
     rules,
     activeSeat: rules.firstSeat,
     completedTurns: 0,
     result: null,
     combatLog: [],
-    pendingDestroy: null,
+    pendingTarget: null,
     sides,
     cards: Object.fromEntries([...playerCards, ...opponentCards].map((card) => [card.id, card])),
     board: Array.from({ length: rules.rows }, () => Array.from({ length: rules.columns }, () => null)),
@@ -137,7 +118,7 @@ export function createSharedMatch(
 }
 
 function canPlayFromHand(match: SharedMatch, seat: MatchSeat, cardId: string): boolean {
-  return match.result === null && match.pendingDestroy === null && match.activeSeat === seat
+  return match.result === null && match.pendingTarget === null && match.activeSeat === seat
     && match.cards[cardId]?.owner === seat && match.sides[seat].hand.includes(cardId);
 }
 
@@ -187,10 +168,10 @@ export function placeMatchCard(
     sides: { ...afterConsume.sides, [seat]: { ...side, hand: side.hand.filter((id) => id !== cardId) } },
   };
   const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
-  const resolved = definition.cast && afterOverloads.board[row][column]?.cardId === cardId
+  const resolved = definition.cast && !getHealthResult(afterOverloads) && afterOverloads.board[row][column]?.cardId === cardId
     ? triggerMatchEffect(afterOverloads, { seat, sourceId: cardId, origin: position }, definition.cast, 'cast', resolution, playEventId)
     : afterOverloads;
-  return withCombatLog(resolved, seat, 'place-card', resolution);
+  return withCombatLog(finishIfDefeated(resolved, resolution), seat, 'place-card', resolution);
 }
 
 function createEffectResolution(match: SharedMatch, catalog: CombatCatalog, random: () => number): EffectResolution {
@@ -205,38 +186,15 @@ function withCombatLog(
   return { ...match, combatLog: [...match.combatLog, { turn, seat, action, events }] };
 }
 
-function resolveSharedMatchDamage(
-  match: SharedMatch, defender: MatchSeat, power: number, resolution: EffectResolution, attackEventId: string,
-): SharedMatch {
-  const { absorptions, remainingDamage } = allocateSharedBoardShields(match, defender, power);
-  for (const absorption of absorptions) recordCombatEvent(resolution, { ...absorption, parentEventId: attackEventId });
-
-  const broken = absorptions.filter(({ shieldLeft }) => shieldLeft === 0).map(({ position }) => position);
-  const batch = broken.length ? removeEffectTargets(match, broken, 'shield-break', resolution, attackEventId) : null;
-  const afterBreak = batch?.match ?? match;
-  let board = afterBreak.board;
-  const partial = absorptions.find(({ shieldLeft }) => shieldLeft > 0);
-  if (partial) {
-    const { row, column } = partial.position;
-    const nextBoard = [...board];
-    const cells = [...board[row]];
-    cells[column] = { ...cells[column]!, shield: partial.shieldLeft };
-    nextBoard[row] = cells;
-    board = nextBoard;
-  }
-
-  const defenderSide = afterBreak.sides[defender];
-  const amount = Math.min(defenderSide.health, remainingDamage);
-  const health = defenderSide.health - amount;
-  if (amount > 0) recordCombatEvent(resolution, {
-    type: 'health-damaged', defender, amount, healthLeft: health, parentEventId: attackEventId,
-  });
-  const damaged = { ...afterBreak, board, sides: { ...afterBreak.sides, [defender]: { ...defenderSide, health } } };
-  return batch ? resolveOverloads(damaged, batch.removed, resolution) : damaged;
+function finishIfDefeated(match: SharedMatch, resolution: EffectResolution): SharedMatch {
+  const result = getHealthResult(match);
+  if (!result) return match;
+  recordCombatEvent(resolution, { type: 'match-ended', result });
+  return { ...match, result, pendingTarget: null };
 }
 
 function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog, random: () => number): SharedMatch {
-  if (match.result || match.pendingDestroy || match.activeSeat !== seat) return match;
+  if (match.result || match.pendingTarget || match.activeSeat !== seat) return match;
 
   const defender = seat === 'player' ? 'opponent' : 'player';
   const resolution = createEffectResolution(match, catalog, random);
@@ -244,33 +202,33 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
   const skipAttack = match.completedTurns === 0 && match.rules.skipOpeningAttack;
   const completedTurns = match.completedTurns + 1;
   let afterAttack = afterPassives;
-  if (skipAttack) recordCombatEvent(resolution, { type: 'attack-skipped' });
-  else {
-    const power = getBoardPower(afterPassives, seat);
-    const attackEventId = recordCombatEvent(resolution, { type: 'attack-committed', defender, power });
-    afterAttack = resolveSharedMatchDamage(afterPassives, defender, power, resolution, attackEventId);
+  if (!getHealthResult(afterPassives)) {
+    if (skipAttack) recordCombatEvent(resolution, { type: 'attack-skipped' });
+    else {
+      const power = getBoardPower(afterPassives, seat);
+      const attackEventId = recordCombatEvent(resolution, { type: 'attack-committed', defender, power });
+      afterAttack = resolveSharedMatchDamage(afterPassives, defender, power, resolution, attackEventId);
+    }
   }
 
-  let result: MatchResult | null = null;
-  if (afterAttack.sides[defender].health === 0) {
-    result = { reason: 'health', winner: seat };
-  } else if (completedTurns / 2 >= match.rules.roundLimit) {
+  let ended = finishIfDefeated(afterAttack, resolution);
+  if (!ended.result && completedTurns / 2 >= match.rules.roundLimit) {
     const winner = match.rules.timeoutOutcome === 'draw' ? null : 'opponent';
-    result = { reason: 'timeout', winner };
+    const result: MatchResult = { reason: 'timeout', winner };
+    recordCombatEvent(resolution, { type: 'match-ended', result });
+    ended = { ...ended, result };
   }
-
-  if (result) recordCombatEvent(resolution, { type: 'match-ended', result });
-  const logged = withCombatLog({ ...afterAttack, completedTurns, result }, seat, 'end-turn', resolution, completedTurns);
-  if (result) return logged;
+  const logged = withCombatLog({ ...ended, completedTurns }, seat, 'end-turn', resolution, completedTurns);
+  if (logged.result) return logged;
 
   const incoming: SharedMatch = {
     ...logged,
     activeSeat: defender,
-    sides: { ...logged.sides, [defender]: drawTurnCard(logged.sides[defender], match.rules.handLimit, random) },
+    sides: { ...logged.sides, [defender]: drawMatchCard(logged.sides[defender], match.rules.handLimit, random) },
   };
   const startResolution = createEffectResolution(incoming, catalog, random);
   const ready = resolveTimedPassives(incoming, defender, 'start-turn', startResolution);
-  return withCombatLog(ready, defender, 'start-turn', startResolution);
+  return withCombatLog(finishIfDefeated(ready, startResolution), defender, 'start-turn', startResolution);
 }
 
 export function applyMatchCommand(match: SharedMatch, command: MatchCommand, catalog: CombatCatalog, random: () => number): SharedMatch {
@@ -279,8 +237,8 @@ export function applyMatchCommand(match: SharedMatch, command: MatchCommand, cat
     case 'end-turn': return endMatchTurn(match, command.seat, catalog, random);
     case 'select-target': {
       const resolution = createEffectResolution(match, catalog, random);
-      const selected = resolveDestroySelection(match, command.seat, command.position, resolution);
-      return withCombatLog(selected, command.seat, 'select-target', resolution);
+      const selected = resolveTargetSelection(match, command.seat, command.position, resolution);
+      return withCombatLog(finishIfDefeated(selected, resolution), command.seat, 'select-target', resolution);
     }
   }
 }
