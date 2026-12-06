@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { usePendingRuneTargetState } from '../../../hooks/useGameState';
 
 export function RuneTargetPrompt() {
@@ -9,14 +10,16 @@ export function RuneTargetPrompt() {
   const count = pendingTarget.effectRef.count;
 
   return (
-    <div
-      className="pixel-message-panel absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-4 px-5 py-3"
-      role="status"
-      aria-live="polite"
-    >
-      <span className="text-xs tracking-[0.08em] text-[#fff8d8]">
-        Select {count === 1 ? 'a' : count} {targetType}rune{count === 1 ? '' : 's'} on {boardLabel} to destroy.
-      </span>
+    <RuneTargetMessage className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 px-5 py-3">
+      Select {count === 1 ? 'a' : count} {targetType}rune{count === 1 ? '' : 's'} on {boardLabel} to destroy.
+    </RuneTargetMessage>
+  );
+}
+
+export function RuneTargetMessage({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <div className={`pixel-message-panel text-xs tracking-[0.08em] text-[#fff8d8] ${className}`} role="status" aria-live="polite">
+      {children}
     </div>
   );
 }

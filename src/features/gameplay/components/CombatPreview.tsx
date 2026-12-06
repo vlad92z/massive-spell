@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from 'zustand';
-import type { CombatCatalog } from '../../../types/sharedCombat';
+import type { BoardPosition, CardTargetFilter, CombatCardDefinition, CombatCatalog } from '../../../types/sharedCombat';
 import { CARD_DEFINITIONS } from '../../../utils/cardCatalog';
 import { createCombatPreviewStore, PREVIEW_COMBAT_CATALOG } from '../../../state/stores/combatPreviewStore';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
+import { getPendingDestroyPositions } from '../../../utils/sharedCombatEffects';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import { CombatLog } from './CombatLog';
 import { EndTurnControl } from './EndTurnButton';
 import { CardView } from './Player/CardView';
+import { RuneTargetMessage } from './RuneTargetPrompt';
 
 const cardDefinitions: CombatCatalog['cards'] = PREVIEW_COMBAT_CATALOG.cards;
 const playerCardBorder = 'border-[#65baff]';
@@ -18,12 +20,38 @@ const opponentCardBorder = 'border-[#ffa45e]';
 const boardStatBadge = 'flex min-w-6 items-center justify-center gap-0.5 rounded-sm bg-[#141313]/95 px-1 py-0.5 font-pixel text-xs leading-none';
 const cardArt: Record<string, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]> = {
   cinder: CARD_DEFINITIONS.Firebolt,
+  furnace: CARD_DEFINITIONS.Firebolt,
+  scorch: CARD_DEFINITIONS.Scorch,
   rimeguard: CARD_DEFINITIONS.FrostShield,
   gust: CARD_DEFINITIONS.Headwind,
   'void-shard': CARD_DEFINITIONS.ShadowBolt,
   sprout: CARD_DEFINITIONS.Heal,
   spark: CARD_DEFINITIONS.LightningBolt,
+  thunderclap: CARD_DEFINITIONS.LightningBolt,
 };
+
+function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun = 'card') {
+  const discipline = PREVIEW_COMBAT_CATALOG.disciplines.find(({ id }) => id === filter.disciplineId)?.name;
+  const bounds = [
+    filter.minPower && `Power ${filter.minPower.inclusive ? '≥' : '>'} ${filter.minPower.value}`,
+    filter.maxPower && `Power ${filter.maxPower.inclusive ? '≤' : '<'} ${filter.maxPower.value}`,
+  ].filter(Boolean).join(', ');
+  return [filter.adjacent && 'adjacent', filter.owner, discipline, `${noun}${bounds ? ` (${bounds})` : ''}`].filter(Boolean).join(' ');
+}
+
+function describePreviewCard({ power, shield, consume, cast }: CombatCardDefinition): string {
+  const stats = `${power} Power${shield ? ` · ${shield} Shield` : ''}`;
+  const lines = [stats];
+  if (consume) lines.push(`Consume a ${describeTarget(consume)}. Absorb its Power.`);
+  if (cast?.type === 'gain-power') lines.push(`Gain ${cast.amount} Power.`);
+  if (cast?.type === 'destroy') {
+    const count = cast.selection === 'all' ? 'all' : `${cast.count}${cast.selection === 'random' ? ' random' : ''}`;
+    const plural = cast.selection === 'all' || cast.count !== 1 ? 's' : '';
+    const target = describeTarget(cast.filter ?? {}, `card${plural}`);
+    lines.push(`Destroy ${count} ${target}.${cast.powerPerDestroyed ? ` +${cast.powerPerDestroyed} Power each.` : ''}`);
+  }
+  return lines.join('\n');
+}
 
 const arrowOffsets: Record<string, readonly [number, number]> = {
   ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
@@ -60,13 +88,26 @@ export function CombatPreview() {
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
-  const legalPositions = selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId) : [];
+  const pendingDestroy = match.pendingDestroy;
+  const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
+  const legalPositions = pendingDestroy
+    ? getPendingDestroyPositions(match, PREVIEW_COMBAT_CATALOG)
+    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, PREVIEW_COMBAT_CATALOG) : [];
+  const boardAction = pendingDestroy ? 'Destroy' : currentCard?.consume ? 'Consume' : 'Place';
+  const remainingTargets = pendingDestroy ? Math.min(pendingDestroy.remaining, legalPositions.length) : 0;
   const round = Math.ceil((match.completedTurns + (match.result ? 0 : 1)) / 2);
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
 
   useEffect(() => {
-    if (selectedCardId) boardRef.current?.querySelector('button')?.focus();
-  }, [selectedCardId]);
+    if (selectedCardId || pendingDestroy) boardRef.current?.querySelector('button')?.focus();
+  }, [selectedCardId, pendingDestroy]);
+
+  function chooseSquare(position: BoardPosition) {
+    if (pendingDestroy) dispatch({ type: 'select-target', seat: 'player', position });
+    else if (selectedCardId) dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position });
+    setSelectedCardId(null);
+    if (!store.getState().match.pendingDestroy) turnControlRef.current?.querySelector('button')?.focus();
+  }
 
   useEffect(() => {
     const newEntries = match.combatLog.slice(playedLogEntries.current);
@@ -113,6 +154,11 @@ export function CombatPreview() {
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
+      {pendingDestroy ? (
+        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'card' : 'cards'} to destroy.</RuneTargetMessage>
+      ) : currentCard && legalPositions.length === 0 && (
+        <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
+      )}
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-5">
         <table ref={boardRef} aria-label="Shared board" className="col-start-2 table-fixed border-separate border-spacing-1.5">
           <tbody>
@@ -140,19 +186,15 @@ export function CombatPreview() {
                             </div>
                           </>
                         )}
-                        {legal && selectedCardId && (
+                        {legal && (
                           <button
                             type="button"
-                            className="pixel-button pixel-button--utility absolute inset-0"
-                            aria-label={`Place at row ${row + 1}, column ${column + 1}`}
+                            className="absolute inset-0 grid cursor-pointer place-items-center border-2 border-[#f2c14e] bg-black/20 p-0 focus-visible:outline-4 focus-visible:outline-white"
+                            aria-label={`${boardAction} at row ${row + 1}, column ${column + 1}`}
                             onKeyDown={(event) => moveBoardFocus(event, row, column)}
-                            onClick={() => {
-                              dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position: { row, column } });
-                              setSelectedCardId(null);
-                              turnControlRef.current?.querySelector('button')?.focus();
-                            }}
+                            onClick={() => chooseSquare({ row, column })}
                           >
-                            +
+                            <span className="bg-black/80 px-1 py-1 text-[10px] font-bold text-[#fff8d8]">{boardAction}</span>
                           </button>
                         )}
                       </div>
@@ -175,10 +217,10 @@ export function CombatPreview() {
                 title={card.name}
                 imageSrc={art.cardImageSrc}
                 runeTypes={[...art.runeTypes]}
-                description={`${card.power} Power`}
+                description={describePreviewCard(card)}
                 size="compact"
                 className={playerCardBorder}
-                disabled={match.result !== null}
+                disabled={match.result !== null || pendingDestroy !== null}
                 isSelected={selectedCardId === cardId}
                 onClick={() => setSelectedCardId((current) => current === cardId ? null : cardId)}
               />
@@ -196,7 +238,7 @@ export function CombatPreview() {
           </button>
         ) : (
           <EndTurnControl
-            disabled={match.activeSeat !== 'player'}
+            disabled={match.activeSeat !== 'player' || pendingDestroy !== null}
             onClick={() => {
               setSelectedCardId(null);
               dispatch({ type: 'end-turn', seat: 'player' });

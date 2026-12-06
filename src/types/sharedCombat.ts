@@ -11,7 +11,26 @@ export interface CombatCardDefinition {
   disciplineId: string;
   power: number;
   shield: number;
+  consume?: CardTargetFilter;
+  cast?: CastEffect;
 }
+
+export interface CardTargetFilter {
+  owner?: 'friendly' | 'enemy';
+  disciplineId?: string;
+  minPower?: { value: number; inclusive: boolean };
+  maxPower?: { value: number; inclusive: boolean };
+}
+
+type DestroySelection = { selection: 'all' } | { selection: 'manual' | 'random'; count: number };
+
+export type DestroyEffect = {
+  type: 'destroy';
+  filter?: CardTargetFilter & { adjacent?: boolean };
+  powerPerDestroyed?: number;
+} & DestroySelection;
+
+export type CastEffect = DestroyEffect | { type: 'gain-power'; amount: number };
 
 export interface CombatCatalog {
   disciplines: readonly Discipline[];
@@ -81,6 +100,16 @@ export interface SharedMatch {
   cards: Readonly<Record<string, MatchCard>>;
   board: readonly (readonly (PlacedCard | null)[])[];
   combatLog: readonly CombatLogEntry[];
+  pendingDestroy: PendingDestroy | null;
+}
+
+export interface PendingDestroy {
+  seat: MatchSeat;
+  sourceId: string;
+  origin: BoardPosition;
+  effect: DestroyEffect;
+  remaining: number;
+  destroyed: number;
 }
 
 export type MatchResult =
@@ -95,6 +124,7 @@ export interface PlaceCardCommand {
 
 export type MatchCommand =
   | ({ type: 'place-card' } & PlaceCardCommand)
+  | { type: 'select-target'; seat: MatchSeat; position: BoardPosition }
   | { type: 'end-turn'; seat: MatchSeat };
 
 export type CombatLogEvent =
@@ -102,7 +132,9 @@ export type CombatLogEvent =
   | { type: 'attack-skipped' }
   | { type: 'attack-committed'; defender: MatchSeat; power: number }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
-  | { type: 'card-removed'; cardId: string; position: BoardPosition; reason: 'shield-break' }
+  | { type: 'card-removed'; cardId: string; position: BoardPosition; reason: 'shield-break' | 'consume' | 'destroy'; sourceId?: string }
+  | { type: 'power-changed'; cardId: string; amount: number; power: number }
+  | { type: 'no-destroy-targets'; cardId: string }
   | { type: 'health-damaged'; defender: MatchSeat; amount: number; healthLeft: number }
   | { type: 'match-ended'; result: MatchResult };
 

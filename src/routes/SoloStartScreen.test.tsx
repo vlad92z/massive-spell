@@ -5,6 +5,8 @@ import { createStore } from 'zustand/vanilla';
 import { SoloStartScreen } from './SoloStartScreen';
 import * as soloPersistence from '../utils/soloPersistence';
 import * as combatPreviewStore from '../state/stores/combatPreviewStore';
+import { getLegalPlacementPositions } from '../utils/sharedCombat';
+import { getPendingDestroyPositions } from '../utils/sharedCombatEffects';
 
 function renderSoloRoute(path: string) {
   return renderToStaticMarkup(
@@ -84,6 +86,36 @@ describe('Adventure combat preview entry', () => {
     expect(html).toContain('Turn 3 · Arcane Apprentice · End Turn');
     expect(html).toContain('Attacked Goblin with 3 Power.');
     expect(html).toMatch(/Rimeguard \(R1 C2\) absorbed 2 damage.*Rimeguard \(R1 C3\) absorbed 1 damage.*Rimeguard \(R1 C2\) went to discard/);
+  });
+
+  it('highlights eligible Destroy targets and disables End Turn until a target is chosen', () => {
+    vi.stubEnv('DEV', true);
+    const store = combatPreviewStore.createCombatPreviewStore();
+    const { match, dispatch } = store.getState();
+    const catalog = combatPreviewStore.PREVIEW_COMBAT_CATALOG;
+    dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
+    dispatch({ type: 'end-turn', seat: 'player' });
+    dispatch({ type: 'end-turn', seat: 'player' });
+    const current = store.getState().match;
+    const scorch = current.sides.player.hand.find((id) => current.cards[id].definitionId === 'scorch')!;
+    const [position] = getLegalPlacementPositions(current, 'player', scorch, catalog);
+    dispatch({ type: 'place-card', seat: 'player', cardId: scorch, position });
+    const targets = getPendingDestroyPositions(store.getState().match, catalog);
+    expect(targets.length).toBeGreaterThan(0);
+    const renderFixture = vi.spyOn(combatPreviewStore, 'createCombatPreviewStore');
+    renderFixture.mockReturnValue(createStore(() => store.getState()));
+
+    const html = renderSoloRoute('/solo?combat-preview');
+    expect(html).toContain('Select 1 card to destroy.');
+    expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
+
+    dispatch({ type: 'select-target', seat: 'player', position: targets[0] });
+    renderFixture.mockReturnValue(createStore(() => store.getState()));
+    const resolved = renderSoloRoute('/solo?combat-preview');
+    expect(resolved).not.toContain('Select 1 card to destroy.');
+    expect(resolved).toContain('was destroyed by Scorch.');
+    expect(resolved).toContain('title="End turn"');
   });
 
   it('renders the result and replay control after a complete preview match', () => {
