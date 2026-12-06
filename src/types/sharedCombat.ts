@@ -13,6 +13,7 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
+  passive?: { trigger: PassiveTrigger; effect: AutomaticEffect };
 }
 
 export interface CardTargetFilter {
@@ -30,7 +31,11 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type CastEffect = DestroyEffect | { type: 'gain-power'; amount: number };
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload';
+type PowerEffect = { type: 'gain-power'; amount: number };
+type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly'; adjacent?: boolean };
+export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | PowerEffect | ShieldEffect;
+export type CastEffect = DestroyEffect | PowerEffect | ShieldEffect;
 
 export interface CombatCatalog {
   disciplines: readonly Discipline[];
@@ -110,6 +115,7 @@ export interface PendingDestroy {
   effect: DestroyEffect;
   remaining: number;
   destroyed: number;
+  parentEventId: string;
 }
 
 export type MatchResult =
@@ -127,20 +133,32 @@ export type MatchCommand =
   | { type: 'select-target'; seat: MatchSeat; position: BoardPosition }
   | { type: 'end-turn'; seat: MatchSeat };
 
-export type CombatLogEvent =
+export type RemovalReason = 'shield-break' | 'consume' | 'destroy';
+
+export interface RemovedCard extends PlacedCard {
+  owner: MatchSeat;
+  position: BoardPosition;
+  reason: RemovalReason;
+}
+
+export type CombatLogEvent = (
   | { type: 'card-played'; cardId: string; position: BoardPosition }
   | { type: 'attack-skipped' }
   | { type: 'attack-committed'; defender: MatchSeat; power: number }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
-  | { type: 'card-removed'; cardId: string; position: BoardPosition; reason: 'shield-break' | 'consume' | 'destroy'; sourceId?: string }
+  | ({ type: 'card-removed'; sourceId?: string } & RemovedCard)
+  | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger }
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
+  | { type: 'shield-granted'; cardId: string; position: BoardPosition; amount: number; shield: number }
   | { type: 'no-destroy-targets'; cardId: string }
+  | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' }
   | { type: 'health-damaged'; defender: MatchSeat; amount: number; healthLeft: number }
-  | { type: 'match-ended'; result: MatchResult };
+  | { type: 'match-ended'; result: MatchResult }
+) & { parentEventId?: string };
 
 export interface CombatLogEntry {
   turn: number;
   seat: MatchSeat;
-  action: MatchCommand['type'];
-  events: readonly CombatLogEvent[];
+  action: MatchCommand['type'] | 'start-turn';
+  events: readonly (CombatLogEvent & { id: string })[];
 }

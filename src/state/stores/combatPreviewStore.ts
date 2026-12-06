@@ -13,12 +13,16 @@ export const PREVIEW_COMBAT_CATALOG = {
       type: 'destroy', selection: 'manual', count: 1, filter: { owner: 'enemy', maxPower: { value: 2, inclusive: true } },
     } },
     rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 1, shield: 2 },
-    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0, cast: { type: 'gain-power', amount: 1 } },
+    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0, passive: { trigger: 'start-turn', effect: { type: 'gain-power', amount: 1 } } },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 2, shield: 0, cast: {
       type: 'destroy', selection: 'random', count: 1, filter: { owner: 'enemy', adjacent: true },
     } },
-    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 2, shield: 0 },
-    spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 2, shield: 0 },
+    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 2, shield: 0, passive: {
+      trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1, target: 'lowest-shield-friendly', adjacent: true },
+    } },
+    spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 2, shield: 0, passive: {
+      trigger: 'overload', effect: { type: 'destroy', selection: 'random', count: 1, filter: { adjacent: true, owner: 'enemy', maxPower: { value: 2, inclusive: true } } },
+    } },
     thunderclap: { id: 'thunderclap', name: 'Thunderclap', disciplineId: 'lightning', power: 1, shield: 0, cast: {
       type: 'destroy', selection: 'all', filter: { adjacent: true }, powerPerDestroyed: 1,
     } },

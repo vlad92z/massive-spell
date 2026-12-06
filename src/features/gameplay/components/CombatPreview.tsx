@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from 'zustand';
-import type { BoardPosition, CardTargetFilter, CombatCardDefinition, CombatCatalog } from '../../../types/sharedCombat';
+import type { BoardPosition, CardTargetFilter, CastEffect, CombatCardDefinition, CombatCatalog } from '../../../types/sharedCombat';
 import { CARD_DEFINITIONS } from '../../../utils/cardCatalog';
 import { createCombatPreviewStore, PREVIEW_COMBAT_CATALOG } from '../../../state/stores/combatPreviewStore';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
@@ -39,17 +39,26 @@ function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun 
   return [filter.adjacent && 'adjacent', filter.owner, discipline, `${noun}${bounds ? ` (${bounds})` : ''}`].filter(Boolean).join(' ');
 }
 
-function describePreviewCard({ power, shield, consume, cast }: CombatCardDefinition): string {
+function describeEffect(effect: CastEffect): string {
+  if (effect.type === 'gain-power') return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power.`;
+  if (effect.type === 'grant-shield') {
+    const target = effect.target === 'self' ? 'this card' : `the ${effect.adjacent ? 'adjacent ' : ''}friendly card with the least Shield`;
+    return `Give ${effect.amount} Shield to ${target}.`;
+  }
+  const count = effect.selection === 'all' ? 'all' : `${effect.count}${effect.selection === 'random' ? ' random' : ''}`;
+  const plural = effect.selection === 'all' || effect.count !== 1 ? 's' : '';
+  const target = describeTarget(effect.filter ?? {}, `card${plural}`);
+  return `Destroy ${count} ${target}.${effect.powerPerDestroyed ? ` +${effect.powerPerDestroyed} Power each.` : ''}`;
+}
+
+const passiveLabels = { 'start-turn': 'Start of turn', 'end-turn': 'End of turn', overload: 'Overload' };
+
+function describePreviewCard({ power, shield, consume, cast, passive }: CombatCardDefinition): string {
   const stats = `${power} Power${shield ? ` · ${shield} Shield` : ''}`;
   const lines = [stats];
   if (consume) lines.push(`Consume a ${describeTarget(consume)}. Absorb its Power.`);
-  if (cast?.type === 'gain-power') lines.push(`Gain ${cast.amount} Power.`);
-  if (cast?.type === 'destroy') {
-    const count = cast.selection === 'all' ? 'all' : `${cast.count}${cast.selection === 'random' ? ' random' : ''}`;
-    const plural = cast.selection === 'all' || cast.count !== 1 ? 's' : '';
-    const target = describeTarget(cast.filter ?? {}, `card${plural}`);
-    lines.push(`Destroy ${count} ${target}.${cast.powerPerDestroyed ? ` +${cast.powerPerDestroyed} Power each.` : ''}`);
-  }
+  if (cast) lines.push(describeEffect(cast));
+  if (passive) lines.push(`${passiveLabels[passive.trigger]} · ${describeEffect(passive.effect)}`);
   return lines.join('\n');
 }
 

@@ -16,10 +16,16 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       if (event.reason === 'shield-break') return `${cardName} (${square}) went to discard when its Shield broke.`;
       return `${cardName} (${square}) was ${event.reason === 'consume' ? 'consumed' : 'destroyed'}${event.sourceId
         ? ` by ${catalog.cards[match.cards[event.sourceId].definitionId].name}` : ''}.`;
+    case 'effect-triggered':
+      return `${cardName} (${square}) triggered ${triggerLabels[event.trigger]}.`;
     case 'power-changed':
       return `${cardName} ${event.amount < 0 ? 'lost' : 'gained'} ${Math.abs(event.amount)} Power · ${event.power} Power now.`;
+    case 'shield-granted':
+      return `${cardName} (${square}) gained ${event.amount} Shield · ${event.shield} Shield now.`;
     case 'no-destroy-targets':
       return `${cardName} had no eligible Destroy targets.`;
+    case 'no-effect-targets':
+      return `${cardName} had no eligible Shield targets.`;
     case 'health-damaged':
       return `${match.sides[event.defender].name} took ${event.amount} HP damage · ${event.healthLeft} HP left.`;
     case 'match-ended': {
@@ -30,6 +36,12 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
 }
 
 export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: CombatCatalog }) {
+  const eventDepth = new Map<string, number>();
+  for (const { events } of match.combatLog) {
+    for (const event of events) {
+      eventDepth.set(event.id, event.parentEventId ? (eventDepth.get(event.parentEventId) ?? 0) + 1 : 0);
+    }
+  }
   return (
     <aside aria-label="Combat log" tabIndex={0} className="pixel-panel max-h-86 min-h-0 overflow-y-auto p-3">
       <h2 className="font-pixel text-sm text-[#f2c14e]">Combat Log</h2>
@@ -38,8 +50,11 @@ export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: Com
           <li key={match.combatLog.length - index} className="border-t border-[#7c735a]/50 pt-2">
             <p className="font-bold">Turn {entry.turn} · {match.sides[entry.seat].name} · {actionLabels[entry.action]}</p>
             <ul className="mt-0.5 space-y-0.5">
-              {entry.events.map((event, eventIndex) => (
-                <li key={eventIndex}>{describeEvent(event, match, catalog)}</li>
+              {entry.events.map((event) => (
+                <li key={event.id} data-event-id={event.id} data-parent-event-id={event.parentEventId}
+                  style={{ paddingInlineStart: `${Math.min(eventDepth.get(event.id) ?? 0, 4) * 0.6}rem` }}>
+                  {describeEvent(event, match, catalog)}
+                </li>
               ))}
             </ul>
           </li>
@@ -49,4 +64,5 @@ export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: Com
   );
 }
 
-const actionLabels = { 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target' };
+const actionLabels = { 'start-turn': 'Start Turn', 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target' };
+const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload' };

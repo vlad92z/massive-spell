@@ -273,9 +273,9 @@ describe('placement and Cast effects', () => {
     const consumed = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
     expect(consumed.board[0][0]).toEqual({ cardId, power: 7, shield: 1 });
     expect(consumed.sides.player.discardPile).toEqual([eligible]);
-    expect(consumed.combatLog.at(-1)?.events).toContainEqual({
+    expect(consumed.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({
       type: 'card-removed', cardId: eligible, position: origin, reason: 'consume', sourceId: cardId,
-    });
+    }));
     expectOneZonePerCard(consumed);
   });
 
@@ -343,7 +343,7 @@ describe('placement and Cast effects', () => {
     const play = { seat: 'player', cardId, position: origin } as const;
     const noTarget = placeMatchCard(initial, play, cards, () => { throw new Error('Random called without candidates'); });
     expect(noTarget.pendingDestroy).toBeNull();
-    expect(noTarget.combatLog.at(-1)?.events).toContainEqual({ type: 'no-destroy-targets', cardId });
+    expect(noTarget.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'no-destroy-targets', cardId }));
     const match = withBoard(initial, [
       { row: 0, column: 1, cardId: first, power: 1, shield: 2 },
       { row: 1, column: 1, cardId: second, power: 1, shield: 2 },
@@ -360,7 +360,7 @@ describe('placement and Cast effects', () => {
     const [cardId] = match.sides.player.hand;
     const placed = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
     expect(getBoardPower(placed, 'player')).toBe(5);
-    expect(placed.combatLog.at(-1)?.events).toContainEqual({ type: 'power-changed', cardId, amount: 2, power: 5 });
+    expect(placed.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'power-changed', cardId, amount: 2, power: 5 }));
   });
 });
 
@@ -401,7 +401,166 @@ describe('shared combat shield damage and log', () => {
         { type: 'card-removed', cardId: first, position: firstPosition, reason: 'shield-break' },
         ...(removed === 2 ? [{ type: 'card-removed', cardId: last, position: lastPosition, reason: 'shield-break' }] : []),
         ...(damage ? [{ type: 'health-damaged', defender: 'opponent', amount: damage, healthLeft: 9 }] : []),
-      ],
+      ].map((event) => expect.objectContaining(event)),
     });
+  });
+});
+
+describe('passives and Overload', () => {
+  const end = (match: SharedMatch, cards: CombatCatalog) => applyMatchCommand(
+    match, { type: 'end-turn', seat: match.activeSeat }, cards, () => 0,
+  );
+
+  it('skips a later removed Passive, commits the remaining Power, and resolves the incoming start Passive', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, passive: { trigger: 'end-turn', effect: {
+        type: 'destroy', selection: 'all', filter: { owner: 'friendly', adjacent: true },
+      } } },
+      sprout: { ...catalog.cards.sprout, passive: { trigger: 'end-turn', effect: { type: 'gain-power', amount: 5 } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'start-turn', effect: { type: 'gain-power', amount: 2 } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99, { skipOpeningAttack: false });
+    const [source] = initial.sides.player.hand;
+    const removed = initial.sides.player.drawPile.find((id) => initial.cards[id].definitionId === 'sprout')!;
+    const [incoming] = initial.sides.opponent.hand;
+    const match = withBoard(initial, [
+      { row: 0, column: 0, cardId: source, power: 3, shield: 0 },
+      { row: 0, column: 1, cardId: removed, power: 2, shield: 0 },
+      { row: 2, column: 0, cardId: incoming, power: 1, shield: 0 },
+    ]);
+
+    const next = end(match, cards);
+    expect(next.sides.opponent.health).toBe(7);
+    expect(next.sides.opponent.hand).toHaveLength(2);
+    expect(next.board[2][0]?.power).toBe(3);
+    const events = next.combatLog.flatMap(({ events }) => events);
+    expect(events.filter((event) => event.type === 'effect-triggered').map(({ cardId }) => cardId)).toEqual([source, incoming]);
+    expect(events.map(({ type }) => type)).toEqual([
+      'effect-triggered', 'card-removed', 'attack-committed', 'health-damaged', 'effect-triggered', 'power-changed',
+    ]);
+    expect(next.combatLog.at(-1)).toMatchObject({ action: 'start-turn', seat: 'opponent', turn: 2 });
+  });
+
+  it('removes a batch before resolving Overloads in A, C, B order with linked causes', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, cast: { type: 'destroy', selection: 'all', filter: { adjacent: true } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: {
+        type: 'destroy', selection: 'random', count: 1, filter: { minPower: { value: 4, inclusive: true } },
+      } } },
+      sprout: { ...catalog.cards.sprout, passive: { trigger: 'overload', effect: {
+        type: 'grant-shield', amount: 1, target: 'lowest-shield-friendly',
+      } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99);
+    const [source] = initial.sides.player.hand;
+    const [a, b] = initial.sides.opponent.hand;
+    const c = initial.sides.player.drawPile.find((id) => initial.cards[id].definitionId === 'sprout')!;
+    const match = withBoard(initial, [
+      { row: 0, column: 0, cardId: a, power: 4, shield: 0 },
+      { row: 0, column: 1, cardId: b, power: 4, shield: 0 },
+      { row: 0, column: 3, cardId: c, power: 5, shield: 0 },
+    ]);
+    const resolved = placeMatchCard(match, { seat: 'player', cardId: source, position: { row: 1, column: 1 } }, cards, () => 0);
+    const events = resolved.combatLog.at(-1)!.events;
+    const [cast, firstOverload, nestedOverload, lastOverload] = events.filter((event) => event.type === 'effect-triggered');
+    const [removeA, removeB, removeC] = events.filter((event) => event.type === 'card-removed');
+
+    expect([firstOverload.cardId, nestedOverload.cardId, lastOverload.cardId]).toEqual([a, c, b]);
+    expect([removeA.cardId, removeB.cardId, removeC.cardId]).toEqual([a, b, c]);
+    expect(events.indexOf(removeB)).toBeLessThan(events.indexOf(firstOverload));
+    expect([removeA.parentEventId, removeB.parentEventId]).toEqual([cast.id, cast.id]);
+    expect(firstOverload.parentEventId).toBe(removeA.id);
+    expect(removeC.parentEventId).toBe(firstOverload.id);
+    expect(nestedOverload.parentEventId).toBe(removeC.id);
+    expect(lastOverload.parentEventId).toBe(removeB.id);
+    expect(events.at(-1)).toMatchObject({ type: 'no-destroy-targets', cardId: b, parentEventId: lastOverload.id });
+    expect(resolved.board[1][1]?.shield).toBe(1);
+    expectOneZonePerCard(resolved);
+  });
+
+  it('lets a consumed card destroy its replacement before that card can Cast', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, consume: { owner: 'enemy' }, cast: { type: 'gain-power', amount: 10 } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: {
+        trigger: 'overload', effect: { type: 'destroy', selection: 'all', filter: { owner: 'enemy' } },
+      } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99);
+    const [source] = initial.sides.player.hand;
+    const [target] = initial.sides.opponent.hand;
+    const position = { row: 0, column: 0 };
+    const match = withBoard(initial, [{ ...position, cardId: target, power: 5, shield: 2 }]);
+    const resolved = placeMatchCard(match, { seat: 'player', cardId: source, position }, cards);
+    const events = resolved.combatLog.at(-1)!.events;
+
+    expect(resolved.board[0][0]).toBeNull();
+    expect(resolved.sides.player.discardPile).toEqual([source]);
+    expect(resolved.sides.opponent.discardPile).toEqual([target]);
+    expect(events.filter((event) => event.type === 'effect-triggered')).toEqual([
+      expect.objectContaining({ trigger: 'overload', cardId: target }),
+    ]);
+    expect(events.find((event) => event.type === 'card-removed' && event.cardId === source)).toMatchObject({ power: 8 });
+    expectOneZonePerCard(resolved);
+  });
+
+  it('finishes a manual Destroy if an Overload removes the caster mid-selection', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, cast: { type: 'destroy', selection: 'manual', count: 2, filter: { owner: 'enemy' }, powerPerDestroyed: 1 } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: {
+        trigger: 'overload', effect: { type: 'destroy', selection: 'all', filter: { owner: 'enemy' } },
+      } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99);
+    const [source] = initial.sides.player.hand;
+    const [first, second] = initial.sides.opponent.hand;
+    const match = withBoard(initial, [
+      { row: 0, column: 1, cardId: first, power: 1, shield: 2 },
+      { row: 0, column: 2, cardId: second, power: 1, shield: 2 },
+    ]);
+    const played = placeMatchCard(match, { seat: 'player', cardId: source, position: { row: 0, column: 0 } }, cards);
+    const select = (state: SharedMatch, column: number) => applyMatchCommand(state, {
+      type: 'select-target', seat: 'player', position: { row: 0, column },
+    }, cards, () => 0);
+    const oneLeft = select(played, 1);
+    expect(oneLeft.board[0][0]).toBeNull();
+    expect(oneLeft.pendingDestroy?.remaining).toBe(1);
+    const finished = select(JSON.parse(JSON.stringify(oneLeft)), 2);
+    expect(finished.pendingDestroy).toBeNull();
+    expect(finished.sides.opponent.discardPile).toEqual([first, second]);
+    expect(finished.combatLog.at(-1)?.events[0].parentEventId).toBe(played.pendingDestroy?.parentEventId);
+    expect(finished.combatLog.at(-1)?.events.some((event) => event.type === 'power-changed')).toBe(false);
+  });
+
+  it('logs both shield breaks and HP spillover before Overload and uses granted Shield on the next hit', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards, rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: {
+        type: 'grant-shield', amount: 1, target: 'lowest-shield-friendly',
+      } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99, { skipOpeningAttack: false });
+    const [source] = initial.sides.player.hand;
+    const [a, b] = initial.sides.opponent.hand;
+    const surviving = initial.sides.opponent.drawPile.find((id) => initial.cards[id].definitionId === 'void-shard')!;
+    const match = withBoard(initial, [
+      { row: 0, column: 0, cardId: a, power: 1, shield: 2 },
+      { row: 0, column: 1, cardId: b, power: 1, shield: 3 },
+      { row: 1, column: 1, cardId: source, power: 6, shield: 0 },
+      { row: 2, column: 2, cardId: surviving, power: 2, shield: 0 },
+    ]);
+    const afterFirst = end(match, cards);
+    expect(afterFirst.sides.opponent.health).toBe(9);
+    expect(afterFirst.board[2][2]?.shield).toBe(2);
+    expect(afterFirst.combatLog.at(-1)?.events.map(({ type }) => type)).toEqual([
+      'attack-committed', 'shield-absorbed', 'shield-absorbed', 'card-removed', 'card-removed', 'health-damaged',
+      'effect-triggered', 'shield-granted', 'effect-triggered', 'shield-granted',
+    ]);
+    const afterSecond = end(end(afterFirst, cards), cards);
+    expect(afterSecond.sides.opponent.health).toBe(5);
+    expect(afterSecond.sides.opponent.discardPile).toEqual([a, b, surviving]);
+    expectOneZonePerCard(afterSecond);
   });
 });
