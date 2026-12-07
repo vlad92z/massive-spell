@@ -1,59 +1,42 @@
-# Massive Spell combat redesign
+# Massive Spell glossary
 
-Terms for the shared-board combat design.
+Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-board-combat.md) for rule ordering and the [map PRD](docs/prd-7-solo-map-navigation.md) for travel.
 
-## Cards and combat
+## Adventure and drafting
 
-**Discipline**  
-A group of rune cards that a player can pick before a match. Each rune belongs to one Discipline. Fire, Frost, Wind, Void, Life, and Lightning are the starting Disciplines.  
-_Avoid_ Element, rune type
+| Term | Meaning |
+| --- | --- |
+| Adventure run | One expedition through Greenwood, from camp to boss victory or defeat. Map progress and roster upgrades carry between encounters in the run. |
+| Encounter | A battle at a map location, beginning with a Discipline Draft and ending with a match result. |
+| Discipline | The single group a rune belongs to. The starter Disciplines are Fire, Frost, Wind, Void, Life, and Lightning. Use **Discipline** in current designs and UI. `RuneType` also appears in older code and artwork metadata. |
+| Roster | The 30 cards a character brings to the run, in six groups of five. |
+| Discipline Draft | Pre-match selection of three Disciplines per side. Picked Disciplines become exclusive to their side. |
+| Match Deck | The 15 card instances supplied by the side's drafted Disciplines. |
+| Reward swap | Replace one existing roster card with an offered rune of the same Discipline. The player can skip. |
 
-**Roster**  
-The 30 cards a character brings into an Adventure run, grouped into six **Disciplines** of five. A victory reward can replace a card within its **Discipline** for the rest of that run.
+## Combat state
 
-**Discipline Draft**  
-The pre-match selection of three **Disciplines** per player from their **Roster**. Picking a **Discipline** locks that choice for the other player.
+| Term | Meaning |
+| --- | --- |
+| Rune | A playable card. A card definition supplies base stats and effects. An instance has its own ID, so a deck can contain several copies of a definition. |
+| Shared Board | The single grid where both sides place cards. A board cell holds a card instance and its current Power and Shield. |
+| Draw Pile | Cards still available to draw. An attempt to draw from an empty pile shuffles in that side's discard. |
+| Discard Pile | Where overflow draws, discards, consumed or destroyed cards, and cards removed by Shield Break go. A Return into a full hand also goes here. |
+| Turn | One side's draw, start Passives, card plays, end Passives, and attack. A round is one turn per side. |
+| Power | A mutable board stat. An attack uses the total Power of the attacker's board cards after end Passives. |
+| Committed Damage | Damage fixed before shield allocation and health damage. |
+| Shield | A board stat that absorbs incoming damage for the card's owner, in row order from top left. |
+| Shield Break | Removal when an existing Shield is depleted by damage. The hit removes all depleted runes before their Overloads resolve. |
+| Pending target | A mandatory target decision left by a Cast. The match can save and resume while waiting for it. |
+| Combat Log | Public events recording commands, effects, damage, and removals. Draw and discard entries report counts. |
 
-**Match Deck**  
-The 15 cards a player brings into a match from the three **Disciplines** they pick in the **Discipline Draft**.
+## Card effects
 
-**Draw Pile**  
-The current stack of cards available to draw. It starts with the shuffled **Match Deck** and is replenished from the discard pile when a player attempts to draw from it while empty.
-
-**Shared Board**  
-The grid where both players place their rune cards. Its default size is 4 × 4.
-
-**Round**  
-One turn per player, beginning with the match's first player.
-
-**Power**  
-A card value that effects can change. A player's attack starts with the total **Power** of their cards on the **Shared Board** after their end-of-turn **Passives**.
-
-**Committed Damage**  
-The amount of damage fixed at the start of an attack or damage effect. The defender's **Shields** absorb damage before any excess reaches their health.
-
-**Shield**  
-A card value that absorbs damage dealt to its owner. Each eligible shield absorbs as much remaining damage as it can, moving from left to right and top to bottom.
-
-**Shield Break**  
-The removal of a card from the **Shared Board** when its existing **Shield** is reduced to zero. For a single hit, all Shield Breaks occur before their **Overloads** resolve.
-
-**Combat Log**  
-The ordered record of what happened in a match, including plays, triggered effects, damage, and card removals.
-
-## Rune effects
-
-**Consume**  
-An effect that requires the player to place a card over an eligible card on the **Shared Board**. The new card absorbs the consumed card's **Power**.
-
-**Cast**  
-An effect that triggers when a card is played.
-
-**Passive**  
-An effect with a trigger defined by the card, such as the start of a turn, the end of a turn, or removal from the **Shared Board**.
-
-**Destroy**  
-An effect that removes eligible cards from the **Shared Board**. The card casting the effect is ineligible.
-
-**Overload**  
-A **Passive** triggered when a card is destroyed, consumed, or removed because its **Shield** was depleted. Returning a card to hand leaves its **Overload** dormant.
+| Term | Meaning |
+| --- | --- |
+| Consume | Placement over an eligible rune. The new rune replaces it and absorbs its current Power. |
+| Cast | An effect that triggers when a rune is played and survives any Overload caused by its Consume. |
+| Passive | An effect with a defined trigger such as start of turn, end of turn, or Overload. |
+| Destroy | Remove eligible board cards other than the source instance and send them to their owners' discards. |
+| Return | Move a board card to its owner's hand or, if that hand is full, to discard. |
+| Overload | A Passive triggered when its card is destroyed, consumed, or removed by Shield Break. A Return leaves it dormant. |
