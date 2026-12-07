@@ -146,10 +146,18 @@ export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, 
   }));
 }
 
-export function getBoardPower(match: SharedMatch, seat: MatchSeat): number {
+function sumBoardStat(match: SharedMatch, seat: MatchSeat, stat: 'power' | 'shield'): number {
   return match.board.flat().reduce((total, cell) => (
-    cell && match.cards[cell.cardId]?.owner === seat ? total + cell.power : total
+    cell && match.cards[cell.cardId]?.owner === seat ? total + cell[stat] : total
   ), 0);
+}
+
+export function getBoardPower(match: SharedMatch, seat: MatchSeat): number {
+  return sumBoardStat(match, seat, 'power');
+}
+
+export function getBoardShield(match: SharedMatch, seat: MatchSeat): number {
+  return sumBoardStat(match, seat, 'shield');
 }
 
 export function placeMatchCard(

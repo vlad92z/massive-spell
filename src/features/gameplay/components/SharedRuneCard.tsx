@@ -1,9 +1,16 @@
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
+import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
+import { CombatStatBadge } from './CombatStatBadge';
 import './SharedRuneCard.css';
 
 const cardArt: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD_MEDIA;
+
+function renderEffect(effect: CombatEffectDescription) {
+  if (typeof effect === 'string') return effect;
+  return <>{effect.action}{'\u00a0'}<CombatStatBadge stat="focus" value={effect.focus} /></>;
+}
 
 interface SharedRuneCardProps {
   card: CombatCardDefinition;
@@ -26,21 +33,15 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
         <img className="shared-rune-card__art" src={cardArt[card.id].cardImageSrc} alt="" />
       </span>
       <span className="shared-rune-card__effects">
-        {consume && <span><strong>Consume</strong> {consume}</span>}
-        {cast && <span><strong>Cast</strong> {cast}</span>}
+        {consume && <span><strong>Consume:</strong> {consume}</span>}
+        {cast && <span>{renderEffect(cast)}</span>}
       </span>
       <span className="shared-rune-card__effects shared-rune-card__effects--passive">
-        {passive && <span><strong>{passive.trigger}</strong> {passive.text}</span>}
+        {passive && <span><strong>{passive.trigger}:</strong> {renderEffect(passive.text)}</span>}
       </span>
-      <span className="shared-rune-card__stats font-pixel">
-        <span className="shared-rune-card__stat shared-rune-card__stat--power">
-          {card.power}<span className="sr-only"> Power</span>
-        </span>
-        {card.shield > 0 && (
-          <span className="shared-rune-card__stat shared-rune-card__stat--shield">
-            {card.shield}<span className="sr-only"> Shield</span>
-          </span>
-        )}
+      <span className="shared-rune-card__stats">
+        <CombatStatBadge stat="power" value={card.power} />
+        {card.shield > 0 && <CombatStatBadge stat="shield" value={card.shield} />}
       </span>
     </>
   );

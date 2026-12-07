@@ -1,0 +1,21 @@
+.combat-stat-badge {
+  display: inline-grid;
+  width: var(--badge-size, 1.5rem);
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  border: var(--badge-border-width, 2px) solid #a7a7aa;
+  border-radius: 50%;
+  background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 35% 25%, var(--stat-glint), var(--stat-color) 52%, #130f18);
+  box-shadow: 0 0 0 1px #101014, inset 0 -2px 4px #100c1580;
+  color: #fff8e4;
+  font-size: calc(var(--badge-size, 1.5rem) * 0.55);
+  line-height: 1;
+  letter-spacing: normal;
+  text-shadow: 1px 1px #121017;
+}
+
+.combat-stat-badge--power { --stat-glint: #a78226; --stat-color: var(--pixel-power); }
+.combat-stat-badge--shield { --stat-glint: #397fcc; --stat-color: #1c4790; }
+.combat-stat-badge--focus { --stat-glint: #9e77cc; --stat-color: var(--pixel-stat-focus); }
