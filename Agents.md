@@ -2,13 +2,7 @@
 
 ## Project Overview
 
-**Massive Spell: Arcane Arena** is a single-player roguelite rune-casting game. Players draw rune cards, cast them into matching spell-wall slots, defeat an enemy encounter, then draft deck rewards before the next encounter.
-
-Current scope:
-- Solo combat only.
-- One active route flow: main menu to solo.
-- Core combat objects: hand, draw deck, discard pile, 6x6 spell wall, enemy, player health/armor, active artefacts.
-- Removed legacy systems must not be reintroduced: runeforges, pattern lines, overload, RuneScore, connected-segment scoring, round scoring, and Channel effects.
+**Massive Spell: Arcane Arena** is a single-player roguelite rune-casting game. Adventure takes players through Greenwood, where they draft Disciplines, play cards onto a shared board, and upgrade their roster between encounters. Arena is a read-only encounter catalogue.
 
 ## Tech Stack
 
@@ -21,48 +15,27 @@ Current scope:
 ## File Placement
 
 - `src/components/`: reusable UI such as rune cells, buttons, overlays, settings, artefact rows.
-- `src/features/gameplay/components/`: solo gameplay UI such as player/enemy panels, spell wall, hand tray, end turn, deck draft modal.
+- `src/features/gameplay/components/`: Adventure map, Discipline draft, shared board, hand tray, combat log, and reward modal.
 - `src/hooks/`: selector/action hooks and audio hooks.
-- `src/state/stores/`: Zustand stores. Current read stores are run, board, combat, UI, artefact; `gameplayStore` owns actions.
+- `src/state/stores/`: Zustand stores for shared UI preferences and earlier combat fixtures.
 - `src/systems/`: cross-store orchestration and analytics only.
 - `src/types/`: serializable game and artefact types.
 - `src/utils/`: pure game logic such as initialization, combat resolution, effect resolution, deck drafting, persistence, tooltip data.
 
-## Combat Layout
+## Combat
 
-- Keep the top metadata bar focused on run progress and combat counters; player HP and armor render in the left combat panel.
-- The solo combat board is composed as player panel, centered spell wall, enemy panel, with the hand tray spanning the bottom.
-- Layout composition belongs in `SoloGameBoard.tsx`; panel-specific rendering belongs in dedicated gameplay components.
-
-## Current Combat Rules
-
-- At encounter start, deal up to 6 runes into hand from the player deck.
-- Player selects a hand rune and clicks a matching wall slot.
-- A slot accepts only its expected rune type and only while unfilled.
-- Every rarity is placed immediately in a compatible empty wall slot.
-- Placing a rune fills the slot and resolves cast effects immediately.
-- End Turn discards remaining hand, enemy attacks, then the next hand is drawn.
-- Armor absorbs enemy attack before health.
-- Enemy HP 0 opens deck draft immediately; enemy does not attack.
-- Player health 0 ends the run and clears the saved solo state.
-
-## Effect Model
-
-- Runes store `rarity`, `castEffectRefs`, and `passiveEffectRefs`.
-- Artefacts store passive effect refs only.
-- Rarity must not live inside effect params.
-- Effect resolution is registry-backed, deterministic, pure, and independent of React/Zustand.
-- Cast effects currently allowed: Damage, Healing, Armor, Fortune, Synergy, ArmorSynergy, Fragile.
-- Passive sources currently active: completed wall runes and selected artefacts.
-- Do not add Channel or ChannelSynergy without a new PRD.
+- Adventure starts from `SoloStartScreen.tsx`. `SharedAdventureView.tsx` coordinates the map, draft, match, and reward views. `SharedCombatView.tsx` draws a shared square grid with artwork, blue or orange ownership borders, and Power and Shield overlays.
+- Each participant drafts three of six Disciplines to build a 15-card deck. The enemy can force or block picks and supply its own rewards.
+- Both sides start at full health with two cards. Each turn draws once, resolves start Passives, allows free card plays, resolves end Passives, then attacks with total board Power. Opening attack protection, board size, and round limits live in match rules.
+- A card definition supports optional Consume, Cast, and Passive effects. Resolve mandatory targeting in combat state. Resolve Overloads immediately before sibling queued Overloads continue. Keep log output public and hand contents private.
 
 ## State Rules
 
 - Global game state must remain serializable.
 - Do not store DOM refs, class instances, timers, closures, or non-serializable values in Zustand.
 - Keep game rules in `src/utils/`, not React components.
-- Store actions should orchestrate pure helpers and cross-store side effects explicitly.
-- Old saves are invalidated by schema version; do not migrate legacy combat state.
+- Commit each Adventure command and its updated random state together. Keep presentation playback, focus, and analytics out of hydration.
+- Schema 43 persists the map, draft, match, pending targets, combat log, and reward choice. Old saves are invalidated.
 
 ## Coding Rules
 
@@ -84,10 +57,4 @@ Current scope:
 
 ## Testing
 
-Keep tests focused on current systems:
-- Game initialization: enemy, hand, deck, discard, spell wall.
-- Combat resolution: valid/invalid placements, enemy damage, healing, armor, fortune, synergy, fragile.
-- Turn flow: discard, draw, discard reshuffle, partial/empty hands.
-- Victory: clear encounter card zones and open draft offers.
-- Deck drafting: offer generation, offer selection, artefact passives, rarity.
-- Persistence: old schema invalidation and current schema load/save.
+Cover legal draft completion, card zones, effect order, attack resolution, reward swaps, and save/restore. Run `npm run build`, `npm run lint`, and `npx vitest run`.

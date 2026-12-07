@@ -2,7 +2,7 @@
  * useRuneSound - returns a callback to play a spell's canonical audio cue.
  */
 import { useCallback, useRef } from 'react';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useRuneSound(): (soundUrl: string) => void {
   const soundVolume = useSoundVolume();

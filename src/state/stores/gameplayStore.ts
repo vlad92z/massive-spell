@@ -2,9 +2,7 @@
  * Gameplay Store - current solo encounter action engine.
  */
 
-import { create, createStore, type StoreApi } from 'zustand';
-import type { CombatCatalog, MatchCommand, SharedMatch } from '../../types/sharedCombat';
-import { applyMatchCommand } from '../../utils/sharedCombat';
+import { create, type StoreApi } from 'zustand';
 import type {
   EffectResolutionLog,
   GameState,
@@ -56,7 +54,6 @@ import {
   navigateToSoloRun,
 } from '../../systems/gameplayOrchestrator';
 import { trackGameplayDefeat, trackGameplayNewGame } from '../../systems/gameplayAnalytics';
-import { attachGameplayPersistence } from './gameplayPersistence';
 import { replaceGameplayState } from './gameplayState';
 import { useUIStore } from './uiStore';
 import { chooseRandomRunePosition, getRuneRemovalCandidates, isRuneRemovalEffectRef, runeFromWallCell } from '../../utils/runeRemoval';
@@ -1269,7 +1266,6 @@ replaceGameplayState(useGameplayStore.getState());
 useGameplayStore.subscribe((state) => {
   replaceGameplayState(state);
 });
-attachGameplayPersistence();
 
 export function createGameplayStoreInstance() {
   const store = create<GameplayStore>((set) => gameplayStoreConfig(set));
@@ -1278,29 +1274,4 @@ export function createGameplayStoreInstance() {
     replaceGameplayState(state);
   });
   return store;
-}
-
-export function createSharedCombatStore(
-  initialMatch: SharedMatch,
-  catalog: CombatCatalog,
-  random: () => number,
-  chooseOpponentCommand: (match: SharedMatch) => MatchCommand,
-) {
-  function playOpponentTurn(match: SharedMatch): SharedMatch {
-    let current = match;
-    while (!current.result && current.activeSeat === 'opponent') {
-      const next = applyMatchCommand(current, chooseOpponentCommand(current), catalog, random);
-      if (next === current) throw new Error('Opponent selected an illegal match command');
-      current = next;
-    }
-    return current;
-  }
-
-  return createStore<{ match: SharedMatch; dispatch: (command: MatchCommand) => void }>()((set) => ({
-    match: playOpponentTurn(initialMatch),
-    dispatch: (command) => set((state) => {
-      const match = applyMatchCommand(state.match, command, catalog, random);
-      return match === state.match ? state : { match: playOpponentTurn(match) };
-    }),
-  }));
 }

@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import clickSoundUrl from '../assets/sounds/click.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useClickSound(): () => void {
   const soundVolume = useSoundVolume();

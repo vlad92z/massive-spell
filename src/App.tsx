@@ -3,21 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
 import { SoloStartScreen } from './routes/SoloStartScreen'
 import { ArenaScreen } from './routes/ArenaScreen'
-import { useUIActions } from './hooks/useGameActions'
-import { useAppAudioState, useGameStarted } from './hooks/useGameState'
+import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 
 function App() {
   const { isMusicMuted, soundVolume, hasMusicSessionStarted } = useAppAudioState()
-  const { markMusicSessionStarted } = useUIActions()
-  const gameStarted = useGameStarted()
-
-  useEffect(() => {
-    if (gameStarted) {
-      markMusicSessionStarted()
-    }
-  }, [gameStarted, markMusicSessionStarted])
-  
   // Play background music everywhere
   useBackgroundMusic(hasMusicSessionStarted && !isMusicMuted, soundVolume)
 

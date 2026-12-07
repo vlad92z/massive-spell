@@ -3,7 +3,7 @@
  */
 import { useEffect, useRef } from 'react';
 import mapFootstepsSoundUrl from '../assets/sounds/map_footsteps.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useMapFootstepSound(isWalking: boolean): void {
   const soundVolume = useSoundVolume();

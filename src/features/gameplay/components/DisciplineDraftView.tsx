@@ -1,31 +1,23 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router-dom';
-import type { MonsterId } from '../../../types/game';
-import type { CharacterRoster, SharedMatch } from '../../../types/sharedCombat';
-import {
-  createCombatPreviewDraft, createDraftedCombatPreviewStore, pickCombatPreviewDiscipline,
-} from '../../../state/stores/combatPreviewStore';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
+import type { EncounterDraft } from '../../../utils/encounterDraft';
+import type { ReactNode } from 'react';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
 import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
-import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
-import { CombatPreview } from './CombatPreview';
 
 const cardDefinitions: Record<string, (typeof SHARED_COMBAT_CATALOG.cards)[keyof typeof SHARED_COMBAT_CATALOG.cards]> = SHARED_COMBAT_CATALOG.cards;
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
 
-export function CombatPreviewDraft({ initialEncounter = 'goblin', roster, onMatchEnded, seed }: {
-  initialEncounter?: MonsterId;
-  roster?: CharacterRoster;
-  onMatchEnded?: (match: SharedMatch) => void;
-  seed?: number;
+export function DisciplineDraftView({ session, onPick, onStart, actions }: {
+  session: EncounterDraft;
+  onPick: (disciplineId: string) => void;
+  onStart: () => void;
+  actions: ReactNode;
 }) {
-  const [session, setSession] = useState(() => createCombatPreviewDraft(initialEncounter, undefined, roster));
-  const [battle, setBattle] = useState<ReturnType<typeof createDraftedCombatPreviewStore> | null>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
-  const advanceFocus = useRef(false);
+  const advanceFocus = useRef(true);
   const { draft, monster, player, opponent } = session;
   const legal = getDraftOptions(draft, 'player');
   const restrictions = describeDraftRestrictions(draft);
@@ -52,24 +44,11 @@ export function CombatPreviewDraft({ initialEncounter = 'goblin', roster, onMatc
     }
   }
 
-  if (battle) return <CombatPreview initialStore={battle} onMatchEnded={onMatchEnded} onNewDraft={() => {
-    setSession(createCombatPreviewDraft(monster.id));
-    setBattle(null);
-  }} />;
-
   return (
-    <main className="flex h-full flex-col gap-4 overflow-auto px-8 py-6 text-[#fff8d8]">
+    <main className="flex h-full flex-col gap-4 overflow-auto px-3 py-6 sm:px-8 text-[#fff8d8]">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-pixel text-2xl">Discipline Draft</h1>
-        {!onMatchEnded && <label className="flex items-center gap-2">
-          Encounter
-          <select value={monster.id} onChange={(event) => setSession(createCombatPreviewDraft(event.currentTarget.value as MonsterId))}
-            className="border border-[#7c735a] bg-[#202827] px-2 py-1">
-            {Object.values(MONSTER_CATALOG).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>}
-        {!onMatchEnded && <Link to="/solo?combat-preview=adventure" className="pixel-button pixel-button--utility pixel-button--compact w-auto">Adventure Preview</Link>}
-        <Link to="/solo" replace className="pixel-button pixel-button--utility pixel-button--compact w-auto">Back to Adventure</Link>
+        {actions}
       </header>
 
       <section className="pixel-panel flex flex-wrap justify-between gap-5 px-5 py-3" aria-label="Encounter draft rules">
@@ -103,7 +82,7 @@ export function CombatPreviewDraft({ initialEncounter = 'goblin', roster, onMatc
               onKeyDown={(event) => moveFocus(event, index)}
               onClick={() => {
                 advanceFocus.current = true;
-                setSession((current) => pickCombatPreviewDiscipline(current, disciplineId));
+                onPick(disciplineId);
               }}>
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-pixel text-lg">{disciplineName(disciplineId)}</span>
@@ -123,7 +102,7 @@ export function CombatPreviewDraft({ initialEncounter = 'goblin', roster, onMatc
 
       {draft.activeSeat === null && (
         <button ref={startRef} type="button" className="pixel-button pixel-button--primary self-center"
-          onClick={() => setBattle(createDraftedCombatPreviewStore(session, seed))}>Start Match</button>
+          onClick={onStart}>Start Match</button>
       )}
     </main>
   );

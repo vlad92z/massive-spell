@@ -123,7 +123,7 @@ Replace add-only reward logic in `deckDrafting.ts` with offer generation and sam
 
 **Pass when** a normal win offers three drafted Disciplines, a Life-only override still works when Life was undrafted, an incompatible roster receives a valid fallback, and the final boss goes straight to run victory. A swap preserves five cards per group, rejects a wrong-Discipline replacement, and changes the next match only when the upgraded Discipline is drafted. Manually complete two encounters and verify that the second starts at full HP with updated draft choices and a stronger enemy.
 
-**Adventure Preview** is available from Combat Preview or at `/solo?combat-preview=adventure` during development. Greenwood progresses through Goblin, Witch, and Shade. After three wins, the next explored tile reveals Golem Lord. Upgrades carry through the current preview run.
+Greenwood progresses through Goblin, Witch, and Shade. After three wins, the next explored tile reveals Golem Lord. Upgrades carry through the run. Stage 9 moved this flow to Adventure at `/solo`.
 
 ### 9. Switch normal Adventure to the new match flow
 

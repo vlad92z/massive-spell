@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { useStore } from 'zustand';
-import type { BoardPosition, CombatCatalog, SharedMatch } from '../../../types/sharedCombat';
-import { createCombatPreviewStore, PREVIEW_MATCHUPS, type PreviewMatchup } from '../../../state/stores/combatPreviewStore';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { BoardPosition, CombatCatalog, MatchCommand, SharedMatch } from '../../../types/sharedCombat';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
@@ -11,9 +8,9 @@ import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import { CombatLog } from './CombatLog';
-import { EndTurnControl } from './EndTurnButton';
+import { EndTurnControl } from './EndTurnControl';
 import { CardView } from './Player/CardView';
-import { RuneTargetMessage } from './RuneTargetPrompt';
+import { RuneTargetMessage } from './RuneTargetMessage';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const playerCardBorder = 'border-[#65baff]';
@@ -44,18 +41,16 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
-  initialStore?: ReturnType<typeof createCombatPreviewStore>;
-  onNewDraft?: () => void;
-  onMatchEnded?: (match: SharedMatch) => void;
+export function SharedCombatView({ match, dispatch, actions }: {
+  match: SharedMatch;
+  dispatch: (command: MatchCommand) => SharedMatch | null;
+  actions?: ReactNode;
 }) {
-  const [matchup, setMatchup] = useState<PreviewMatchup>('fire-frost');
-  const [store, setStore] = useState(() => initialStore ?? createCombatPreviewStore());
-  const match = useStore(store, (state) => state.match);
-  const dispatch = useStore(store, (state) => state.dispatch);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const boardRef = useRef<HTMLTableElement>(null);
+  const handRef = useRef<HTMLUListElement>(null);
   const turnControlRef = useRef<HTMLDivElement>(null);
+  const restoreTurnFocus = useRef(false);
   const playedLogEntries = useRef(match.combatLog.length);
   const playAttackSound = useEnemyAttackSound();
   const playShieldSound = useShieldSound();
@@ -73,25 +68,34 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
 
   useEffect(() => {
-    if (selectedCardId || pendingTarget) boardRef.current?.querySelector('button')?.focus();
+    if (selectedCardId || pendingTarget) {
+      boardRef.current?.querySelector('button')?.focus();
+    } else if (restoreTurnFocus.current) {
+      restoreTurnFocus.current = false;
+      turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }
   }, [selectedCardId, pendingTarget]);
 
   useEffect(() => {
-    if (match.result) onMatchEnded?.(match);
-  }, [match, onMatchEnded]);
-
-  function startMatch(next: PreviewMatchup) {
-    playedLogEntries.current = 0;
-    setSelectedCardId(null);
-    setMatchup(next);
-    setStore(createCombatPreviewStore(next));
-  }
+    if (!boardRef.current?.querySelector('button')) handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, []);
 
   function chooseSquare(position: BoardPosition) {
-    if (pendingTarget) dispatch({ type: 'select-target', seat: 'player', position });
-    else if (selectedCardId) dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position });
+    const next = pendingTarget ? dispatch({ type: 'select-target', seat: 'player', position })
+      : selectedCardId ? dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position }) : null;
+    restoreTurnFocus.current = !!next && !next.pendingTarget && !next.result;
     setSelectedCardId(null);
-    if (!store.getState().match.pendingTarget) turnControlRef.current?.querySelector('button')?.focus();
+  }
+
+  function keepTargetFocus(event: KeyboardEvent<HTMLTableElement>) {
+    if (event.key !== 'Tab' || !pendingTarget) return;
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
   }
 
   useEffect(() => {
@@ -117,34 +121,25 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
   }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
 
   return (
-    <main className="flex h-full flex-col gap-3 px-8 py-6 text-[#fff8d8]">
+    <main className="flex h-full flex-col gap-3 px-2 py-4 sm:px-6 text-[#fff8d8]">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="font-pixel text-2xl">Combat Preview</h1>
-        {!initialStore && <label className="flex items-center gap-2 text-sm">
-          Matchup
-          <select value={matchup} onChange={(event) => startMatch(event.currentTarget.value as PreviewMatchup)}
-            className="border border-[#7c735a] bg-[#202827] px-2 py-1">
-            {Object.entries(PREVIEW_MATCHUPS).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
-          </select>
-        </label>}
-        <Link to="/solo" replace className="pixel-button pixel-button--utility pixel-button--compact w-auto">
-          Back to Adventure
-        </Link>
+        <h1 className="font-pixel text-2xl">Combat</h1>
+        {actions}
       </header>
       <p role="status" className="font-pixel text-center">
         {match.result
           ? `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`
           : `Round ${round} / ${match.rules.roundLimit} · ${match.sides[match.activeSeat].name}’s turn`}
       </p>
-      <div className="flex justify-between gap-8">
+      <div className="flex justify-between gap-2 sm:gap-8">
         <section aria-label="Player" className="pixel-panel px-4 py-3">
           <h2 className="font-pixel">{player.name}</h2>
-          {initialStore && <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>}
+          <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>
           <p>{player.health} HP · {getBoardPower(match, 'player')} Board Power</p>
         </section>
         <section aria-label="Opponent" className="pixel-panel px-4 py-3 text-right">
           <h2 className="font-pixel">{opponent.name}</h2>
-          {initialStore && <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>}
+          <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
@@ -153,8 +148,8 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
       ) : currentCard && legalPositions.length === 0 && (
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-5">
-        <table ref={boardRef} aria-label="Shared board" className="col-start-2 table-fixed border-separate border-spacing-1.5">
+      <div className="grid min-w-0 justify-items-center gap-3 lg:grid-cols-[1fr_auto_1fr] lg:items-start lg:justify-items-stretch">
+        <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="table-fixed border-separate border-spacing-1 lg:col-start-2">
           <tbody>
             {match.board.map((cells, row) => (
               <tr key={row}>
@@ -168,7 +163,7 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
-                      <div className={`relative size-20 border-[3px] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
+                      <div className={`relative size-[clamp(3rem,18vw,5rem)] border-[3px] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
                         {card && cell && (
                           <>
                             <img src={cardArt[card.id].cardImageSrc} alt={card.name} className="block size-full object-cover [image-rendering:pixelated]" />
@@ -201,7 +196,7 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
         </table>
         <CombatLog match={match} catalog={SHARED_COMBAT_CATALOG} />
       </div>
-      <ul aria-label="Player hand" className="flex min-h-54 justify-center gap-4">
+      <ul ref={handRef} aria-label="Player hand" className="flex min-h-58 shrink-0 gap-3 overflow-x-auto px-2 pt-4 justify-center-safe">
         {player.hand.map((cardId) => {
           const card = cardDefinitions[match.cards[cardId].definitionId];
           const art = cardArt[card.id];
@@ -223,11 +218,7 @@ export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
         })}
       </ul>
       <div ref={turnControlRef} className="flex justify-center">
-        {match.result ? !onMatchEnded && (
-          <button type="button" className="pixel-button pixel-button--utility" onClick={onNewDraft ?? (() => startMatch(matchup))}>
-            Play Again
-          </button>
-        ) : (
+        {!match.result && (
           <EndTurnControl
             disabled={match.activeSeat !== 'player' || pendingTarget !== null}
             onClick={() => {

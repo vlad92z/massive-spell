@@ -3,7 +3,7 @@
  */
 
 import type { GameState } from '../../types/game';
-import { clearSoloState, saveSoloState } from '../../utils/soloPersistence';
+import { clearSoloState, saveSoloState } from '../../utils/legacySoloPersistence';
 import { subscribeGameplayState } from './gameplayState';
 
 export function attachGameplayPersistence(): () => void {

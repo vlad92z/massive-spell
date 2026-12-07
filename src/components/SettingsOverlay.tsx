@@ -9,9 +9,9 @@ import {
   type ReactElement,
 } from 'react';
 import { ClickSoundButton } from './ClickSoundButton';
-import { useUIActions } from '../hooks/useGameActions';
+import { useUIActions } from '../hooks/useUIState';
 import { useClickSound } from '../hooks/useClickSound';
-import { useMenuSettingsState } from '../hooks/useGameState';
+import { useMenuSettingsState } from '../hooks/useUIState';
 
 type SettingsControl = 'close' | 'volume' | 'music' | 'quit';
 

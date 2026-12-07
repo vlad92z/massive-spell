@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import castSoundUrl from '../assets/sounds/cast.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useCastSound(): () => void {
   const soundVolume = useSoundVolume();

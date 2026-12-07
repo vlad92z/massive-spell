@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ClickSoundButton } from '../components/ClickSoundButton'
-import { useUIActions } from '../hooks/useGameActions'
+import { useUIActions } from '../hooks/useUIState'
 import { useClickSound } from '../hooks/useClickSound'
-import { useShowSettingsOverlay } from '../hooks/useGameState'
+import { useShowSettingsOverlay } from '../hooks/useUIState'
 import { SettingsOverlay } from '../components/SettingsOverlay'
 import { BREAKPOINTS } from '../styles/tokens'
 

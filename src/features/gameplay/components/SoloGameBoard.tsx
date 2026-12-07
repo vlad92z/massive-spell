@@ -3,7 +3,7 @@
  */
 
 import { memo, useCallback, useState } from 'react';
-import type { MonsterId, Rune } from '../../../types/game';
+import type { Rune } from '../../../types/game';
 import { SoloGameOverModal } from './SoloGameOverModal';
 import { DeckDraftingModal } from './DeckDraftingModal';
 import { GameMetadataView } from './Center/GameMetadataView';
@@ -16,14 +16,6 @@ import { PlayerPanel } from './PlayerPanel';
 import { EnemySpellBoard } from './EnemySpellBoard';
 import { SoloVictoryModal } from './SoloVictoryModal';
 import { RuneTargetPrompt } from './RuneTargetPrompt';
-import { AdventureShell } from './AdventureShell';
-import { CombatPreview } from './CombatPreview';
-import { CombatPreviewDraft } from './CombatPreviewDraft';
-import { SharedAdventurePreview } from './SharedAdventurePreview';
-
-export function SoloCombatPreview({ fixed, adventure, encounter }: { fixed: boolean; adventure: boolean; encounter?: MonsterId }) {
-  return <AdventureShell>{adventure ? <SharedAdventurePreview /> : fixed ? <CombatPreview /> : <CombatPreviewDraft initialEncounter={encounter} />}</AdventureShell>;
-}
 
 interface SoloGameViewProps {
   hiddenWallSlots: Set<string>;

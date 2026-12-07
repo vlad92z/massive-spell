@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import arcaneDustSoundUrl from '../assets/sounds/arcane_dust.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useArcaneDustSound(): () => void {
   const soundVolume = useSoundVolume();

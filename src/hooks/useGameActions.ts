@@ -21,21 +21,6 @@ export function useArtefactActions() {
   );
 }
 
-export function useUIActions() {
-  return useUIStore(
-    useShallow((state) => ({
-      markMusicSessionStarted: state.markMusicSessionStarted,
-      setMusicMuted: state.setMusicMuted,
-      setSoundVolume: state.setSoundVolume,
-      openRuneZoneOverlay: state.openRuneZoneOverlay,
-      closeRuneZoneOverlay: state.closeRuneZoneOverlay,
-      toggleMusicMuted: state.toggleMusicMuted,
-      openSettingsOverlay: state.openSettingsOverlay,
-      closeSettingsOverlay: state.closeSettingsOverlay,
-    })),
-  );
-}
-
 export function useSelectionActions() {
   return useUIStore(
     useShallow((state) => ({
@@ -43,3 +28,5 @@ export function useSelectionActions() {
     })),
   );
 }
+
+export { useUIActions } from './useUIState';

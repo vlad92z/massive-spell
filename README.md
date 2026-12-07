@@ -29,43 +29,24 @@ There is intentionally no `npm run test` script; run Vitest with `npx vitest run
 
 ## Gameplay
 
-### Adventure map
+### Adventure
 
-- A solo run begins in Greenwood. The map reveals forest tiles and connected roads as the player travels.
-- Locations can contain Goblin combats, healing shrines, or the Golem Lord boss. Cleared encounters remain traversable.
-- The map, player position, deck, health, and encounter state are persisted for **Continue Run**. Saved combat state is versioned; incompatible older saves are discarded.
+- Explore Greenwood and face Goblin, Witch, and Shade before discovering Golem Lord. Start every encounter at full health.
+- Draft three of your character’s six Disciplines. A picked Discipline is exclusive to that side. Each contributes five cards to the match deck.
+- After a normal victory, choose an offered card and replace one from the same Discipline, or skip. Enemy encounters can supply their own draft restrictions and loot pools.
+- **Continue Run** restores map progress, an unfinished draft, a match and its combat log, or an unfinished reward swap. Schema 43 starts fresh after older saves.
 
-### Player turn
+### Combat
 
-- The player starts with a 12-card deck and draws up to **five** runes at an encounter start and after each completed turn.
-- The spell wall is a neutral 5×5 grid. Select a rune in hand, then place it in any empty slot; every rarity resolves immediately.
-- Casting spends the card's mana cost. Players start each turn with 7 mana; mana refreshes to full after the enemy turn.
-- Filled wall runes provide their passive effects while they remain on the wall. Shield effects add shield to the source token; other effects may deal damage, heal, draw or return cards, and interact with neighbouring or matching runes.
-- Consume casts the new rune over an eligible occupied slot on the configured wall. Destroy removes the configured number of runes from either wall. Both support typed and random targets; committed effects are mandatory and resolve up to the available targets.
-- Incoming damage depletes shielded tokens from the top-left across each row. A partially depleted token keeps its remaining shield; a token reaching 0 is removed and its passives stop. Damage left after all shields reduces health.
-
-### Enemy turn and victory
-
-- **End Turn** resolves the player's end-turn effects, discards the remaining hand, resolves the enemy turn, then draws the next hand and resolves player start-turn effects.
-- Enemies play their turn cards into a persistent 5×5 enemy spellboard. Their cards resolve in order and use the same token-shield rules as the player.
-- The enemy wins if its board fills; the player also loses at 0 health.
-- Reducing enemy health to 0, or filling the player wall, wins the encounter immediately—before an enemy turn.
-- A normal victory awards Arcane Dust and three single-rune offers from that enemy's reward pool. Select at most one, then continue to the map. Boss victory ends the run.
-
-### Current encounters
-
-- Goblin: 20 health; repeatedly plays three Throw Rocks and Hide. Victories offer Goblin reward cards.
-- Golem Lord: 50-health boss with a cycling turn sequence of Barricades, Hurl Rocks, and Avalanche; Avalanche destroys one random player-wall rune.
+- Play on one shared 4×4 board. Blue borders indicate your cards and orange borders indicate the opponent’s. Each occupied square shows artwork and overlays for Power and any Shield.
+- Start with two cards and take one draw at the start of each turn. Keep the hand between turns and discard cards drawn over the six-card limit. Drawing from an empty deck reshuffles the discard pile.
+- Play freely during your turn. Consume replaces an eligible rune and absorbs its Power. Cast may require a mandatory target. Passives can trigger at the start or end of turn, or as Overload when a rune is removed by destruction, Consume, or shield break.
+- After end-turn Passives, total friendly Power attacks the opponent. Shields absorb damage in row order, and excess damage hits health. The first attack is skipped. Defeat the enemy before the 40-round Adventure limit.
+- The public combat log records effects and removals in resolution order. The opponent’s hand is shown as a count.
 
 ### Arena catalogue
 
-- Arena is a read-only enemy catalogue available from the main menu.
-- Every catalogue enemy is shown with its maximum health. Selecting one shows each row of its repeating turn cycle and every card in its possible loot pool.
-- Arena does not start combat or change run state, rewards, or saved progress.
-
-## Combat layout
-
-The combat view is composed in `SoloGameBoard.tsx`: player panel, player spell wall, enemy spellboard, enemy panel, then the hand tray and End Turn control. The metadata bar tracks run and combat state. Hovering a filled wall rune shows its original card preview near its respective health panel.
+- Arena displays the encounters, Discipline restrictions, and possible rewards. It does not change Adventure progress.
 
 ## Project structure
 
@@ -89,12 +70,10 @@ src/
 
 ## Architecture
 
-- `gameplayStore.ts` orchestrates travel, encounter setup, casting, turns, rewards, and persistence notifications.
-- Read state is split across `runStore`, `mapStore`, `boardStore`, `combatStore`, `uiStore`, and `artefactStore`; `gameplayState.ts` maintains the combined serializable snapshot.
-- Game rules are pure utilities in `src/utils/`. The registry-backed effect resolver is deterministic and independent of React and Zustand.
-- Runes hold rarity, card/token artwork, cast/passive refs, and typed Consume/Destroy wrappers with explicit target ownership. Pending multi-Destroy resolution remains serializable.
-- `cardCatalog.ts`, `monsterCatalog.ts`, and `regionCatalog.ts` are the canonical gameplay catalogues.
-- Keep global state serializable: no DOM refs, timers, class instances, or closures in Zustand.
+- `adventureSession.ts` owns the serializable Adventure session. Each command advances the map, draft, combat, or reward and saves the resulting random position alongside it.
+- `sharedCombat.ts`, `sharedCombatEffects.ts`, and `disciplineDraft.ts` implement pure rules. `sharedCombatCatalog.ts` defines card content. `monsterCatalog.ts` and `regionCatalog.ts` define encounters and exploration.
+- `SharedAdventureView.tsx` selects the active screen. `SharedCombatView.tsx` renders the shared board and hand, and `CombatLog.tsx` renders public events.
+- `soloPersistence.ts` reads and writes schema 43. Focus, sound playback, and overlays stay in the UI.
 
 ## Styling and accessibility
 
@@ -147,4 +126,4 @@ identify('player-1234')
 - Keep rules out of React components, preserve serializable state, and retain the shared pixel UI primitives.
 - Preserve DOM-focus and modal-ownership behaviour when changing interactive UI.
 - Add focused tests for changes to initialization, combat, turns, rewards, map flow, or persistence.
-- Read `AGENTS.md` for the full project guidance.
+- Read `Agents.md` for the full project guidance.

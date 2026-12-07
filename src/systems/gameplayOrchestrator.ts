@@ -2,7 +2,7 @@
  * Gameplay orchestrator - cross-store coordination for gameplay flows.
  */
 
-import { clearSoloState } from '../utils/soloPersistence';
+import { clearSoloState } from '../utils/legacySoloPersistence';
 import { useArtefactStore } from '../state/stores/artefactStore';
 
 let navigationCallback: (() => void) | null = null;
