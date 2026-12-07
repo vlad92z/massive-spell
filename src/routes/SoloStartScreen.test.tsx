@@ -65,6 +65,10 @@ describe('Adventure route', () => {
     expect(opening).toContain('5 Focus · 5 cards in hand');
     expect(opening).toContain('Draw · 1 Focus');
     expect(opening).not.toContain('Rimeguard');
+    expect(opening).not.toContain('Round 1 / 40');
+    expect(opening).not.toContain('border-[#65baff]');
+    expect(opening.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toContain('wizard.png');
+    expect(opening.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toContain('goblin.png');
 
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
