@@ -79,7 +79,7 @@ describe('Discipline draft', () => {
   it.each(['goblin', 'witch', 'shade', 'golem-lord'] as const)('can finish the %s encounter draft and deal its configured health', (id) => {
     const session = completePreviewDraft(id);
     const { match } = createDraftedCombatPreviewStore(session).getState();
-    expect(match.sides.opponent.health).toBe(session.monster.maxHealth);
+    expect(match.sides.opponent.health).toBe(session.opponent.maxHealth);
     expect(Object.values(match.cards)).toHaveLength(30);
   });
 

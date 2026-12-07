@@ -5,7 +5,7 @@ import { MONSTER_CATALOG, type MonsterDefinition } from '../../utils/monsterCata
 import { createMonsterRoster } from '../../utils/monsterFactory';
 import { createSharedMatch, getLegalPlacementPositions } from '../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../utils/sharedCombatEffects';
-import { createStarterRoster, STARTER_COMBAT_CATALOG } from '../../utils/sharedCombatCatalog';
+import { createStarterRoster, SHARED_COMBAT_CATALOG } from '../../utils/sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from '../../utils/sharedCombatOpponent';
 import { createSharedCombatStore } from './gameplayStore';
 
@@ -30,11 +30,11 @@ function createPreviewRoster(name: string, maxHealth: number, picks: readonly st
 
 function choosePreviewOpponentCommand(match: SharedMatch): MatchCommand {
   if (match.pendingTarget) {
-    const [position] = getPendingTargetPositions(match, STARTER_COMBAT_CATALOG);
+    const [position] = getPendingTargetPositions(match, SHARED_COMBAT_CATALOG);
     return { type: 'select-target', seat: 'opponent', position };
   }
   for (const cardId of match.sides.opponent.hand) {
-    const [position] = getLegalPlacementPositions(match, 'opponent', cardId, STARTER_COMBAT_CATALOG);
+    const [position] = getLegalPlacementPositions(match, 'opponent', cardId, SHARED_COMBAT_CATALOG);
     if (position) return { type: 'place-card', seat: 'opponent', cardId, position };
   }
   return { type: 'end-turn', seat: 'opponent' };
@@ -45,8 +45,8 @@ export function createCombatPreviewStore(matchup: PreviewMatchup = 'fire-frost')
   const match = createSharedMatch({
     player: { roster: createPreviewRoster('Arcane Apprentice', 75, picks.player), draftedDisciplines: picks.player },
     opponent: { roster: createPreviewRoster('Goblin', 18, picks.opponent), draftedDisciplines: picks.opponent },
-  }, STARTER_COMBAT_CATALOG, () => 0.99);
-  return createSharedCombatStore(match, STARTER_COMBAT_CATALOG, createSeededRandom(42), choosePreviewOpponentCommand);
+  }, SHARED_COMBAT_CATALOG, () => 0.99);
+  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, createSeededRandom(42), choosePreviewOpponentCommand);
 }
 
 function createSeededRandom(seed: number) {
@@ -74,9 +74,8 @@ function runOpponentDraft(session: CombatPreviewDraft): CombatPreviewDraft {
   return { ...session, draft };
 }
 
-export function createCombatPreviewDraft(monsterId: MonsterId, rules?: DraftRules): CombatPreviewDraft {
+export function createCombatPreviewDraft(monsterId: MonsterId, rules?: DraftRules, player = createStarterRoster('Arcane Apprentice', 75)): CombatPreviewDraft {
   const monster: MonsterDefinition = MONSTER_CATALOG[monsterId];
-  const player = createStarterRoster('Arcane Apprentice', 75);
   const opponent = createMonsterRoster(monster);
   const draft = createDisciplineDraft({
     player: player.disciplines.map(({ disciplineId }) => disciplineId),
@@ -96,6 +95,7 @@ export function createDraftedCombatPreviewStore(session: CombatPreviewDraft, see
   const match = createSharedMatch({
     player: { roster: session.player, draftedDisciplines: session.draft.picked.player },
     opponent: { roster: session.opponent, draftedDisciplines: session.draft.picked.opponent },
-  }, STARTER_COMBAT_CATALOG, random, rules);
-  return createSharedCombatStore(match, STARTER_COMBAT_CATALOG, random, (state) => chooseSharedOpponentCommand(state, STARTER_COMBAT_CATALOG));
+  }, SHARED_COMBAT_CATALOG, random, rules);
+  const tactics = session.monster.sharedCombat.difficulty === 'introductory' ? 0.5 : 1.25;
+  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, random, (state) => chooseSharedOpponentCommand(state, SHARED_COMBAT_CATALOG, tactics));
 }

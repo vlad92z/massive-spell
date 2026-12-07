@@ -3,7 +3,7 @@ import type { MonsterId } from '../types/game';
 import type { CombatCardDefinition } from '../types/sharedCombat';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { STARTER_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 export interface ArenaMonsterDetails {
   monster: MonsterDefinition;
@@ -13,7 +13,7 @@ export interface ArenaMonsterDetails {
 
 export function getArenaMonsterDetails(monsterId: MonsterId): ArenaMonsterDetails {
   const monster: MonsterDefinition = MONSTER_CATALOG[monsterId];
-  const { disciplines, cards } = STARTER_COMBAT_CATALOG;
+  const { disciplines, cards } = SHARED_COMBAT_CATALOG;
   const { lootCardIds } = monster.sharedCombat;
   return {
     monster,

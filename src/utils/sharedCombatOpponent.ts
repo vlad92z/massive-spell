@@ -7,11 +7,11 @@ function targetValue(match: SharedMatch, { row, column }: BoardPosition): number
   return cell ? cell.power * 2 + cell.shield : 0;
 }
 
-function placementValue(match: SharedMatch, cardId: string, position: BoardPosition, catalog: CombatCatalog): number {
+function placementValue(match: SharedMatch, cardId: string, position: BoardPosition, catalog: CombatCatalog, tactics: number): number {
   const card = catalog.cards[match.cards[cardId].definitionId];
   const existing = match.board[position.row][position.column];
   let value = card.power * 2 + card.shield;
-  if (existing && match.cards[existing.cardId].owner === 'player') value += targetValue(match, position);
+  if (existing && match.cards[existing.cardId].owner === 'player') value += targetValue(match, position) * tactics;
   if (card.cast?.type === 'self-damage') value -= card.cast.amount * 2;
 
   const effect = card.cast;
@@ -25,12 +25,12 @@ function placementValue(match: SharedMatch, cardId: string, position: BoardPosit
     const benefit = targetValue(match, target);
     return [match.cards[cell.cardId].owner === 'player' ? benefit : -benefit];
   }));
-  if (effect.type === 'return' || effect.selection === 'manual') return value + Math.max(0, ...candidates);
+  if (effect.type === 'return' || effect.selection === 'manual') return value + Math.max(0, ...candidates) * tactics;
   const total = candidates.reduce((sum, benefit) => sum + benefit, 0);
-  return value + (effect.selection === 'all' ? total : total / Math.max(1, candidates.length));
+  return value + (effect.selection === 'all' ? total : total / Math.max(1, candidates.length)) * tactics;
 }
 
-export function chooseSharedOpponentCommand(match: SharedMatch, catalog: CombatCatalog): MatchCommand {
+export function chooseSharedOpponentCommand(match: SharedMatch, catalog: CombatCatalog, tactics = 1): MatchCommand {
   if (match.pendingTarget) {
     const positions = getPendingTargetPositions(match, catalog);
     const position = positions.reduce((best, next) => {
@@ -46,7 +46,7 @@ export function chooseSharedOpponentCommand(match: SharedMatch, catalog: CombatC
   let best: { cardId: string; position: BoardPosition; value: number } | undefined;
   for (const cardId of match.sides.opponent.hand) {
     for (const position of getLegalPlacementPositions(match, 'opponent', cardId, catalog)) {
-      const value = placementValue(match, cardId, position, catalog);
+      const value = placementValue(match, cardId, position, catalog, tactics);
       if (!best || best.value < value) best = { cardId, position, value };
     }
   }

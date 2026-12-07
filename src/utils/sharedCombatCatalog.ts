@@ -52,7 +52,27 @@ export const STARTER_COMBAT_CATALOG = {
     thunderclap: { id: 'thunderclap', name: 'Thunderclap', disciplineId: 'lightning', power: 1, shield: 0, cast: {
       type: 'destroy', selection: 'all', filter: { adjacent: true }, powerPerDestroyed: 1,
     } },
+
   },
+} satisfies CombatCatalog;
+
+const adventureRewardCards = {
+  wildfire: { id: 'wildfire', name: 'Wildfire', disciplineId: 'fire', power: 4, shield: 0 },
+  'glacial-ward': { id: 'glacial-ward', name: 'Glacial Ward', disciplineId: 'frost', power: 2, shield: 3 },
+  squall: { id: 'squall', name: 'Squall', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'draw', amount: 1, target: 'self' } },
+  'void-rend': { id: 'void-rend', name: 'Void Rend', disciplineId: 'void', power: 2, shield: 0, cast: {
+    type: 'destroy', selection: 'manual', count: 1, filter: { owner: 'enemy' },
+  } },
+  'heartwood-ward': { id: 'heartwood-ward', name: 'Heartwood Ward', disciplineId: 'life', power: 3, shield: 2 },
+  'storm-spark': { id: 'storm-spark', name: 'Storm Spark', disciplineId: 'lightning', power: 3, shield: 0, passive: {
+    trigger: 'overload', effect: { type: 'destroy', selection: 'random', count: 1,
+      filter: { adjacent: true, owner: 'enemy', maxPower: { value: 2, inclusive: true } } },
+  } },
+} satisfies CombatCatalog['cards'];
+
+export const SHARED_COMBAT_CATALOG = {
+  ...STARTER_COMBAT_CATALOG,
+  cards: { ...STARTER_COMBAT_CATALOG.cards, ...adventureRewardCards },
 } satisfies CombatCatalog;
 
 export const STARTER_CARD_MEDIA = {
@@ -62,7 +82,11 @@ export const STARTER_CARD_MEDIA = {
   'void-shard': CARD_DEFINITIONS.ShadowBolt, 'hollow-grasp': CARD_DEFINITIONS.VoidTendrils, unmake: CARD_DEFINITIONS.ShadowBolt,
   sprout: CARD_DEFINITIONS.Heal, regrowth: CARD_DEFINITIONS.Heal, 'bark-ward': CARD_DEFINITIONS.Barricade,
   spark: CARD_DEFINITIONS.LightningBolt, arcflash: CARD_DEFINITIONS.LightningBolt, thunderclap: CARD_DEFINITIONS.LightningBolt,
-} satisfies Record<keyof typeof STARTER_COMBAT_CATALOG.cards, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]>;
+  wildfire: CARD_DEFINITIONS.Scorch, 'glacial-ward': CARD_DEFINITIONS.FrostShield, squall: CARD_DEFINITIONS.Tornado,
+  'void-rend': CARD_DEFINITIONS.VoidTendrils, 'heartwood-ward': CARD_DEFINITIONS.Barricade, 'storm-spark': CARD_DEFINITIONS.LightningBolt,
+} satisfies Record<keyof typeof SHARED_COMBAT_CATALOG.cards, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]>;
+
+export const ADVENTURE_REWARD_CARD_IDS = Object.keys(adventureRewardCards);
 
 const starterRosterCards: Record<string, readonly (keyof typeof STARTER_COMBAT_CATALOG.cards)[]> = {
   fire: ['cinder', 'cinder', 'cinder', 'furnace', 'scorch'],
@@ -74,7 +98,7 @@ const starterRosterCards: Record<string, readonly (keyof typeof STARTER_COMBAT_C
 };
 
 export function createStarterRoster(
-  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof STARTER_COMBAT_CATALOG.cards)[]>> = {},
+  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof SHARED_COMBAT_CATALOG.cards)[]>> = {},
 ): CharacterRoster {
   return {
     name,

@@ -12,7 +12,7 @@ describe('arenaCatalog', () => {
       expect(details.monster.sharedCombat.preferredDisciplines).toHaveLength(3);
     }
     expect(getArenaMonsterDetails('goblin').loot).toBeNull();
-    expect(getArenaMonsterDetails('shade').loot?.map(({ name }) => name)).toEqual(['Void Shard', 'Hollow Grasp', 'Unmake']);
+    expect(getArenaMonsterDetails('shade').loot?.map(({ name }) => name)).toEqual(['Void Rend', 'Hollow Grasp', 'Unmake']);
   });
 
   it('shows Golem Lord’s roster override, encounter restrictions and empty loot pool', () => {

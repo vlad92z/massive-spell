@@ -123,6 +123,8 @@ Replace add-only reward logic in `deckDrafting.ts` with offer generation and sam
 
 **Pass when** a normal win offers three drafted Disciplines, a Life-only override still works when Life was undrafted, an incompatible roster receives a valid fallback, and the final boss goes straight to run victory. A swap preserves five cards per group, rejects a wrong-Discipline replacement, and changes the next match only when the upgraded Discipline is drafted. Manually complete two encounters and verify that the second starts at full HP with updated draft choices and a stronger enemy.
 
+**Adventure Preview** is available from Combat Preview or at `/solo?combat-preview=adventure` during development. Greenwood progresses through Goblin, Witch, and Shade. After three wins, the next explored tile reveals Golem Lord. Upgrades carry through the current preview run.
+
 ### 9. Switch normal Adventure to the new match flow
 
 Version `soloPersistence.ts` from schema 42 at cutover. Save the draft and match state, seeded random position, pending mandatory target, reward selection, and combat log. Invalidated saves return to New Run. Keep display playback and DOM focus local to components. Derive UI from the saved resolution without replaying mechanics, audio, rewards, or analytics. Remove the temporary preview path and retire replaced two-wall, mana, scripted-turn, and old win-condition logic. Update the rules overlay, README, and project instructions to describe the shipped flow.

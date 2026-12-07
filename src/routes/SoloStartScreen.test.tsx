@@ -66,6 +66,15 @@ describe('Adventure combat preview entry', () => {
     expect(html).not.toContain('Start Match');
   });
 
+  it('opens the Greenwood map for Adventure Preview', () => {
+    vi.stubEnv('DEV', true);
+    const html = renderSoloRoute('/solo?combat-preview=adventure');
+    expect(html).toContain('Greenwood');
+    expect(html).toContain('Traversable adventure map');
+    expect(html).toContain('Explore right 75 road from tile 0, 0');
+    expect(html).not.toContain('Arcane Dust');
+  });
+
   it('overlays board stats on square artwork with a distinct border for each owner', () => {
     vi.stubEnv('DEV', true);
     const store = combatPreviewStore.createCombatPreviewStore();

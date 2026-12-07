@@ -5,7 +5,11 @@ import { createRuneFromCardName } from './runeEffects';
 import { createStarterRoster } from './sharedCombatCatalog';
 
 export function createMonsterRoster(monster: MonsterDefinition) {
-  return createStarterRoster(monster.name, monster.maxHealth, monster.sharedCombat.rosterOverrides);
+  return createStarterRoster(monster.name, getSharedMonsterHealth(monster), monster.sharedCombat.rosterOverrides);
+}
+
+export function getSharedMonsterHealth(monster: MonsterDefinition): number {
+  return monster.sharedCombat.maxHealth ?? monster.maxHealth;
 }
 
 export function createMonsterEnemy(monsterId: MonsterId): Enemy {

@@ -6,12 +6,13 @@ import shadeImageSrc from '../assets/enemies/shade.png';
 import type { MonsterId } from '../types/game';
 import type { CardName } from './cardCatalog';
 import type { DraftOverrides } from './disciplineDraft';
-import type { STARTER_COMBAT_CATALOG } from './sharedCombatCatalog';
+import type { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
-type StarterCardId = keyof typeof STARTER_COMBAT_CATALOG.cards;
+type StarterCardId = keyof typeof SHARED_COMBAT_CATALOG.cards;
 
 export interface SharedMonsterLoadout {
   difficulty: 'introductory' | 'standard' | 'advanced' | 'boss';
+  maxHealth?: number;
   preferredDisciplines: readonly string[];
   rosterOverrides?: Readonly<Record<string, readonly StarterCardId[]>>;
   draftOverrides?: DraftOverrides;
@@ -59,7 +60,7 @@ export const MONSTER_CATALOG = {
     isBoss: false,
     maxHealth: 15,
     sharedCombat: {
-      difficulty: 'standard', preferredDisciplines: ['wind', 'lightning', 'life'],
+      difficulty: 'standard', maxHealth: 24, preferredDisciplines: ['wind', 'lightning', 'life'],
       draftOverrides: { forced: { opponent: ['wind'] }, blocked: { player: ['lightning'] } },
     },
     arcaneDustRewardRange: [4, 7],
@@ -85,9 +86,9 @@ export const MONSTER_CATALOG = {
     isBoss: false,
     maxHealth: 28,
     sharedCombat: {
-      difficulty: 'advanced', preferredDisciplines: ['void', 'fire', 'wind'],
+      difficulty: 'advanced', maxHealth: 34, preferredDisciplines: ['void', 'fire', 'wind'],
       rosterOverrides: { void: ['void-shard', 'void-shard', 'hollow-grasp', 'unmake', 'unmake'] },
-      lootCardIds: ['void-shard', 'hollow-grasp', 'unmake'],
+      lootCardIds: ['void-rend', 'hollow-grasp', 'unmake'],
     },
     arcaneDustRewardRange: [4, 7],
     rewardCardNames: ['ShadowBolt', 'VoidTendrils', 'Heal'],

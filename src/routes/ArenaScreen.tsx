@@ -6,6 +6,7 @@ import { useClickSound } from '../hooks/useClickSound';
 import type { MonsterId } from '../types/game';
 import { getArenaMonsterDetails } from '../utils/arenaCatalog';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
+import { getSharedMonsterHealth } from '../utils/monsterFactory';
 
 const monsters = Object.values(MONSTER_CATALOG);
 
@@ -144,9 +145,9 @@ export function ArenaScreen() {
               <div className="mt-auto w-full">
                 <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.1em] text-[#fff8d8]">
                   <span>Health</span>
-                  <span>{monster.maxHealth} / {monster.maxHealth}</span>
+                  <span>{getSharedMonsterHealth(monster)} HP</span>
                 </div>
-                <div className="pixel-health-track" aria-label={`${monster.maxHealth} of ${monster.maxHealth} health`}>
+                <div className="pixel-health-track" aria-label={`${getSharedMonsterHealth(monster)} maximum health`}>
                   <div className="pixel-health-fill w-full" />
                 </div>
               </div>

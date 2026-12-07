@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { ClickSoundButton } from '../../../../components/ClickSoundButton';
 import { useGameplayActions, useUIActions } from '../../../../hooks/useGameActions';
 import { useArcaneDust, useGameplayHealthState, useSoloMapState } from '../../../../hooks/useGameState';
 import { useClickSound } from '../../../../hooks/useClickSound';
 import { useMapFootstepSound } from '../../../../hooks/useMapFootstepSound';
-import type { MapTravelTarget } from '../../../../types/game';
+import type { MapTravelTarget, SoloMapState } from '../../../../types/game';
 import { RuneZoneButton } from '../../../../components/DeckButton';
 import arcaneDustIcon from '../../../../assets/stats/arcane_dust.png';
 import wizardWalk1 from '../../../../assets/map/characters/wizard_walk_1.png';
@@ -76,6 +76,49 @@ export function SoloMapView(): ReactElement {
   const { health, maxHealth } = useGameplayHealthState();
   const { revealMapRoadTarget, travelToMapTarget } = useGameplayActions();
   const { openSettingsOverlay } = useUIActions();
+  return (
+    <SoloMapBoard map={map} health={health} maxHealth={maxHealth} revealMapRoadTarget={revealMapRoadTarget}
+      travelToMapTarget={travelToMapTarget}
+      resources={(
+          <div className="flex items-center gap-2 text-[#f2c14e]" aria-label={`Arcane Dust: ${arcaneDust.toLocaleString()}`}>
+            <img
+              src={arcaneDustIcon}
+              alt=""
+              aria-hidden="true"
+              className="h-7 w-7 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
+            />
+            <span className="text-lg">{arcaneDust.toLocaleString()}</span>
+          </div>
+      )}
+      actions={(
+        <>
+          <RuneZoneButton zone="deck" />
+          <ClickSoundButton
+            title="⚙"
+            action={openSettingsOverlay}
+            className="pixel-game-button flex h-15 w-15 items-center justify-center px-0 pb-2 text-4xl"
+          />
+        </>
+      )}
+      overlays={<><SacrificialAltarModal /><ArtefactEventModal /></>}
+    />
+  );
+}
+
+interface SoloMapBoardProps {
+  map: SoloMapState;
+  health: number;
+  maxHealth: number;
+  revealMapRoadTarget: ReturnType<typeof useGameplayActions>['revealMapRoadTarget'];
+  travelToMapTarget: (target: MapTravelTarget) => void;
+  resources?: ReactNode;
+  actions?: ReactNode;
+  overlays?: ReactNode;
+}
+
+export function SoloMapBoard({
+  map, health, maxHealth, revealMapRoadTarget, travelToMapTarget, resources, actions, overlays,
+}: SoloMapBoardProps): ReactElement {
   const playClickSound = useClickSound();
   const currentMarkerRef = useRef<HTMLDivElement | null>(null);
   const restoreKeyboardFocusRef = useRef(false);
@@ -251,24 +294,11 @@ export function SoloMapView(): ReactElement {
               />
             </div>
           </div>
-          <div className="flex items-center gap-2 text-[#f2c14e]" aria-label={`Arcane Dust: ${arcaneDust.toLocaleString()}`}>
-            <img
-              src={arcaneDustIcon}
-              alt=""
-              aria-hidden="true"
-              className="h-7 w-7 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
-            />
-            <span className="text-lg">{arcaneDust.toLocaleString()}</span>
-          </div>
+          {resources}
         </div>
         <h1 className="pixel-section-title text-2xl justify-self-center">{regionName}</h1>
         <div className="flex items-center gap-3 justify-self-end">
-          <RuneZoneButton zone="deck" />
-          <ClickSoundButton
-            title="⚙"
-            action={openSettingsOverlay}
-            className="pixel-game-button flex h-15 w-15 items-center justify-center px-0 pb-2 text-4xl"
-          />
+          {actions}
         </div>
       </header>
 
@@ -322,8 +352,7 @@ export function SoloMapView(): ReactElement {
         </motion.div>
         <p className="sr-only" aria-live="polite">{announcement}</p>
       </section>
-      <SacrificialAltarModal />
-      <ArtefactEventModal />
+      {overlays}
     </div>
   );
 }

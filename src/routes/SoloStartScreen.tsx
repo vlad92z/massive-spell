@@ -26,7 +26,7 @@ export function SoloStartScreen() {
     const preview = params.get('combat-preview');
     const requestedEncounter = params.get('encounter');
     const encounter = requestedEncounter && Object.hasOwn(MONSTER_CATALOG, requestedEncounter) ? requestedEncounter as MonsterId : undefined;
-    if (preview !== null) return <SoloCombatPreview fixed={preview === 'fixed'} encounter={encounter} />;
+    if (preview !== null) return <SoloCombatPreview fixed={preview === 'fixed'} adventure={preview === 'adventure'} encounter={encounter} />;
   }
 
   return <AdventureStartScreen />;

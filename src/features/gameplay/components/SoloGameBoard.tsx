@@ -19,9 +19,10 @@ import { RuneTargetPrompt } from './RuneTargetPrompt';
 import { AdventureShell } from './AdventureShell';
 import { CombatPreview } from './CombatPreview';
 import { CombatPreviewDraft } from './CombatPreviewDraft';
+import { SharedAdventurePreview } from './SharedAdventurePreview';
 
-export function SoloCombatPreview({ fixed, encounter }: { fixed: boolean; encounter?: MonsterId }) {
-  return <AdventureShell>{fixed ? <CombatPreview /> : <CombatPreviewDraft initialEncounter={encounter} />}</AdventureShell>;
+export function SoloCombatPreview({ fixed, adventure, encounter }: { fixed: boolean; adventure: boolean; encounter?: MonsterId }) {
+  return <AdventureShell>{adventure ? <SharedAdventurePreview /> : fixed ? <CombatPreview /> : <CombatPreviewDraft initialEncounter={encounter} />}</AdventureShell>;
 }
 
 interface SoloGameViewProps {

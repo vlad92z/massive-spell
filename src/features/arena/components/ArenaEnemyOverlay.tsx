@@ -3,6 +3,7 @@ import { useClickSound } from '../../../hooks/useClickSound';
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { ArenaMonsterDetails } from '../../../utils/arenaCatalog';
 import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
+import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
 import { CardView } from '../../gameplay/components/Player/CardView';
@@ -121,7 +122,7 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
                 {details.monster.name}
               </h2>
               <p className="mt-3 text-[10px] uppercase tracking-[0.12em] text-[#b5d3bd]">
-                {details.monster.maxHealth} HP · {details.monster.sharedCombat.difficulty}
+                {getSharedMonsterHealth(details.monster)} HP · {details.monster.sharedCombat.difficulty}
               </p>
             </div>
             <button

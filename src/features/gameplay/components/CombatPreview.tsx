@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from 'zustand';
-import type { BoardPosition, CombatCatalog } from '../../../types/sharedCombat';
+import type { BoardPosition, CombatCatalog, SharedMatch } from '../../../types/sharedCombat';
 import { createCombatPreviewStore, PREVIEW_MATCHUPS, type PreviewMatchup } from '../../../state/stores/combatPreviewStore';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
-import { STARTER_CARD_MEDIA, STARTER_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
@@ -15,7 +15,7 @@ import { EndTurnControl } from './EndTurnButton';
 import { CardView } from './Player/CardView';
 import { RuneTargetMessage } from './RuneTargetPrompt';
 
-const cardDefinitions: CombatCatalog['cards'] = STARTER_COMBAT_CATALOG.cards;
+const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const playerCardBorder = 'border-[#65baff]';
 const opponentCardBorder = 'border-[#ffa45e]';
 const boardStatBadge = 'flex min-w-6 items-center justify-center gap-0.5 rounded-sm bg-[#141313]/95 px-1 py-0.5 font-pixel text-xs leading-none';
@@ -44,9 +44,10 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-export function CombatPreview({ initialStore, onNewDraft }: {
+export function CombatPreview({ initialStore, onNewDraft, onMatchEnded }: {
   initialStore?: ReturnType<typeof createCombatPreviewStore>;
   onNewDraft?: () => void;
+  onMatchEnded?: (match: SharedMatch) => void;
 }) {
   const [matchup, setMatchup] = useState<PreviewMatchup>('fire-frost');
   const [store, setStore] = useState(() => initialStore ?? createCombatPreviewStore());
@@ -60,12 +61,12 @@ export function CombatPreview({ initialStore, onNewDraft }: {
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
-  const disciplineNames = (ids: readonly string[]) => ids.map((id) => STARTER_COMBAT_CATALOG.disciplines.find((entry) => entry.id === id)?.name ?? id).join(' · ');
+  const disciplineNames = (ids: readonly string[]) => ids.map((id) => SHARED_COMBAT_CATALOG.disciplines.find((entry) => entry.id === id)?.name ?? id).join(' · ');
   const pendingTarget = match.pendingTarget;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const legalPositions = pendingTarget
-    ? getPendingTargetPositions(match, STARTER_COMBAT_CATALOG)
-    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, STARTER_COMBAT_CATALOG) : [];
+    ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
+    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, SHARED_COMBAT_CATALOG) : [];
   const boardAction = pendingTarget ? (pendingTarget.kind === 'return' ? 'Return' : 'Destroy') : currentCard?.consume ? 'Consume' : 'Place';
   const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
   const round = Math.ceil((match.completedTurns + (match.result ? 0 : 1)) / 2);
@@ -74,6 +75,10 @@ export function CombatPreview({ initialStore, onNewDraft }: {
   useEffect(() => {
     if (selectedCardId || pendingTarget) boardRef.current?.querySelector('button')?.focus();
   }, [selectedCardId, pendingTarget]);
+
+  useEffect(() => {
+    if (match.result) onMatchEnded?.(match);
+  }, [match, onMatchEnded]);
 
   function startMatch(next: PreviewMatchup) {
     playedLogEntries.current = 0;
@@ -115,7 +120,7 @@ export function CombatPreview({ initialStore, onNewDraft }: {
     <main className="flex h-full flex-col gap-3 px-8 py-6 text-[#fff8d8]">
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-pixel text-2xl">Combat Preview</h1>
-        {!onNewDraft && <label className="flex items-center gap-2 text-sm">
+        {!initialStore && <label className="flex items-center gap-2 text-sm">
           Matchup
           <select value={matchup} onChange={(event) => startMatch(event.currentTarget.value as PreviewMatchup)}
             className="border border-[#7c735a] bg-[#202827] px-2 py-1">
@@ -134,12 +139,12 @@ export function CombatPreview({ initialStore, onNewDraft }: {
       <div className="flex justify-between gap-8">
         <section aria-label="Player" className="pixel-panel px-4 py-3">
           <h2 className="font-pixel">{player.name}</h2>
-          {onNewDraft && <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>}
+          {initialStore && <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>}
           <p>{player.health} HP · {getBoardPower(match, 'player')} Board Power</p>
         </section>
         <section aria-label="Opponent" className="pixel-panel px-4 py-3 text-right">
           <h2 className="font-pixel">{opponent.name}</h2>
-          {onNewDraft && <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>}
+          {initialStore && <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>}
           <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
         </section>
       </div>
@@ -194,7 +199,7 @@ export function CombatPreview({ initialStore, onNewDraft }: {
             ))}
           </tbody>
         </table>
-        <CombatLog match={match} catalog={STARTER_COMBAT_CATALOG} />
+        <CombatLog match={match} catalog={SHARED_COMBAT_CATALOG} />
       </div>
       <ul aria-label="Player hand" className="flex min-h-54 justify-center gap-4">
         {player.hand.map((cardId) => {
@@ -218,7 +223,7 @@ export function CombatPreview({ initialStore, onNewDraft }: {
         })}
       </ul>
       <div ref={turnControlRef} className="flex justify-center">
-        {match.result ? (
+        {match.result ? !onMatchEnded && (
           <button type="button" className="pixel-button pixel-button--utility" onClick={onNewDraft ?? (() => startMatch(matchup))}>
             Play Again
           </button>
