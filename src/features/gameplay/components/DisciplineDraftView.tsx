@@ -57,7 +57,7 @@ export function DisciplineDraftView({ session, onPick, onStart, actions }: {
           <p className="capitalize">{monster.sharedCombat.difficulty}</p>
         </div>
         <div>
-          <p>Pick {draft.rules.quotas.player} Disciplines for a {draft.rules.quotas.player * 5}-card deck.</p>
+          <p>Pick {draft.rules.quotas.player} Disciplines to build a deck of {draft.rules.quotas.player * 5} runes.</p>
           <ul>{restrictions.map((text) => <li key={text} className="text-[#f2c14e]">{text}</li>)}</ul>
         </div>
         <div role="status">

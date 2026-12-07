@@ -33,9 +33,9 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
     case 'no-effect-targets':
       return `${cardName} had no eligible ${event.effect === 'return' ? 'Return' : 'Shield'} targets.`;
     case 'cards-drawn':
-      return `${match.sides[event.seat].name} drew ${event.amount} ${event.amount === 1 ? 'card' : 'cards'}${event.overflow ? ` · ${event.overflow} sent to discard` : ''}.`;
+      return `${match.sides[event.seat].name} drew ${event.amount} ${event.amount === 1 ? 'rune' : 'runes'}${event.overflow ? ` · ${event.overflow} sent to discard` : ''}.`;
     case 'cards-discarded':
-      return `${match.sides[event.seat].name} discarded ${event.amount} ${event.amount === 1 ? 'card' : 'cards'}.`;
+      return `${match.sides[event.seat].name} discarded ${event.amount} ${event.amount === 1 ? 'rune' : 'runes'}.`;
     case 'card-returned':
       return `${cardName} (${square}) returned to ${match.sides[event.owner].name}’s ${event.destination === 'hand' ? 'hand' : 'discard because their hand was full'}.`;
     case 'self-damage-committed':

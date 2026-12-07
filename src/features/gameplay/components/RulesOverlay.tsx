@@ -17,15 +17,15 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           <h2 id="combat-rules-title" className="pixel-section-title text-3xl">How to Play</h2>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Draft</h3>
-            <p>Both sides start at full health and draft three Disciplines each. A pick locks that Discipline for the other side. Each pick adds five cards to your match deck.</p>
+            <p>Both sides start at full health and draft three Disciplines each. A pick locks that Discipline for the other side. Each pick adds five runes to your match deck.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Take a Turn</h3>
-            <p>Start with five cards and 5 Focus. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a Rune. Keep unplayed cards between turns. If you draw with six cards in hand, the new card goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
+            <p>Start with five runes and 5 Focus. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a rune. Keep unplayed runes between turns. If you draw with six runes in hand, the new rune goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
           </section>
           <section>
-            <h3 className="text-sm text-[#f2c14e]">Play Cards</h3>
-            <p>Play a card on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power. Cast resolves on play. Choose mandatory targets when prompted. Destroy, Consume, and shield breaks send cards to discard and trigger Overload.</p>
+            <h3 className="text-sm text-[#f2c14e]">Play Runes</h3>
+            <p>Play a rune on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power. Cast resolves on play. Choose mandatory targets when prompted. Destroy, Consume, and shield breaks send runes to discard and trigger Overload.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">End Your Turn</h3>
@@ -33,7 +33,7 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Win and Upgrade</h3>
-            <p>Reduce the enemy to zero health before the 40-round limit. After a win, you can swap one reward for a card of the same Discipline. Keep exploring Greenwood to find Golem Lord.</p>
+            <p>Reduce the enemy to zero health before the 40-round limit. After a win, you can swap one reward for a rune of the same Discipline. Keep exploring Greenwood to find Golem Lord.</p>
           </section>
           <button ref={closeRef} type="button" onClick={onClose} className="pixel-button pixel-button--primary">Close Rules</button>
         </div>

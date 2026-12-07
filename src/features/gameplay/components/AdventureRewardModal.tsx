@@ -1,10 +1,9 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { CharacterRoster, CombatCardDefinition } from '../../../types/sharedCombat';
 import type { RewardSelection } from '../../../utils/adventureSession';
-import { CardView } from './Player/CardView';
 import { disciplineName } from '../../../utils/draftDescriptions';
-import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
-import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
+import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { SharedRuneCard } from './SharedRuneCard';
 
 const sharedCards: Readonly<Record<string, CombatCardDefinition>> = SHARED_COMBAT_CATALOG.cards;
 
@@ -56,18 +55,15 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
         className="pixel-modal max-h-full w-full max-w-6xl overflow-auto p-2">
         <div className="pixel-modal__inner p-6">
           <h2 id="adventure-reward-title" className="pixel-section-title text-2xl">Victory Rewards</h2>
-          <p className="mt-2 text-[#fff8d8]">Choose an upgrade, then swap out a card from the same Discipline.</p>
+          <p className="mt-2 text-[#fff8d8]">Choose an upgrade, then swap out a rune from the same Discipline.</p>
           <div aria-label="Reward offers" className="mt-5 flex flex-wrap gap-5">
-            {offers.map((id) => {
-              const card = sharedCards[id];
-              const art = STARTER_CARD_MEDIA[id as keyof typeof STARTER_CARD_MEDIA];
-              return <CardView key={id} title={card.name} description={describeSharedCombatCard(card)} imageSrc={art.cardImageSrc}
-                runeTypes={[...art.runeTypes]} size="compact" isSelected={offerId === id} onClick={() => onOffer(id)} />;
-            })}
+            {offers.map((id) => (
+              <SharedRuneCard key={id} card={sharedCards[id]} size="compact" isSelected={offerId === id} onClick={() => onOffer(id)} />
+            ))}
           </div>
           {offer && (
             <div ref={replacementRef} className="mt-5">
-              <h3 className="font-pixel text-[#fff8d8]">Replace a {disciplineName(offer.disciplineId)} card</h3>
+              <h3 className="font-pixel text-[#fff8d8]">Replace a {disciplineName(offer.disciplineId)} rune</h3>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {replacements.map(({ id, definitionId }, index) => (
                   <button key={id} type="button" aria-pressed={replacementId === id} onClick={() => onReplacement(id)}

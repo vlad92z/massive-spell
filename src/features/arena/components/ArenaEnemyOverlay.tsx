@@ -4,9 +4,7 @@ import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { ArenaMonsterDetails } from '../../../utils/arenaCatalog';
 import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
 import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
-import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
-import { STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
-import { CardView } from '../../gameplay/components/Player/CardView';
+import { SharedRuneCard } from '../../gameplay/components/SharedRuneCard';
 
 interface ArenaEnemyOverlayProps {
   details: ArenaMonsterDetails;
@@ -15,20 +13,10 @@ interface ArenaEnemyOverlayProps {
 
 function ArenaRuneRow({ cards }: { cards: CombatCardDefinition[] }) {
   return (
-    <div className="flex min-w-max gap-3 pb-2">
-      {cards.map((card, index) => {
-        const art = STARTER_CARD_MEDIA[card.id as keyof typeof STARTER_CARD_MEDIA];
-        return (
-          <CardView
-            key={`${card.id}-${index}`}
-            title={card.name}
-            imageSrc={art.cardImageSrc}
-            description={describeSharedCombatCard(card)}
-            runeTypes={[...art.runeTypes]}
-            size="compact"
-          />
-        );
-      })}
+    <div className="flex min-w-max gap-4 p-2">
+      {cards.map((card, index) => (
+        <SharedRuneCard key={`${card.id}-${index}`} card={card} size="compact" />
+      ))}
     </div>
   );
 }
@@ -164,7 +152,7 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
                 </div>
               ) : (
                 <div className="pixel-game-panel-inset border-dashed px-6 py-8 text-center text-xs uppercase tracking-[0.14em] text-[#b5d3bd]">
-                  No card loot
+                  No runes available as loot
                 </div>
               )}
             </section>

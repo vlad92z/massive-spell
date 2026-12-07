@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import wizardImage from '../../../assets/enemies/wizard.png';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
-import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
@@ -11,9 +10,9 @@ import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import { CombatLogControl } from './CombatLog';
 import { EndTurnControl } from './EndTurnControl';
-import { CardView } from './Player/CardView';
 import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
+import { SharedRuneCard } from './SharedRuneCard';
 import { RUNE_FADE_MS, type CombatBoardMotion } from './combatBoardMotion';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
@@ -179,7 +178,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
             <h2 className="font-pixel text-base leading-tight">{opponent.name}</h2>
             <p>{disciplineNames(opponent.draftedDisciplines)}</p>
             <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power</p>
-            <p aria-live="polite">{opponent.focus} Focus · {opponent.hand.length} cards in hand{opponentDrew ? ' · Drew a card' : ''}</p>
+            <p aria-live="polite">{opponent.focus} Focus · {opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand{opponentDrew ? ' · Drew a rune' : ''}</p>
           </div>
           {opponentImage && <img src={opponentImage} alt="" className={portraitClass} />}
         </section>
@@ -190,7 +189,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
         </p>
       )}
       {pendingTarget ? (
-        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'card' : 'cards'} to {boardAction.toLowerCase()}.</RuneTargetMessage>
+        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'rune' : 'runes'} to {boardAction.toLowerCase()}.</RuneTargetMessage>
       ) : currentCard && legalPositions.length === 0 && (
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
@@ -207,7 +206,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
                   const placed = boardMotion?.placed;
                   const removed = boardMotion?.removed.filter(({ position }) => position.row === row && position.column === column);
                   const label = card && cell
-                    ? `${isPlayerCard ? 'Player' : 'Opponent'} card, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
+                    ? `${isPlayerCard ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
@@ -256,20 +255,16 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
           </div>
         </section>
         <ul ref={handRef} aria-label="Player hand"
-          className="isolate col-span-2 row-start-1 flex min-h-83 min-w-0 justify-center-safe overflow-x-auto px-6 pb-5 pt-6 lg:col-span-1 lg:col-start-2">
+          className="isolate col-span-2 row-start-1 flex min-h-83 min-w-0 justify-center-safe overflow-x-auto px-6 pb-4 pt-8 lg:col-span-1 lg:col-start-2">
           {player.hand.map((cardId, index) => {
             const card = cardDefinitions[match.cards[cardId].definitionId];
-            const art = cardArt[card.id];
             const isSelected = selectedCardId === cardId;
             return (
-              <li key={cardId} className="relative min-w-24 basis-48 not-first:-ml-3 last:min-w-48 last:shrink-0 data-[selected=true]:z-10 hover:z-20 focus-within:z-20"
+              <li key={cardId} className="relative flex min-w-24 basis-48 not-first:-ml-3 last:min-w-48 last:shrink-0 data-[selected=true]:z-10 hover:z-20 focus-within:z-20"
                 data-selected={isSelected || undefined}
                 style={{ transform: `rotate(${getHandCardRotation(player.hand.length, index)}deg)` }}>
-                <CardView
-                  title={card.name}
-                  imageSrc={art.cardImageSrc}
-                  runeTypes={[...art.runeTypes]}
-                  description={describeSharedCombatCard(card)}
+                <SharedRuneCard
+                  card={card}
                   size="hand"
                   disabled={!canPlay}
                   isSelected={isSelected}
@@ -283,7 +278,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
           {!match.result && (
             <>
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
-                title={handIsFull ? 'Hand full. The drawn card goes to discard.' : undefined}
+                title={handIsFull ? 'Hand full. The drawn rune goes to discard.' : undefined}
                 className="pixel-button pixel-button--utility pixel-button--compact min-w-37.5 disabled:opacity-60">
                 {handIsFull ? 'Draw to Discard' : 'Draw'} · {DRAW_FOCUS_COST} Focus
               </button>

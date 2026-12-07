@@ -62,7 +62,7 @@ describe('Adventure route', () => {
     const opening = renderCombat(match);
     expect(opening.match(/<tr>/g)).toHaveLength(4);
     expect(opening.match(/aria-label="Empty square"/g)).toHaveLength(16);
-    expect(opening).toContain('5 Focus · 5 cards in hand');
+    expect(opening).toContain('5 Focus · 5 runes in hand');
     expect(opening).toContain('Draw · 1 Focus');
     expect(opening).not.toContain('Rimeguard');
     expect(opening).not.toContain('Round 1 / 40');
@@ -73,8 +73,8 @@ describe('Adventure route', () => {
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
     const html = renderCombat(store.getState().match);
-    const playerCell = html.match(/<td aria-label="Player card, Cinder, 3 Power".*?<\/td>/)?.[0];
-    const opponentCell = html.match(/<td aria-label="Opponent card, Rimeguard, 1 Power, 2 Shield".*?<\/td>/)?.[0];
+    const playerCell = html.match(/<td aria-label="Player rune, Cinder, 3 Power".*?<\/td>/)?.[0];
+    const opponentCell = html.match(/<td aria-label="Opponent rune, Rimeguard, 1 Power, 2 Shield".*?<\/td>/)?.[0];
     expect(playerCell).toContain('border-[#65baff]');
     expect(playerCell).toContain('alt="Cinder"');
     expect(playerCell).toContain('>P</span>3');
@@ -118,6 +118,20 @@ describe('Adventure route', () => {
     expect(destroyHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease ${RUNE_FADE_MS}ms both`);
   });
 
+  it('keeps both effect boxes below the art and lists Consume before Cast', () => {
+    const { match } = createCombatPreviewStore('frost-wind').getState();
+    const html = renderCombat(match);
+    const icebound = html.match(/Icebound<\/span>.*?<\/button>/)?.[0];
+    expect(icebound).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__effects"><span><strong>Consume<\/strong> a friendly Frost rune\./);
+    expect(icebound).toContain('<span class="shared-rune-card__effects shared-rune-card__effects--passive"></span>');
+
+    const { match: fireMatch } = createCombatPreviewStore().getState();
+    const fireHand = renderCombat(fireMatch);
+    const furnace = fireHand.match(/Furnace<\/span>.*?<\/button>/)?.[0];
+    expect(furnace).toMatch(/shared-rune-card__effects"><span><strong>Consume<\/strong>[^<]+<\/span><span><strong>Cast<\/strong> Take 2 damage\./);
+    expect(fireHand.match(/Cinder<\/span>.*?<\/button>/)?.[0]).toContain('<span class="shared-rune-card__effects"></span>');
+  });
+
   it('highlights eligible Destroy targets and disables End Turn until the choice resolves', () => {
     const store = createCombatPreviewStore();
     const { match, dispatch } = store.getState();
@@ -133,7 +147,7 @@ describe('Adventure route', () => {
     const targets = getPendingTargetPositions(pending, catalog);
 
     const html = renderCombat(pending);
-    expect(html).toContain('Select 1 card to destroy.');
+    expect(html).toContain('Select 1 rune to destroy.');
     expect(targets.length).toBeGreaterThan(0);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
@@ -141,7 +155,7 @@ describe('Adventure route', () => {
 
     dispatch({ type: 'select-target', seat: 'player', position: targets[0] });
     const resolved = renderCombat(store.getState().match);
-    expect(resolved).not.toContain('Select 1 card to destroy.');
+    expect(resolved).not.toContain('Select 1 rune to destroy.');
     expect(resolved).toContain('was destroyed by Scorch.');
     expect(resolved).toContain('title="End turn"');
   });
@@ -152,6 +166,7 @@ describe('Adventure route', () => {
     dispatch({ type: 'draw-card', seat: 'player' });
     const fullHand = renderCombat(store.getState().match);
     expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*>Draw to Discard · 1 Focus<\/button>/);
+    expect(fullHand).toContain('Arcane Apprentice drew 1 rune.');
 
     for (let draws = 0; draws < 4; draws += 1) dispatch({ type: 'draw-card', seat: 'player' });
     const spent = renderCombat(store.getState().match);
