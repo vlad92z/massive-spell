@@ -8,11 +8,15 @@ import {
   resolveSharedMatchDamage, resolveTimedPassives, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
+export const BASE_FOCUS = 5;
+export const DRAW_FOCUS_COST = 1;
+export const PLAY_FOCUS_COST = 2;
+
 export const DEFAULT_MATCH_RULES: Readonly<MatchRules> = {
   rows: 4,
   columns: 4,
   firstSeat: 'player',
-  openingHandSize: 2,
+  openingHandSize: 5,
   handLimit: 6,
   skipOpeningAttack: true,
   roundLimit: 40,
@@ -62,7 +66,8 @@ function validateEffect(effect: CastEffect, passive = false) {
     }
   } else if (effect.type === 'return') {
     if (passive) throw new Error('Return requires a Cast target choice');
-  } else if (!Number.isSafeInteger(effect.amount) || (effect.type !== 'gain-power' && effect.amount <= 0)) {
+  } else if (!Number.isSafeInteger(effect.amount)
+    || (effect.type === 'change-focus' ? effect.amount === 0 : effect.type !== 'gain-power' && effect.amount <= 0)) {
     throw new Error('Invalid effect amount');
   }
 }
@@ -72,6 +77,7 @@ function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize:
     name: entry.roster.name,
     health: entry.roster.maxHealth,
     maxHealth: entry.roster.maxHealth,
+    focus: BASE_FOCUS,
     draftedDisciplines: [...entry.draftedDisciplines],
     hand: shuffledCards.slice(0, openingHandSize),
     drawPile: shuffledCards.slice(openingHandSize),
@@ -103,7 +109,6 @@ export function createSharedMatch(
     player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize),
     opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize),
   };
-  sides[rules.firstSeat] = drawMatchCard(sides[rules.firstSeat], rules.handLimit, random);
   return {
     rules,
     activeSeat: rules.firstSeat,
@@ -117,9 +122,19 @@ export function createSharedMatch(
   };
 }
 
+function canAct(match: SharedMatch, seat: MatchSeat): boolean {
+  return match.result === null && match.pendingTarget === null && match.activeSeat === seat;
+}
+
 function canPlayFromHand(match: SharedMatch, seat: MatchSeat, cardId: string): boolean {
-  return match.result === null && match.pendingTarget === null && match.activeSeat === seat
+  return canAct(match, seat) && match.sides[seat].focus >= PLAY_FOCUS_COST
     && match.cards[cardId]?.owner === seat && match.sides[seat].hand.includes(cardId);
+}
+
+export function canDrawMatchCard(match: SharedMatch, seat: MatchSeat): boolean {
+  const side = match.sides[seat];
+  return canAct(match, seat) && side.focus >= DRAW_FOCUS_COST
+    && (side.drawPile.length > 0 || side.discardPile.length > 0);
 }
 
 export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, cardId: string, catalog: CombatCatalog): BoardPosition[] {
@@ -165,7 +180,9 @@ export function placeMatchCard(
   const placed = {
     ...afterConsume,
     board,
-    sides: { ...afterConsume.sides, [seat]: { ...side, hand: side.hand.filter((id) => id !== cardId) } },
+    sides: { ...afterConsume.sides, [seat]: {
+      ...side, focus: side.focus - PLAY_FOCUS_COST, hand: side.hand.filter((id) => id !== cardId),
+    } },
   };
   const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
   const resolved = definition.cast && !getHealthResult(afterOverloads) && afterOverloads.board[row][column]?.cardId === cardId
@@ -193,8 +210,18 @@ function finishIfDefeated(match: SharedMatch, resolution: EffectResolution): Sha
   return { ...match, result, pendingTarget: null };
 }
 
+function drawOnTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog, random: () => number): SharedMatch {
+  if (!canDrawMatchCard(match, seat)) return match;
+  const side = match.sides[seat];
+  const drawn = drawMatchCard(side, match.rules.handLimit, random);
+  const resolution = createEffectResolution(match, catalog, random);
+  recordCombatEvent(resolution, { type: 'cards-drawn', seat, amount: 1, overflow: side.hand.length === drawn.hand.length ? 1 : 0 });
+  return withCombatLog({ ...match, sides: { ...match.sides, [seat]: { ...drawn, focus: side.focus - DRAW_FOCUS_COST } } },
+    seat, 'draw-card', resolution);
+}
+
 function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog, random: () => number): SharedMatch {
-  if (match.result || match.pendingTarget || match.activeSeat !== seat) return match;
+  if (!canAct(match, seat)) return match;
 
   const defender = seat === 'player' ? 'opponent' : 'player';
   const resolution = createEffectResolution(match, catalog, random);
@@ -224,7 +251,7 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
   const incoming: SharedMatch = {
     ...logged,
     activeSeat: defender,
-    sides: { ...logged.sides, [defender]: drawMatchCard(logged.sides[defender], match.rules.handLimit, random) },
+    sides: { ...logged.sides, [seat]: { ...logged.sides[seat], focus: BASE_FOCUS } },
   };
   const startResolution = createEffectResolution(incoming, catalog, random);
   const ready = resolveTimedPassives(incoming, defender, 'start-turn', startResolution);
@@ -234,6 +261,7 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
 export function applyMatchCommand(match: SharedMatch, command: MatchCommand, catalog: CombatCatalog, random: () => number): SharedMatch {
   switch (command.type) {
     case 'place-card': return placeMatchCard(match, command, catalog, random);
+    case 'draw-card': return drawOnTurn(match, command.seat, catalog, random);
     case 'end-turn': return endMatchTurn(match, command.seat, catalog, random);
     case 'select-target': {
       const resolution = createEffectResolution(match, catalog, random);

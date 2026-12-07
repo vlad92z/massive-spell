@@ -21,7 +21,7 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Take a Turn</h3>
-            <p>Start with two cards. Draw one at the start of each turn and resolve start-of-turn Passives. Play as many cards as you like. Cards beyond the six-card hand limit go to discard. An empty deck reshuffles its discard pile when you next draw.</p>
+            <p>Start with five cards and 5 Focus. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a Rune. Keep unplayed cards between turns. If you draw with six cards in hand, the new card goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Play Cards</h3>
@@ -29,7 +29,7 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">End Your Turn</h3>
-            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy. Shields absorb damage from left to right, top to bottom, and a rune breaks when its Shield reaches zero. Excess damage hits health. The opening attack is skipped.</p>
+            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy. Shields absorb damage from left to right, top to bottom, and a rune breaks when its Shield reaches zero. Excess damage hits health. After your attack, your own Focus resets to 5. This reset also happens when the opening attack is skipped.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Win and Upgrade</h3>

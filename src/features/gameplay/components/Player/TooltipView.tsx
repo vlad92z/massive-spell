@@ -7,28 +7,7 @@ import { useGameplayActions } from '../../../../hooks/useGameActions';
 import { useCombatZoneState, usePendingRuneTargetState } from '../../../../hooks/useGameState';
 import { buildRuneTooltipCards } from '../../../../utils/tooltipCards';
 import { CardView } from './CardView';
-
-const STATIC_CW_ROTATION = 2;
-const CARD_MAX_ROTATION = 6;
-
-const getTooltipCardRotation = (total: number, index: number): number => {
-  if (total <= 1) {
-    return STATIC_CW_ROTATION;
-  }
-
-  const leftCount = Math.floor(total / 2);
-  const rightCount = total - leftCount;
-
-  if (index < leftCount) {
-    const leftPosition = leftCount - index;
-    const ratio = leftPosition / (leftCount + 1);
-    return -CARD_MAX_ROTATION * ratio;
-  }
-
-  const rightIndex = index - leftCount;
-  const ratio = (rightIndex + 1) / (rightCount + 1);
-  return CARD_MAX_ROTATION * ratio;
-};
+import { getHandCardRotation } from './handCardLayout';
 
 const DEFAULT_CARD_WIDTH = 230;
 
@@ -92,7 +71,7 @@ export function TooltipView() {
   return (
     <div ref={containerRef} className="flex h-full w-full items-center justify-center overflow-visible px-1 py-4">
       {handCards.map(({ rune, card }, index) => {
-        const rotation = getTooltipCardRotation(handCards.length, index);
+        const rotation = getHandCardRotation(handCards.length, index);
         const isSelected = selectedHandRuneId === rune.id;
         return (
           <div

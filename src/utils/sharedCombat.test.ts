@@ -45,11 +45,12 @@ describe('shared combat', () => {
     expect(match.activeSeat).toBe('player');
     expect(match.rules).toMatchObject({ roundLimit: 40, skipOpeningAttack: true, handLimit: 6 });
     for (const seat of seats) {
-      const { hand, drawPile, discardPile, health, maxHealth } = match.sides[seat];
-      expect(hand).toHaveLength(seat === match.activeSeat ? 3 : 2);
-      expect(drawPile).toHaveLength(seat === match.activeSeat ? 12 : 13);
+      const { hand, drawPile, discardPile, health, maxHealth, focus } = match.sides[seat];
+      expect(hand).toHaveLength(5);
+      expect(drawPile).toHaveLength(10);
       expect(discardPile).toEqual([]);
       expect(health).toBe(maxHealth);
+      expect(focus).toBe(5);
       for (const disciplineId of entries[seat].draftedDisciplines) {
         expect([...hand, ...drawPile].filter((id) => (
           Object.values(catalog.cards).some((card) => card.id === match.cards[id].definitionId && card.disciplineId === disciplineId)
@@ -131,12 +132,16 @@ function endTurn(match: SharedMatch, seat = match.activeSeat, random = () => 0.9
   return applyMatchCommand(match, { type: 'end-turn', seat }, catalog, random);
 }
 
+function drawCard(match: SharedMatch, seat = match.activeSeat, random = () => 0.99) {
+  return applyMatchCommand(match, { type: 'draw-card', seat }, catalog, random);
+}
+
 describe('plain match turns', () => {
   it('plays a complete match from the preview store with legal opponent turns', () => {
     const store = createCombatPreviewStore();
     const { dispatch, match: initial } = store.getState();
-    expect(initial.sides.player.hand).toHaveLength(3);
-    expect(initial.sides.opponent.hand).toHaveLength(2);
+    expect(initial.sides.player.hand).toHaveLength(5);
+    expect(initial.sides.opponent.hand).toHaveLength(5);
     expect(endTurn(initial, 'opponent')).toBe(initial);
 
     function playAllPlayerCards() {
@@ -151,15 +156,17 @@ describe('plain match turns', () => {
     }
 
     playAllPlayerCards();
-    expect(getBoardPower(store.getState().match, 'player')).toBe(9);
+    expect(getBoardPower(store.getState().match, 'player')).toBe(6);
+    expect(store.getState().match.sides.player.focus).toBe(1);
     dispatch({ type: 'end-turn', seat: 'player' });
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
     expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health);
-    expect(getBoardPower(secondRound, 'opponent')).toBe(3);
-    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 3);
-    expect(secondRound.sides.player.hand).toHaveLength(1);
-    expect(secondRound.sides.opponent.drawPile).toHaveLength(12);
+    expect(getBoardPower(secondRound, 'opponent')).toBe(2);
+    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 2);
+    expect(secondRound.sides.player.hand).toHaveLength(3);
+    expect(secondRound.sides.opponent.drawPile).toHaveLength(9);
+    expect(secondRound.sides.player.focus).toBe(5);
     expectOneZonePerCard(secondRound);
 
     playAllPlayerCards();
@@ -176,16 +183,20 @@ describe('plain match turns', () => {
   });
 
   it('keeps the sixth card and discards the seventh without changing the kept hand', () => {
-    let match = createSharedMatch(entries, catalog, () => 0.99);
-    for (let round = 0; round < 3; round += 1) match = endTurn(endTurn(match));
+    const initial = createSharedMatch(entries, catalog, () => 0.99);
+    expect(drawCard(initial, 'opponent')).toBe(initial);
+    let match = drawCard(initial);
     const fullHand = match.sides.player.hand;
     const [overflow] = match.sides.player.drawPile;
     expect(fullHand).toHaveLength(6);
     expect(match.sides.player.discardPile).toEqual([]);
 
-    match = endTurn(endTurn(match));
+    match = drawCard(match);
     expect(match.sides.player.hand).toEqual(fullHand);
     expect(match.sides.player.discardPile).toEqual([overflow]);
+    expect(match.sides.player.focus).toBe(3);
+    expect(match.combatLog.at(-1)).toMatchObject({ action: 'draw-card', events: [{ type: 'cards-drawn', amount: 1, overflow: 1 }] });
+    expect(JSON.stringify(match.combatLog)).not.toContain(overflow);
     expectOneZonePerCard(match);
   });
 
@@ -198,12 +209,26 @@ describe('plain match turns', () => {
     const waiting = endTurn({ ...placed, sides: { ...placed.sides, player: { ...player, drawPile: [], discardPile } } });
     expect(waiting.sides.player.discardPile).toEqual(discardPile);
 
-    const next = endTurn(waiting, 'opponent', () => 0);
+    const active = endTurn(waiting, 'opponent', () => 0);
+    expect(active.sides.player.hand).toEqual(player.hand);
+    const next = drawCard(active, 'player', () => 0);
     expect(next.sides.player.hand).toEqual([...player.hand, discardPile[1]]);
     expect(next.sides.player.drawPile).toHaveLength(discardPile.length - 1);
     expect(next.sides.player.discardPile).toEqual([]);
     expect(next.board[0][0]?.cardId).toBe(cardId);
     expectOneZonePerCard(next);
+  });
+
+  it('rejects a paid Draw without available cards or Focus', () => {
+    const match = createSharedMatch(entries, catalog, () => 0.99);
+    const player = match.sides.player;
+    const noFocus = { ...match, sides: { ...match.sides, player: { ...player, focus: 0 } } };
+    const emptyPiles = withBoard(match, player.drawPile.map((cardId, index) => ({
+      row: Math.floor(index / 4), column: index % 4, cardId, power: 1, shield: 0,
+    })));
+    expect(drawCard(noFocus)).toBe(noFocus);
+    expect(drawCard(emptyPiles)).toBe(emptyPiles);
+    expectOneZonePerCard(emptyPiles);
   });
 
   it.each(['defeat', 'draw'] as const)('can end turns on a full board and resolves a two-round %s timeout', (timeoutOutcome) => {
@@ -412,6 +437,40 @@ describe('passives and Overload', () => {
     match, { type: 'end-turn', seat: match.activeSeat }, cards, () => 0,
   );
 
+  it('applies Focus losses and attack Overloads before resetting only the outgoing side', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, passive: { trigger: 'end-turn', effect: {
+        type: 'change-focus', amount: -7, target: 'opponent',
+      } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: {
+        type: 'change-focus', amount: 2, target: 'both',
+      } } },
+      'void-shard': { ...catalog.cards['void-shard'], passive: { trigger: 'start-turn', effect: {
+        type: 'change-focus', amount: 1, target: 'self',
+      } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99, { skipOpeningAttack: false });
+    const [source] = initial.sides.player.hand;
+    const [shield] = initial.sides.opponent.hand;
+    const start = initial.sides.opponent.drawPile.find((id) => initial.cards[id].definitionId === 'void-shard')!;
+    const match = withBoard(initial, [
+      { row: 0, column: 0, cardId: source, power: 3, shield: 0 },
+      { row: 0, column: 1, cardId: shield, power: 1, shield: 2 },
+      { row: 0, column: 2, cardId: start, power: 2, shield: 0 },
+    ]);
+
+    const next = end(match, cards);
+    expect(next.sides.player.focus).toBe(5);
+    expect(next.sides.opponent.focus).toBe(3);
+    expect(next.combatLog.flatMap(({ events }) => events.filter((event) => event.type === 'focus-changed'))).toEqual([
+      expect.objectContaining({ seat: 'opponent', amount: -5, focus: 0 }),
+      expect.objectContaining({ seat: 'opponent', amount: 2, focus: 2 }),
+      expect.objectContaining({ seat: 'player', amount: 2, focus: 7 }),
+      expect.objectContaining({ seat: 'opponent', amount: 1, focus: 3 }),
+    ]);
+  });
+
   it('skips a later removed Passive, commits the remaining Power, and resolves the incoming start Passive', () => {
     const cards: CombatCatalog = { ...catalog, cards: {
       ...catalog.cards,
@@ -433,7 +492,7 @@ describe('passives and Overload', () => {
 
     const next = end(match, cards);
     expect(next.sides.opponent.health).toBe(7);
-    expect(next.sides.opponent.hand).toHaveLength(2);
+    expect(next.sides.opponent.hand).toEqual(match.sides.opponent.hand);
     expect(next.board[2][0]?.power).toBe(3);
     const events = next.combatLog.flatMap(({ events }) => events);
     expect(events.filter((event) => event.type === 'effect-triggered').map(({ cardId }) => cardId)).toEqual([source, incoming]);
@@ -599,27 +658,21 @@ describe('starter cards and their effects', () => {
     }
   });
 
-  it.each([false, true])('draws for both sides with Tailwind and a full opponent hand: %s', (fullHand) => {
-    const initial = starterMatch(['wind', 'fire', 'life'], ['frost', 'void', 'lightning']);
-    const wind = cardInHand(initial, 'gust');
-    let match = withBoard(initial, [{ ...origin, cardId: wind, power: 1, shield: 0 }]);
-    if (!fullHand) {
-      const opponent = match.sides.opponent;
-      match = { ...match, sides: { ...match.sides, opponent: {
-        ...opponent, hand: opponent.hand.slice(1), drawPile: [...opponent.drawPile, opponent.hand[0]],
-      } } };
+  it('spends Focus before Wind Casts and carries the opponent’s Tailwind bonus into their turn', () => {
+    const match = starterMatch(['wind', 'fire', 'life'], ['frost', 'void', 'lightning']);
+    let result = match;
+    for (let column = 0; column < 3; column += 1) {
+      result = play(result, cardInHand(result, 'gust'), { row: 0, column });
+      expect(result.sides.player.focus).toBe(4 - column);
     }
-    const [playerDraw] = match.sides.player.drawPile;
-    const [opponentDraw] = match.sides.opponent.drawPile;
-    const result = play(match, cardInHand(match, 'tailwind'));
-    expect(result.sides.player.hand).toContain(playerDraw);
-    expect(fullHand ? result.sides.opponent.discardPile : result.sides.opponent.hand).toContain(opponentDraw);
-    const draws = result.combatLog.at(-1)!.events.filter((event) => event.type === 'cards-drawn');
-    expect(draws).toEqual([
-      expect.objectContaining({ seat: 'player', amount: 1, overflow: 0 }),
-      expect.objectContaining({ seat: 'opponent', amount: 1, overflow: fullHand ? 1 : 0 }),
-    ]);
-    expect(JSON.stringify(draws)).not.toContain(opponentDraw);
+    result = play(result, cardInHand(result, 'tailwind'));
+    expect(result.sides.player.focus).toBe(1);
+    expect(result.sides.opponent).toEqual({ ...match.sides.opponent, focus: 6 });
+    expect(getLegalPlacementPositions(result, 'player', result.sides.player.hand[0], catalog)).toEqual([]);
+    const opponentTurn = endTurn(result);
+    expect(opponentTurn.sides.player.focus).toBe(5);
+    expect(opponentTurn.sides.opponent.focus).toBe(6);
+    expect(opponentTurn.sides.opponent.hand).toEqual(match.sides.opponent.hand);
     expectOneZonePerCard(result);
   });
 

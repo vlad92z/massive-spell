@@ -17,10 +17,13 @@ function describeEffect(effect: CastEffect): string {
       const target = effect.target === 'self' ? 'this card' : `the ${effect.adjacent ? 'adjacent ' : ''}friendly card with the least Shield`;
       return `Give ${effect.amount} Shield to ${target}.`;
     }
-    case 'draw': {
-      const cards = `${effect.amount} ${effect.amount === 1 ? 'card' : 'cards'}`;
-      if (effect.target === 'both') return `Both sides draw ${cards}.`;
-      return effect.target === 'opponent' ? `Opponent draws ${cards}.` : `Draw ${cards}.`;
+    case 'change-focus': {
+      const focus = `${Math.abs(effect.amount)} Focus`;
+      const loses = effect.amount < 0;
+      if (effect.target === 'both') return `Both sides ${loses ? 'lose' : 'gain'} ${focus}.`;
+      return effect.target === 'opponent'
+        ? `Opponent ${loses ? 'loses' : 'gains'} ${focus}.`
+        : `${loses ? 'Lose' : 'Gain'} ${focus}.`;
     }
     case 'discard-random':
       return `${effect.target === 'opponent' ? 'Opponent discards' : 'Discard'} ${effect.amount} random ${effect.amount === 1 ? 'card' : 'cards'}.`;

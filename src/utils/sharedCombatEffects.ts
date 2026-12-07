@@ -4,7 +4,7 @@ import type {
 } from '../types/sharedCombat';
 
 import { allocateSharedBoardShields } from './shield';
-import { drawMatchCard, randomIndex } from './sharedCombatCards';
+import { randomIndex } from './sharedCombatCards';
 
 export interface EffectResolution {
   catalog: CombatCatalog;
@@ -146,16 +146,11 @@ function applyDestroyBonus(match: SharedMatch, pending: PendingDestroy, resoluti
   );
 }
 
-function drawCards(match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string): SharedMatch {
-  const before = match.sides[seat];
-  let side = before;
-  let drawn = 0;
-  while (drawn < amount && (side.drawPile.length > 0 || side.discardPile.length > 0)) {
-    side = drawMatchCard(side, match.rules.handLimit, resolution.random);
-    drawn += 1;
-  }
-  recordCombatEvent(resolution, { type: 'cards-drawn', seat, amount: drawn, overflow: drawn - (side.hand.length - before.hand.length), parentEventId });
-  return { ...match, sides: { ...match.sides, [seat]: side } };
+function changeFocus(match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string): SharedMatch {
+  const side = match.sides[seat];
+  const focus = Math.max(0, side.focus + amount);
+  recordCombatEvent(resolution, { type: 'focus-changed', seat, amount: focus - side.focus, focus, parentEventId });
+  return { ...match, sides: { ...match.sides, [seat]: { ...side, focus } } };
 }
 
 function discardRandom(match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string): SharedMatch {
@@ -203,10 +198,10 @@ function resolveEffect(
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: effect.amount, parentEventId });
       return resolveSharedMatchDamage(match, seat, effect.amount, resolution, hit);
     }
-    case 'draw': {
-      if (effect.target === 'opponent') return drawCards(match, opponent, effect.amount, resolution, parentEventId);
-      const drawn = drawCards(match, seat, effect.amount, resolution, parentEventId);
-      return effect.target === 'both' ? drawCards(drawn, opponent, effect.amount, resolution, parentEventId) : drawn;
+    case 'change-focus': {
+      if (effect.target === 'opponent') return changeFocus(match, opponent, effect.amount, resolution, parentEventId);
+      const changed = changeFocus(match, seat, effect.amount, resolution, parentEventId);
+      return effect.target === 'both' ? changeFocus(changed, opponent, effect.amount, resolution, parentEventId) : changed;
     }
     case 'discard-random': return discardRandom(match, effect.target === 'self' ? seat : opponent, effect.amount, resolution, parentEventId);
     case 'return': {

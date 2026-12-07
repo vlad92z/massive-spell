@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { BoardPosition, CombatCatalog, MatchCommand, SharedMatch } from '../../../types/sharedCombat';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
-import { getBoardPower, getLegalPlacementPositions } from '../../../utils/sharedCombat';
+import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
-import { CombatLog } from './CombatLog';
+import { CombatLogControl } from './CombatLog';
 import { EndTurnControl } from './EndTurnControl';
 import { CardView } from './Player/CardView';
+import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
@@ -49,6 +50,7 @@ export function SharedCombatView({ match, dispatch, actions }: {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const boardRef = useRef<HTMLTableElement>(null);
   const handRef = useRef<HTMLUListElement>(null);
+  const drawRef = useRef<HTMLButtonElement>(null);
   const turnControlRef = useRef<HTMLDivElement>(null);
   const restoreTurnFocus = useRef(false);
   const playedLogEntries = useRef(match.combatLog.length);
@@ -58,6 +60,9 @@ export function SharedCombatView({ match, dispatch, actions }: {
   const { player, opponent } = match.sides;
   const disciplineNames = (ids: readonly string[]) => ids.map((id) => SHARED_COMBAT_CATALOG.disciplines.find((entry) => entry.id === id)?.name ?? id).join(' · ');
   const pendingTarget = match.pendingTarget;
+  const canDraw = canDrawMatchCard(match, 'player');
+  const canPlay = match.activeSeat === 'player' && !match.result && !pendingTarget && player.focus >= PLAY_FOCUS_COST;
+  const handIsFull = player.hand.length >= match.rules.handLimit;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const legalPositions = pendingTarget
     ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
@@ -77,8 +82,20 @@ export function SharedCombatView({ match, dispatch, actions }: {
   }, [selectedCardId, pendingTarget]);
 
   useEffect(() => {
-    if (!boardRef.current?.querySelector('button')) handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    if (boardRef.current?.querySelector('button')) return;
+    const firstCard = handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    const drawButton = drawRef.current;
+    const endTurn = turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    (firstCard ?? (drawButton && !drawButton.disabled ? drawButton : endTurn))?.focus();
   }, []);
+
+  function drawCard() {
+    setSelectedCardId(null);
+    const next = dispatch({ type: 'draw-card', seat: 'player' });
+    if (next && !canDrawMatchCard(next, 'player')) {
+      turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }
+  }
 
   function chooseSquare(position: BoardPosition) {
     const next = pendingTarget ? dispatch({ type: 'select-target', seat: 'player', position })
@@ -121,35 +138,31 @@ export function SharedCombatView({ match, dispatch, actions }: {
   }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
 
   return (
-    <main className="flex h-full flex-col gap-3 px-2 py-4 sm:px-6 text-[#fff8d8]">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="font-pixel text-2xl">Combat</h1>
-        {actions}
+    <main className="flex min-h-dvh flex-col gap-2 px-3 pb-5 pt-4 text-[#fff8d8] sm:px-6">
+      <header className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="col-start-1 row-start-1 flex flex-wrap items-start gap-2">
+          {actions}
+          <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
+        </div>
+        <p role="status" className="col-[1/-1] row-start-2 pt-1 text-center font-pixel">
+          {match.result
+            ? `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`
+            : `Round ${round} / ${match.rules.roundLimit} · ${match.sides[match.activeSeat].name}’s turn`}
+        </p>
+        <section aria-label="Opponent" className="pixel-panel col-start-2 row-start-1 max-w-60 justify-self-end px-3 py-2 text-right text-sm lg:row-[1/span_2]">
+          <h2 className="font-pixel text-base leading-tight">{opponent.name}</h2>
+          <p>{disciplineNames(opponent.draftedDisciplines)}</p>
+          <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power</p>
+          <p>{opponent.focus} Focus · {opponent.hand.length} cards in hand</p>
+        </section>
       </header>
-      <p role="status" className="font-pixel text-center">
-        {match.result
-          ? `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`
-          : `Round ${round} / ${match.rules.roundLimit} · ${match.sides[match.activeSeat].name}’s turn`}
-      </p>
-      <div className="flex justify-between gap-2 sm:gap-8">
-        <section aria-label="Player" className="pixel-panel px-4 py-3">
-          <h2 className="font-pixel">{player.name}</h2>
-          <p className="text-sm">{disciplineNames(player.draftedDisciplines)}</p>
-          <p>{player.health} HP · {getBoardPower(match, 'player')} Board Power</p>
-        </section>
-        <section aria-label="Opponent" className="pixel-panel px-4 py-3 text-right">
-          <h2 className="font-pixel">{opponent.name}</h2>
-          <p className="text-sm">{disciplineNames(opponent.draftedDisciplines)}</p>
-          <p>{opponent.health} HP · {getBoardPower(match, 'opponent')} Board Power · {opponent.hand.length} cards in hand</p>
-        </section>
-      </div>
       {pendingTarget ? (
         <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'card' : 'cards'} to {boardAction.toLowerCase()}.</RuneTargetMessage>
       ) : currentCard && legalPositions.length === 0 && (
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
-      <div className="grid min-w-0 justify-items-center gap-3 lg:grid-cols-[1fr_auto_1fr] lg:items-start lg:justify-items-stretch">
-        <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="table-fixed border-separate border-spacing-1 lg:col-start-2">
+      <div className="grid flex-1 place-items-center">
+        <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="table-fixed border-separate border-spacing-1">
           <tbody>
             {match.board.map((cells, row) => (
               <tr key={row}>
@@ -163,7 +176,7 @@ export function SharedCombatView({ match, dispatch, actions }: {
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
-                      <div className={`relative size-[clamp(3rem,18vw,5rem)] border-[3px] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
+                      <div className={`relative size-[clamp(3rem,18vw,5rem)] border-[3px] lg:size-[clamp(3rem,calc((100dvh-32rem)/4),5rem)] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
                         {card && cell && (
                           <>
                             <img src={cardArt[card.id].cardImageSrc} alt={card.name} className="block size-full object-cover [image-rendering:pixelated]" />
@@ -194,40 +207,60 @@ export function SharedCombatView({ match, dispatch, actions }: {
             ))}
           </tbody>
         </table>
-        <CombatLog match={match} catalog={SHARED_COMBAT_CATALOG} />
       </div>
-      <ul ref={handRef} aria-label="Player hand" className="flex min-h-58 shrink-0 gap-3 overflow-x-auto px-2 pt-4 justify-center-safe">
-        {player.hand.map((cardId) => {
-          const card = cardDefinitions[match.cards[cardId].definitionId];
-          const art = cardArt[card.id];
-          return (
-            <li key={cardId}>
-              <CardView
-                title={card.name}
-                imageSrc={art.cardImageSrc}
-                runeTypes={[...art.runeTypes]}
-                description={describeSharedCombatCard(card)}
-                size="compact"
-                className={playerCardBorder}
-                disabled={match.result !== null || pendingTarget !== null}
-                isSelected={selectedCardId === cardId}
-                onClick={() => setSelectedCardId((current) => current === cardId ? null : cardId)}
-              />
-            </li>
-          );
-        })}
-      </ul>
-      <div ref={turnControlRef} className="flex justify-center">
-        {!match.result && (
-          <EndTurnControl
-            disabled={match.activeSeat !== 'player' || pendingTarget !== null}
-            onClick={() => {
-              setSelectedCardId(null);
-              dispatch({ type: 'end-turn', seat: 'player' });
-            }}
-          />
-        )}
-      </div>
+      <footer className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,6fr)_minmax(12rem,1fr)]">
+        <section aria-label="Player" className="pixel-panel col-start-1 row-start-2 max-w-60 justify-self-start px-3 py-2 text-sm lg:row-start-1">
+          <h2 className="font-pixel text-base leading-tight">{player.name}</h2>
+          <p>{disciplineNames(player.draftedDisciplines)}</p>
+          <p>{player.health} HP · {getBoardPower(match, 'player')} Board Power</p>
+          <p aria-live="polite">{player.focus} Focus</p>
+        </section>
+        <ul ref={handRef} aria-label="Player hand"
+          className="isolate col-span-2 row-start-1 flex min-h-83 min-w-0 justify-center-safe overflow-x-auto px-6 pb-5 pt-6 lg:col-span-1 lg:col-start-2">
+          {player.hand.map((cardId, index) => {
+            const card = cardDefinitions[match.cards[cardId].definitionId];
+            const art = cardArt[card.id];
+            const isSelected = selectedCardId === cardId;
+            return (
+              <li key={cardId} className="relative min-w-24 basis-48 not-first:-ml-3 last:min-w-48 last:shrink-0 data-[selected=true]:z-10 hover:z-20 focus-within:z-20"
+                data-selected={isSelected || undefined}
+                style={{ transform: `rotate(${getHandCardRotation(player.hand.length, index)}deg)` }}>
+                <CardView
+                  title={card.name}
+                  imageSrc={art.cardImageSrc}
+                  runeTypes={[...art.runeTypes]}
+                  description={describeSharedCombatCard(card)}
+                  size="hand"
+                  className={playerCardBorder}
+                  disabled={!canPlay}
+                  isSelected={isSelected}
+                  onClick={() => setSelectedCardId((current) => current === cardId ? null : cardId)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="col-start-2 row-start-2 flex flex-col items-end gap-2 justify-self-end lg:col-start-3 lg:row-start-1">
+          {!match.result && (
+            <>
+              <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
+                title={handIsFull ? 'Hand full. The drawn card goes to discard.' : undefined}
+                className="pixel-button pixel-button--utility pixel-button--compact min-w-37.5 disabled:opacity-60">
+                {handIsFull ? 'Draw to Discard' : 'Draw'} · {DRAW_FOCUS_COST} Focus
+              </button>
+              <div ref={turnControlRef}>
+                <EndTurnControl
+                  disabled={match.activeSeat !== 'player' || pendingTarget !== null}
+                  onClick={() => {
+                    setSelectedCardId(null);
+                    dispatch({ type: 'end-turn', seat: 'player' });
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </footer>
     </main>
   );
 }

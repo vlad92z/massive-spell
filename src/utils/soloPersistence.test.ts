@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceAdventure, createAdventureSession, getRewardReplacements, type AdventureSession } from './adventureSession';
 import { getDraftOptions } from './disciplineDraft';
-import { getLegalPlacementPositions } from './sharedCombat';
+import { canDrawMatchCard, getLegalPlacementPositions } from './sharedCombat';
 import { getPendingTargetPositions } from './sharedCombatEffects';
 import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 import { loadSoloState, saveSoloState, SOLO_STATE_VERSION } from './soloPersistence';
@@ -28,6 +28,21 @@ function chooseTarget(session: AdventureSession) {
   return advanceAdventure(session, { type: 'combat', command: { type: 'select-target', seat: 'player', position } });
 }
 
+function pendingDestroyMatch() {
+  const session = firstMatch();
+  const match = session.match!;
+  const { player, opponent } = match.sides;
+  const scorch = [...player.hand, ...player.drawPile].find((id) => match.cards[id].definitionId === 'scorch')!;
+  const target = opponent.hand[0];
+  const hand = player.hand.includes(scorch) ? player.hand : [scorch, ...player.hand.slice(1)];
+  const drawPile = player.drawPile.map((id) => id === scorch ? player.hand[0] : id);
+  const board = match.board.map((row) => [...row]);
+  board[0][0] = { cardId: target, power: 1, shield: 2 };
+  return advanceAdventure({ ...session, match: { ...match, board, sides: {
+    player: { ...player, hand, drawPile }, opponent: { ...opponent, hand: opponent.hand.slice(1) },
+  } } }, { type: 'combat', command: { type: 'place-card', seat: 'player', cardId: scorch, position: { row: 0, column: 1 } } });
+}
+
 function playTo(session: AdventureSession, stop: (session: AdventureSession) => boolean) {
   for (let step = 0; step < 100 && session.run.phase === 'encounter' && !stop(session); step += 1) {
     const match = session.match!;
@@ -40,9 +55,10 @@ function playTo(session: AdventureSession, stop: (session: AdventureSession) => 
       return position ? [{ cardId, position }] : [];
     });
     const move = placements[0];
+    const shouldDraw = match.sides.player.hand.length < match.rules.handLimit && canDrawMatchCard(match, 'player');
     session = advanceAdventure(session, { type: 'combat', command: move
       ? { type: 'place-card', seat: 'player', ...move }
-      : { type: 'end-turn', seat: 'player' } });
+      : { type: shouldDraw ? 'draw-card' : 'end-turn', seat: 'player' } });
   }
   return session;
 }
@@ -87,21 +103,44 @@ describe('Adventure save and resume', () => {
       restored = advanceAdventure(restored, { type: 'pick', disciplineId });
     }
     const started = advanceAdventure(reload(restored), { type: 'start-match' });
-    expect(started.match?.sides.player.hand).toHaveLength(3);
-    expect(started.match?.sides.opponent.hand).toHaveLength(2);
+    expect(started.match?.sides.player.hand).toHaveLength(5);
+    expect(started.match?.sides.opponent.hand).toHaveLength(5);
     expect(advanceAdventure(reload(started), { type: 'start-match' }).match).toEqual(started.match);
   });
 
   it('restores a mandatory Destroy and preserves the next commands, log and random stream', () => {
-    const pending = playTo(firstMatch(), ({ match }) => match?.pendingTarget?.kind === 'destroy');
+    const pending = pendingDestroyMatch();
     expect(pending.match?.pendingTarget?.kind).toBe('destroy');
     const restored = reload(pending);
     expect(advanceAdventure(restored, { type: 'combat', command: { type: 'end-turn', seat: 'player' } })).toBe(restored);
+    expect(advanceAdventure(restored, { type: 'combat', command: { type: 'draw-card', seat: 'player' } })).toBe(restored);
     const selected = chooseTarget(restored);
     expect(selected).not.toBe(restored);
     expect(selected).toEqual(chooseTarget(pending));
     const next = { type: 'combat', command: { type: 'end-turn', seat: 'player' } } as const;
     expect(advanceAdventure(reload(selected), next)).toEqual(advanceAdventure(chooseTarget(pending), next));
+  });
+
+  it('gives schema 43 matches their initial Focus without dealing again or replaying a pending Cast', () => {
+    const pending = pendingDestroyMatch();
+    expect(pending.match?.pendingTarget?.kind).toBe('destroy');
+    const withoutFocus = (side: NonNullable<AdventureSession['match']>['sides']['player']) => ({ ...side, focus: undefined });
+    const legacy = { ...pending, match: { ...pending.match, sides: {
+      player: withoutFocus(pending.match!.sides.player), opponent: withoutFocus(pending.match!.sides.opponent),
+    } } };
+    storage.set(storageKey, JSON.stringify({ version: 43, state: legacy }));
+    const resumed = loadSoloState()!;
+    expect(resumed).toEqual({ ...pending, match: { ...pending.match, sides: {
+      player: { ...pending.match!.sides.player, focus: 5 }, opponent: { ...pending.match!.sides.opponent, focus: 5 },
+    } } });
+    expect(chooseTarget(resumed).match?.pendingTarget).toBeNull();
+  });
+
+  it('restores spent Focus and the paid Draw log', () => {
+    const drawn = advanceAdventure(firstMatch(), { type: 'combat', command: { type: 'draw-card', seat: 'player' } });
+    expect(drawn.match?.sides.player.focus).toBe(4);
+    expect(drawn.match?.combatLog.at(-1)?.action).toBe('draw-card');
+    reload(drawn);
   });
 
   it('resumes an unconfirmed replacement and commits the reward once', () => {

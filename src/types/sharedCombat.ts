@@ -34,11 +34,11 @@ export type DestroyEffect = {
 export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload';
 type PowerEffect = { type: 'gain-power'; amount: number };
 type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly'; adjacent?: boolean };
-type CardZoneEffect = { type: 'draw'; amount: number; target: 'self' | 'opponent' | 'both' }
-  | { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
+type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
+type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
 type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
 export type ReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean } };
-type ImmediateEffect = PowerEffect | ShieldEffect | CardZoneEffect | HealthEffect;
+type ImmediateEffect = PowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect;
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | ImmediateEffect;
 export type CastEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 
@@ -85,6 +85,7 @@ export interface MatchSide {
   name: string;
   health: number;
   maxHealth: number;
+  focus: number;
   draftedDisciplines: readonly string[];
   drawPile: readonly string[];
   hand: readonly string[];
@@ -145,6 +146,7 @@ export interface PlaceCardCommand {
 
 export type MatchCommand =
   | ({ type: 'place-card' } & PlaceCardCommand)
+  | { type: 'draw-card'; seat: MatchSeat }
   | { type: 'select-target'; seat: MatchSeat; position: BoardPosition }
   | { type: 'end-turn'; seat: MatchSeat };
 
@@ -164,6 +166,7 @@ export type CombatLogEvent = (
   | ({ type: 'card-removed'; sourceId?: string } & RemovedCard)
   | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger }
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
+  | { type: 'focus-changed'; seat: MatchSeat; amount: number; focus: number }
   | { type: 'shield-granted'; cardId: string; position: BoardPosition; amount: number; shield: number }
   | { type: 'no-destroy-targets'; cardId: string }
   | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' | 'return' }

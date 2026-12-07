@@ -2,11 +2,12 @@ import type { AdventureSession } from './adventureSession';
 import type { CharacterRoster, CombatCatalog, SharedMatch } from '../types/sharedCombat';
 import { getRewardReplacements } from './adventureSession';
 import { MONSTER_CATALOG } from './monsterCatalog';
+import { BASE_FOCUS } from './sharedCombat';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 
 const SOLO_STATE_KEY = 'necromancer-solo-state';
 const SOLO_BEST_KEY = 'massive-spell-adventure-best';
-export const SOLO_STATE_VERSION = 43;
+export const SOLO_STATE_VERSION = 44;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -103,6 +104,8 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
       return card(event.cardId) && onBoard && isSeat(event.owner);
     case 'power-changed':
       return card(event.cardId) && isInteger(event.amount, Number.MIN_SAFE_INTEGER);
+    case 'focus-changed':
+      return isSeat(event.seat) && isInteger(event.amount, Number.MIN_SAFE_INTEGER) && isInteger(event.focus);
     case 'no-destroy-targets':
     case 'no-effect-targets':
       return card(event.cardId);
@@ -150,7 +153,7 @@ function isMatch(match: unknown, finished: boolean): match is SharedMatch {
   for (const seat of seats) {
     const side = sides[seat];
     if (!isRecord(side) || typeof side.name !== 'string' || !isInteger(side.health, finished && seat === 'opponent' ? 0 : 1)
-      || !isInteger(side.maxHealth, side.health) || !isIdList(side.draftedDisciplines)
+      || !isInteger(side.maxHealth, side.health) || !isInteger(side.focus) || !isIdList(side.draftedDisciplines)
       || side.draftedDisciplines.length !== 3 || !side.draftedDisciplines.every((id) => disciplines.has(id))
       || ![side.hand, side.drawPile, side.discardPile].every((zone) => isIdList(zone) && zone.every((id) => assign(id, seat)))) return false;
   }
@@ -164,7 +167,7 @@ function isMatch(match: unknown, finished: boolean): match is SharedMatch {
   if (!isInteger(rows, 1) || !isInteger(columns, 1)) return false;
   if (!Array.isArray(match.combatLog) || !match.combatLog.every((entry) => isRecord(entry)
     && (entry.seat === 'player' || entry.seat === 'opponent') && isInteger(entry.turn, 1)
-    && ['place-card', 'select-target', 'end-turn', 'start-turn'].includes(String(entry.action))
+    && ['place-card', 'draw-card', 'select-target', 'end-turn', 'start-turn'].includes(String(entry.action))
     && Array.isArray(entry.events) && entry.events.every((event) => {
       if (!isRecord(event) || typeof event.id !== 'string' || eventIds.has(event.id)
         || !isLogEvent(event, cards, rows, columns)) return false;
@@ -225,13 +228,26 @@ export function saveSoloState(state: AdventureSession): void {
   }
 }
 
+function addFocusToSchema43(state: unknown): unknown {
+  if (!isRecord(state) || !isRecord(state.match) || !isRecord(state.match.sides)) return state;
+  const { match } = state;
+  const { player, opponent } = state.match.sides;
+  if (!isRecord(player) || !isRecord(opponent)) return state;
+  return { ...state, match: { ...match, sides: {
+    player: { ...player, focus: BASE_FOCUS }, opponent: { ...opponent, focus: BASE_FOCUS },
+  } } };
+}
+
 export function loadSoloState(): AdventureSession | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(SOLO_STATE_KEY);
     if (!raw) return null;
     const payload: unknown = JSON.parse(raw);
-    if (isRecord(payload) && payload.version === SOLO_STATE_VERSION && isSession(payload.state)) return payload.state;
+    if (isRecord(payload) && (payload.version === SOLO_STATE_VERSION || payload.version === 43)) {
+      const state = payload.version === 43 ? addFocusToSchema43(payload.state) : payload.state;
+      if (isSession(state)) return state;
+    }
   } catch {
     // Unavailable storage and broken saves both leave New Run available.
   }

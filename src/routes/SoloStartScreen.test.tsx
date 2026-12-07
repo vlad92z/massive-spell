@@ -61,7 +61,8 @@ describe('Adventure route', () => {
     const opening = renderCombat(match);
     expect(opening.match(/<tr>/g)).toHaveLength(4);
     expect(opening.match(/aria-label="Empty square"/g)).toHaveLength(16);
-    expect(opening).toContain('2 cards in hand');
+    expect(opening).toContain('5 Focus · 5 cards in hand');
+    expect(opening).toContain('Draw · 1 Focus');
     expect(opening).not.toContain('Rimeguard');
 
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
@@ -103,11 +104,26 @@ describe('Adventure route', () => {
     expect(targets.length).toBeGreaterThan(0);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Draw · 1 Focus<\/button>/);
 
     dispatch({ type: 'select-target', seat: 'player', position: targets[0] });
     const resolved = renderCombat(store.getState().match);
     expect(resolved).not.toContain('Select 1 card to destroy.');
     expect(resolved).toContain('was destroyed by Scorch.');
     expect(resolved).toContain('title="End turn"');
+  });
+
+  it('shows when paid Draw will discard and leaves End Turn available at zero Focus', () => {
+    const store = createCombatPreviewStore();
+    const { dispatch } = store.getState();
+    dispatch({ type: 'draw-card', seat: 'player' });
+    const fullHand = renderCombat(store.getState().match);
+    expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*>Draw to Discard · 1 Focus<\/button>/);
+
+    for (let draws = 0; draws < 4; draws += 1) dispatch({ type: 'draw-card', seat: 'player' });
+    const spent = renderCombat(store.getState().match);
+    expect(spent).toContain('0 Focus');
+    expect(spent).toMatch(/<button[^>]*disabled=""[^>]*>Draw to Discard · 1 Focus<\/button>/);
+    expect(spent).toContain('title="End turn"');
   });
 });

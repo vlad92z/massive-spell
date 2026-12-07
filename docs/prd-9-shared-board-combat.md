@@ -11,7 +11,7 @@ Adventure at `/solo` uses this design. Stages 0–9 delivered the shared board, 
 ## Match flow
 
 - Start both sides at full health on an empty shared board. The default is 4×4. Every card instance belongs to one side and occupies exactly one zone at a time. A placed instance holds its current Power and Shield.
-- Deal two cards to each side. Draw one at the start of each turn, resolve start-of-turn Passives, and allow as many legal plays as the seat wants. Unplayed cards stay in hand. Draws beyond six go to discard. An attempted draw from an empty pile reshuffles the owner's discard.
+- Deal five cards to each side. Resolve start-of-turn Passives, then spend Focus to draw or play Runes. Unplayed cards stay in hand. See [Focus](#focus-playtest-spec) for costs, overflow, and reset timing.
 - End Turn resolves end-of-turn Passives before the attack commits the active seat's total board Power. Timed Passives resolve in board order and skip sources removed before their trigger. Opening protection skips the first end-of-turn attack. It leaves card effects such as Fire self-damage active.
 - Reaching zero health ends the match after the current effect and its Overload chain finish. Simultaneous defeat is a loss in Adventure. Check timeout after the final permitted attack and its effects. The default is 40 completed rounds, one turn per side. Timeout is a loss in Adventure. The engine supports draw configurations for the round limit and simultaneous defeat. Adventure is the playable mode.
 
@@ -21,7 +21,7 @@ A card definition can carry one Consume, one Cast, and one Passive. Consume filt
 
 | Action | Resolution |
 | --- | --- |
-| Ordinary play | Place the card on an empty square and resolve its Cast. There is no mana cost. |
+| Ordinary play | Spend 2 Focus, place the card on an empty square, and resolve its Cast. |
 | Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance keeps its own Shield and adds the old rune's current Power to its own. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
 | Destroy | Exclude the source. Remove all eligible targets in a batch, sample eligible targets at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
 | Return | Send the selected card to its owner's hand, or to that owner's discard if the hand is full. Placement later uses base stats. Return bypasses Overload. |
@@ -44,3 +44,29 @@ See [the roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md)
 Run at least 20 paired starts with the same match decks and seeds and the first combat seat swapped. Compare opening attack protection on and off. In a separate comparison, vary the draft schedule between alternating single picks and 2/3/1, recording the resulting decks. Record win rate by seat, rounds to finish, full-board turns with zero legal plays, and how often a reward swap improves a later matchup. Include one manual Greenwood run and review its combat log.
 
 Keep the seed, rules, drafted decks, and command sequence for any opening advantage, stalled board, or confusing trigger chain. Compare enemy HP, tactic weights, roster composition, card stats, and loot before tuning. In particular, test whether enemy Consume Power caps leave a reliable answer to a full opposing board. Life's starter enemy Consume caps at 1 Power. If stalls cluster around friendly-only Consume, test a way to interact with the opposing board before increasing board size or changing the round limit.
+
+## Focus playtest spec
+
+Both sides start with 5 Focus and five cards. Keep unplayed cards between turns and retain the six-card hand limit. The active side can spend 1 Focus to draw one card or 2 Focus to play a Rune, in any legal order. Draw replaces the automatic turn draw. The same prices apply to both sides and all Runes.
+
+- A paid Draw requires at least 1 Focus and a card in either the draw pile or discard pile. Shuffle the discard into an empty draw pile as usual. If the hand is full, spend the Focus and put the drawn card directly into the discard pile. This counts as a discard for future Rune effects that trigger on discard. A Draw with both piles empty leaves Focus untouched.
+- A placement, including Consume, requires at least 2 Focus. Spend it when the Rune leaves the hand, before resolving the consumed Rune's Overload and the played Rune's Cast. An invalid placement leaves Focus untouched.
+- A mandatory target must resolve before the side can draw, play another Rune, or end its turn. Resolving the target and ending the turn are free.
+
+### Reset and card effects
+
+Resolve the outgoing side's end Passives and attack, including any resulting Overloads. If the match continues, reset only the outgoing side to 5 Focus, including when opening protection skips the attack. Switch seats and resolve the incoming side's start Passives.
+
+Focus gains and losses apply immediately to the specified side or sides. Gains can stack above 5 and losses stop at 0. The active side uses the adjusted total this turn. Changes to the inactive side persist into its next turn until its own reset. An End Passive that gives the opponent 1 Focus lets them start with 6 if they had 5. If their Start Passive also gives them 1, they have 7 when they can act.
+
+The playtest replaces the existing Wind Draw Casts with Focus gains.
+
+| Rune | Cast |
+| --- | --- |
+| Gust | Gain 1 Focus. |
+| Squall | Gain 1 Focus. |
+| Tailwind | Both sides gain 1 Focus. |
+
+### Playtest
+
+Record turns spent drawing for an answer, turns spent playing two or more Runes, and turns where a side can make no legal play. Check whether paid Draw helps a side recover when the opponent controls most of the board. Test Wind hands with multiple Gusts and Tailwind to see how often they enable four plays in one turn. When adding discard-triggered Runes, test a full hand with an empty draw pile and a single recyclable card for repeatable Focus refunds.

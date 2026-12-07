@@ -1,5 +1,5 @@
 import type { CharacterRoster, MatchCommand, MatchRules, SharedMatch } from '../../types/sharedCombat';
-import { createSharedMatch, getLegalPlacementPositions } from '../../utils/sharedCombat';
+import { canDrawMatchCard, createSharedMatch, getLegalPlacementPositions } from '../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../utils/sharedCombatEffects';
 import { createStarterRoster, SHARED_COMBAT_CATALOG } from '../../utils/sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from '../../utils/sharedCombatOpponent';
@@ -34,6 +34,9 @@ function choosePreviewOpponentCommand(match: SharedMatch): MatchCommand {
   for (const cardId of match.sides.opponent.hand) {
     const [position] = getLegalPlacementPositions(match, 'opponent', cardId, SHARED_COMBAT_CATALOG);
     if (position) return { type: 'place-card', seat: 'opponent', cardId, position };
+  }
+  if (match.sides.opponent.hand.length < match.rules.handLimit && canDrawMatchCard(match, 'opponent')) {
+    return { type: 'draw-card', seat: 'opponent' };
   }
   return { type: 'end-turn', seat: 'opponent' };
 }

@@ -1,5 +1,5 @@
 import type { BoardPosition, CombatCatalog, MatchCommand, SharedMatch } from '../types/sharedCombat';
-import { getLegalPlacementPositions } from './sharedCombat';
+import { canDrawMatchCard, getLegalPlacementPositions } from './sharedCombat';
 import { getPendingTargetPositions, matchesCardTarget } from './sharedCombatEffects';
 
 function targetValue(match: SharedMatch, { row, column }: BoardPosition): number {
@@ -50,7 +50,9 @@ export function chooseSharedOpponentCommand(match: SharedMatch, catalog: CombatC
       if (!best || best.value < value) best = { cardId, position, value };
     }
   }
-  return best && best.value >= 0
-    ? { type: 'place-card', seat: 'opponent', cardId: best.cardId, position: best.position }
-    : { type: 'end-turn', seat: 'opponent' };
+  if (best && best.value >= 0) return { type: 'place-card', seat: 'opponent', cardId: best.cardId, position: best.position };
+  if (match.sides.opponent.hand.length < match.rules.handLimit && canDrawMatchCard(match, 'opponent')) {
+    return { type: 'draw-card', seat: 'opponent' };
+  }
+  return { type: 'end-turn', seat: 'opponent' };
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MapTravelTarget } from '../../../types/game';
+import type { MatchCommand } from '../../../types/sharedCombat';
 import { advanceAdventure, createAdventureSession, discoverAdventureRoad, type AdventureSession } from '../../../utils/adventureSession';
 import { trackEvent } from '../../../utils/mixpanel';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
@@ -60,6 +61,20 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   const act = useCallback((action: Parameters<typeof advanceAdventure>[1]) =>
     commit(advanceAdventure(current.current, action)), [commit]);
 
+  function dispatchCombat(command: MatchCommand) {
+    const previous = current.current;
+    const next = act({ type: 'combat', command });
+    if (command.type === 'draw-card' && next !== previous && next.match) {
+      trackEvent('Draw Card', {
+        game: next.run.wins + 1,
+        enemy: next.run.map.activeEncounter?.monsterId,
+        focus: next.match.sides.player.focus,
+        discarded: next.match.sides.player.hand.length === previous.match?.sides.player.hand.length,
+      });
+    }
+    return next.match;
+  }
+
   const reveal = useCallback((target: Extract<MapTravelTarget, { kind: 'road' }>) => {
     const discovery = discoverAdventureRoad(current.current, target);
     if (!discovery) return null;
@@ -84,7 +99,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   }
 
   const actions = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className={`flex flex-wrap items-center gap-2 ${match ? 'justify-start' : 'justify-end'}`}>
       <button ref={rulesButton} type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto"
         disabled={!!match?.pendingTarget} onClick={() => setShowRules(true)}>How to Play</button>
       <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>
@@ -102,7 +117,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     <>
       <div className="pixel-screen min-h-screen" inert={showRules}>
         {run.phase === 'encounter' && encounter && (
-          match ? <SharedCombatView match={match} actions={actions} dispatch={(command) => act({ type: 'combat', command }).match} />
+          match ? <SharedCombatView match={match} actions={actions} dispatch={dispatchCombat} />
             : draft && <DisciplineDraftView
               session={{ draft, monster: MONSTER_CATALOG[encounter.monsterId], player: run.roster, opponent: createMonsterRoster(MONSTER_CATALOG[encounter.monsterId]) }}
               actions={actions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />

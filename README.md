@@ -24,11 +24,11 @@ The app uses React, TypeScript, Vite, Tailwind, Framer Motion, and Zustand for s
 ## Play Adventure
 
 1. Travel from camp to an encounter. Both sides start each match at full health. Draft three Disciplines for a 15-card deck. Picks are exclusive to one side, and some opponents force or block specific Disciplines.
-2. Play any number of legal cards on the shared 4×4 board. Blue borders mark your runes and orange borders mark the opponent's. Each board card shows Power and any Shield. Keep your hand between turns and draw one card each turn. Draws beyond six cards go to discard.
-3. End your turn to resolve end-of-turn Passives and attack with your total board Power. Shields absorb damage in board order. The opening turn's attack is skipped, and an unresolved match ends in defeat after 40 rounds.
+2. Start with 5 Focus and five cards. Spend 1 Focus to draw or 2 Focus to play a Rune on the shared 4×4 board. Blue borders mark your runes and orange borders mark the opponent's. Each board card shows Power and any Shield. Keep your hand between turns. Draws beyond six cards go to discard.
+3. End your turn to resolve end-of-turn Passives and attack with your total board Power. Shields absorb damage in board order. Your Focus resets to 5 after the attack, including when the opening attack is skipped. An unresolved match ends in defeat after 40 rounds.
 4. After a normal win, swap one reward for a card of the same Discipline or skip. Clear Goblin, Witch, and Shade, then explore a new tile to reveal Golem Lord. Defeating Golem Lord completes the run.
 
-**Continue Run** restores the map, an unfinished draft, an active match including mandatory targets and combat log, or an unfinished reward choice. Older save schemas are invalidated.
+**Continue Run** restores the map, an unfinished draft, an active match including Focus, mandatory targets and combat log, or an unfinished reward choice. Schema 43 saves resume with 5 Focus per side.
 
 ## Development checks
 

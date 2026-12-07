@@ -25,9 +25,9 @@ export const STARTER_COMBAT_CATALOG = {
     thaw: { id: 'thaw', name: 'Thaw', disciplineId: 'frost', power: 1, shield: 0, cast: {
       type: 'return', filter: { owner: 'enemy', adjacent: true, maxPower: { value: 2, inclusive: true } },
     } },
-    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0, cast: { type: 'draw', amount: 1, target: 'self' } },
+    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 1, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
     tailwind: { id: 'tailwind', name: 'Tailwind', disciplineId: 'wind', power: 2, shield: 0,
-      consume: { owner: 'friendly', disciplineId: 'wind' }, cast: { type: 'draw', amount: 1, target: 'both' } },
+      consume: { owner: 'friendly', disciplineId: 'wind' }, cast: { type: 'change-focus', amount: 1, target: 'both' } },
     crosswind: { id: 'crosswind', name: 'Crosswind', disciplineId: 'wind', power: 2, shield: 0, cast: {
       type: 'return', filter: { owner: 'enemy', adjacent: true },
     } },
@@ -59,7 +59,7 @@ export const STARTER_COMBAT_CATALOG = {
 const adventureRewardCards = {
   wildfire: { id: 'wildfire', name: 'Wildfire', disciplineId: 'fire', power: 4, shield: 0 },
   'glacial-ward': { id: 'glacial-ward', name: 'Glacial Ward', disciplineId: 'frost', power: 2, shield: 3 },
-  squall: { id: 'squall', name: 'Squall', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'draw', amount: 1, target: 'self' } },
+  squall: { id: 'squall', name: 'Squall', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
   'void-rend': { id: 'void-rend', name: 'Void Rend', disciplineId: 'void', power: 2, shield: 0, cast: {
     type: 'destroy', selection: 'manual', count: 1, filter: { owner: 'enemy' },
   } },

@@ -20,10 +20,12 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 | --- | --- |
 | Rune | A playable card. A card definition supplies base stats and effects. An instance has its own ID, so a deck can contain several copies of a definition. |
 | Shared Board | The single grid where both sides place cards. A board cell holds a card instance and its current Power and Shield. |
+| Health | A side's remaining life. A side at zero Health after the current effect chain is defeated. |
+| Focus | A side's spendable budget for drawing cards and playing **Runes**. Card effects can change it during either side's **Turn**. |
 | Draw Pile | Cards still available to draw. An attempt to draw from an empty pile shuffles in that side's discard. |
 | Discard Pile | Where overflow draws, discards, consumed or destroyed cards, and cards removed by Shield Break go. A Return into a full hand also goes here. |
-| Turn | One side's draw, start Passives, card plays, end Passives, and attack. A round is one turn per side. |
-| Power | A mutable board stat. An attack uses the total Power of the attacker's board cards after end Passives. |
+| Turn | One side's opportunity to act, from its start-of-turn steps through its attack. A round is one Turn per side. |
+| Power | A board stat on each placed **Rune**. A side's Power is the sum of its runes' Power on the **Shared Board**. |
 | Committed Damage | Damage fixed before shield allocation and health damage. |
 | Shield | A board stat that absorbs incoming damage for the card's owner, in row order from top left. |
 | Shield Break | Removal when an existing Shield is depleted by damage. The hit removes all depleted runes before their Overloads resolve. |

@@ -6,7 +6,7 @@
 
 | State | Owner | Persistence |
 | --- | --- | --- |
-| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 43 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
+| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 44 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
 | Audio preferences and shared menu UI | [`uiStore.ts`](../src/state/stores/uiStore.ts), read through [`useUIState.ts`](../src/hooks/useUIState.ts) | Volume and mute preference have their own keys |
 | DOM focus, hand selection, map animation, rules visibility, and log playback position | The component displaying them | Component-local |
 
@@ -15,6 +15,8 @@
 View handlers call `advanceAdventure` or `discoverAdventureRoad`. The view commits the returned session and current random position together. A combat command can resolve the opponent's turn and the encounter result in the same commit. Keep randomness behind the session's seeded stream for map events, shuffles, random targets, and loot. Use state transitions for mechanics and committed events for presentation or analytics. Resuming renders the saved phase and log without reapplying commands or replaying their effects.
 
 Changing serialized combat data can invalidate saves. Check the schema guards and the resume tests when changing card IDs, roster shape, pending targets, map phases, or the structure of combat events.
+
+Schema 43 active and completed matches load with 5 Focus for each side. The migration preserves card zones, logs, pending targets, rewards, and the random position. The next save writes schema 44.
 
 ## Code entry points
 

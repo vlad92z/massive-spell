@@ -1,4 +1,7 @@
+import { useId, useRef } from 'react';
 import type { CombatCatalog, CombatLogEvent, SharedMatch } from '../../../types/sharedCombat';
+
+type CombatLogProps = { match: SharedMatch; catalog: CombatCatalog };
 
 function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: CombatCatalog): string {
   const cardName = 'cardId' in event ? catalog.cards[match.cards[event.cardId].definitionId].name : '';
@@ -20,6 +23,9 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       return `${cardName} (${square}) triggered ${triggerLabels[event.trigger]}.`;
     case 'power-changed':
       return `${cardName} ${event.amount < 0 ? 'lost' : 'gained'} ${Math.abs(event.amount)} Power · ${event.power} Power now.`;
+    case 'focus-changed':
+      return event.amount === 0 ? `${match.sides[event.seat].name} stayed at ${event.focus} Focus.`
+        : `${match.sides[event.seat].name} ${event.amount < 0 ? 'lost' : 'gained'} ${Math.abs(event.amount)} Focus · ${event.focus} Focus now.`;
     case 'shield-granted':
       return `${cardName} (${square}) gained ${event.amount} Shield · ${event.shield} Shield now.`;
     case 'no-destroy-targets':
@@ -45,7 +51,7 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
   }
 }
 
-export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: CombatCatalog }) {
+export function CombatLog({ match, catalog, inDialog = false }: CombatLogProps & { inDialog?: boolean }) {
   const eventDepth = new Map<string, number>();
   for (const { events } of match.combatLog) {
     for (const event of events) {
@@ -53,8 +59,10 @@ export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: Com
     }
   }
   return (
-    <aside aria-label="Combat log" tabIndex={0} className="pixel-panel max-h-86 min-h-0 overflow-y-auto p-3">
-      <h2 className="font-pixel text-sm text-[#f2c14e]">Combat Log</h2>
+    <aside aria-label={inDialog ? 'Combat log entries' : 'Combat log'} tabIndex={0}
+      className={`min-h-0 overflow-y-auto p-3 ${inDialog ? 'flex-1 overscroll-contain focus-visible:outline-offset-[-4px]' : 'pixel-panel max-h-86'}`}>
+      {!inDialog && <h2 className="font-pixel text-sm text-[#f2c14e]">Combat Log</h2>}
+      {match.combatLog.length === 0 && <p className="mt-2 text-sm text-[#b5d3bd]">No combat events yet.</p>}
       <ol className="mt-2 space-y-2 text-sm" reversed>
         {[...match.combatLog].reverse().map((entry, index) => (
           <li key={match.combatLog.length - index} className="border-t border-[#7c735a]/50 pt-2">
@@ -74,5 +82,48 @@ export function CombatLog({ match, catalog }: { match: SharedMatch; catalog: Com
   );
 }
 
-const actionLabels = { 'start-turn': 'Start Turn', 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target' };
+export function CombatLogControl({ match, catalog, disabled }: CombatLogProps & { disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+
+  return (
+    <>
+      <button ref={trigger} type="button" aria-haspopup="dialog" disabled={disabled}
+        className="pixel-button pixel-button--utility pixel-button--compact w-auto disabled:opacity-60"
+        onClick={() => dialog.current?.showModal()}>
+        Combat Log
+      </button>
+      <dialog ref={dialog} aria-labelledby={titleId}
+        className="pixel-modal fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl p-0 backdrop:bg-[#141313]/80"
+        onClose={() => trigger.current?.focus()}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          const entries = event.currentTarget.querySelector<HTMLElement>('[tabindex="0"]');
+          if (event.target === (event.shiftKey ? close.current : entries)) {
+            event.preventDefault();
+            (event.shiftKey ? entries : close.current)?.focus();
+          }
+        }}>
+        <div className="flex max-h-[min(46rem,calc(100dvh-3rem))] min-h-[min(28rem,calc(100dvh-3rem))] flex-col p-3 sm:p-5">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#98b6a7] pb-3">
+            <h2 id={titleId} className="font-pixel text-lg text-[#f2c14e] sm:text-2xl">Combat Log</h2>
+            <button ref={close} type="button"
+              className="pixel-button pixel-button--utility pixel-button--compact w-auto"
+              onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </header>
+          <CombatLog match={match} catalog={catalog} inDialog />
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+const actionLabels = { 'start-turn': 'Start Turn', 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target', 'draw-card': 'Draw' };
 const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload' };
