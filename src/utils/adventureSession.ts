@@ -4,7 +4,6 @@ import type { DisciplineDraft } from './disciplineDraft';
 import { createEncounterDraft, pickEncounterDiscipline } from './encounterDraft';
 import { MONSTER_CATALOG } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { playOpponentTurn } from './playOpponentTurn';
 import { createSharedAdventure, finishAdventureEncounter, finishAdventureReward, revealAdventureRoad, travelInSharedAdventure, type SharedAdventure } from './sharedAdventure';
 import { applyMatchCommand, createSharedMatch } from './sharedCombat';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
@@ -28,6 +27,7 @@ type AdventureAction =
   | { type: 'pick'; disciplineId: string }
   | { type: 'start-match' }
   | { type: 'combat'; command: MatchCommand }
+  | { type: 'opponent-step' }
   | { type: 'offer'; id: string }
   | { type: 'replacement'; id: string }
   | { type: 'confirm-reward' | 'skip-reward' };
@@ -65,7 +65,7 @@ export function getRewardReplacements(run: Pick<SharedAdventure, 'roster' | 'off
   return run.roster.disciplines.find((group) => group.disciplineId === disciplineId)?.cards ?? [];
 }
 
-function updateCombat(session: AdventureSession, command?: MatchCommand): AdventureSession {
+function updateCombat(session: AdventureSession, action: Extract<AdventureAction, { type: 'start-match' | 'combat' | 'opponent-step' }>): AdventureSession {
   const { run, draft } = session;
   const encounter = run.map.activeEncounter;
   if (run.phase !== 'encounter' || !encounter || !draft || draft.activeSeat !== null) return session;
@@ -73,20 +73,23 @@ function updateCombat(session: AdventureSession, command?: MatchCommand): Advent
   const monster = MONSTER_CATALOG[encounter.monsterId];
   const random = createRandomStream(session.randomState);
   let match: SharedMatch;
-  if (command) {
-    if (!session.match || command.seat !== 'player') return session;
-    match = applyMatchCommand(session.match, command, catalog, random.next);
-    if (match === session.match) return session;
-  } else {
+  if (action.type === 'start-match') {
     if (session.match) return session;
     match = createSharedMatch({
       player: { roster: run.roster, draftedDisciplines: draft.picked.player },
       opponent: { roster: createMonsterRoster(monster), draftedDisciplines: draft.picked.opponent },
     }, catalog, random.next);
+  } else {
+    const previous = session.match;
+    if (!previous || previous.result) return session;
+    if (action.type === 'opponent-step' && previous.activeSeat !== 'opponent') return session;
+    if (action.type === 'combat' && action.command.seat !== 'player') return session;
+    const tactics = monster.sharedCombat.difficulty === 'introductory' ? 0.5 : 1.25;
+    const command = action.type === 'opponent-step' ? chooseSharedOpponentCommand(previous, catalog, tactics) : action.command;
+    match = applyMatchCommand(previous, command, catalog, random.next);
+    if (match === previous) return session;
   }
 
-  const tactics = monster.sharedCombat.difficulty === 'introductory' ? 0.5 : 1.25;
-  match = playOpponentTurn(match, catalog, random.next, (current) => chooseSharedOpponentCommand(current, catalog, tactics));
   const nextRun = match.result ? finishAdventureEncounter(run, encounter.id, match, random.next) : run;
   return { ...session, run: nextRun, match: nextRun.phase === 'map' ? null : match,
     draft: nextRun.phase === 'encounter' ? draft : null, randomState: random.getState() };
@@ -111,9 +114,9 @@ export function advanceAdventure(session: AdventureSession, action: AdventureAct
       return next.draft === draft ? session : { ...session, draft: next.draft };
     }
     case 'start-match':
-      return updateCombat(session);
     case 'combat':
-      return updateCombat(session, action.command);
+    case 'opponent-step':
+      return updateCombat(session, action);
     case 'offer':
       return run.phase === 'reward' && run.offers.includes(action.id) && action.id !== reward.offerId
         ? { ...session, reward: { offerId: action.id, replacementId: null } } : session;

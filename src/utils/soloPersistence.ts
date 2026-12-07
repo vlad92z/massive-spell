@@ -132,7 +132,7 @@ function isMatch(match: unknown, finished: boolean): match is SharedMatch {
   if (finished) {
     if (!isRecord(match.result) || match.result.reason !== 'health' || match.result.winner !== 'player'
       || (match.activeSeat !== 'player' && match.activeSeat !== 'opponent') || match.pendingTarget !== null) return false;
-  } else if (match.activeSeat !== 'player' || match.result !== null) return false;
+  } else if (!isSeat(match.activeSeat) || match.result !== null) return false;
   const { rules, cards, sides } = match;
   if (![rules.rows, rules.columns, rules.roundLimit, rules.handLimit].every((value) => isInteger(value, 1))
     || !isInteger(rules.openingHandSize) || typeof rules.skipOpeningAttack !== 'boolean'
@@ -177,7 +177,7 @@ function isMatch(match: unknown, finished: boolean): match is SharedMatch {
 
   const pending = match.pendingTarget;
   if (pending === null) return true;
-  if (!isRecord(pending) || pending.seat !== 'player' || !isRecord(pending.effect) || !isRecord(pending.origin)
+  if (!isRecord(pending) || pending.seat !== match.activeSeat || !isRecord(pending.effect) || !isRecord(pending.origin)
     || !isInteger(pending.origin.row) || pending.origin.row >= match.board.length
     || !isInteger(pending.origin.column) || pending.origin.column >= match.board[pending.origin.row].length
     || typeof pending.sourceId !== 'string' || !Object.hasOwn(cards, pending.sourceId)

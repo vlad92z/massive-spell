@@ -3,10 +3,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
+import { getCombatBoardMotion, RUNE_FADE_MS } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
-import { getLegalPlacementPositions } from '../utils/sharedCombat';
+import { applyMatchCommand, getLegalPlacementPositions } from '../utils/sharedCombat';
 import { STARTER_COMBAT_CATALOG } from '../utils/sharedCombatCatalog';
 import { getPendingTargetPositions } from '../utils/sharedCombatEffects';
 import type { SharedMatch } from '../types/sharedCombat';
@@ -83,6 +84,34 @@ describe('Adventure route', () => {
     const attacked = renderCombat(store.getState().match);
     expect(attacked).toContain('Attacked Goblin with 3 Power.');
     expect(attacked).toMatch(/Rimeguard \(R1 C2\) absorbed 2 damage.*Rimeguard \(R1 C3\) absorbed 1 damage.*Rimeguard \(R1 C2\) went to discard/);
+  });
+
+  it('renders the placed rune and removal layers with the appropriate fade timing', () => {
+    const { match } = createCombatPreviewStore('fire-lightning').getState();
+    const catalog = STARTER_COMBAT_CATALOG;
+    const position = { row: 0, column: 0 };
+    const cinder = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'cinder')!;
+    const placed = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position }, catalog, () => 0);
+    const renderChange = (before: SharedMatch, after: SharedMatch) => renderToStaticMarkup(
+      <SharedCombatView match={after} dispatch={() => null}
+        boardMotion={getCombatBoardMotion(after.combatLog.slice(before.combatLog.length))} />,
+    );
+    expect(renderChange(match, placed)).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+
+    const furnace = placed.sides.player.hand.find((id) => match.cards[id].definitionId === 'furnace')!;
+    const consumed = applyMatchCommand(placed, { type: 'place-card', seat: 'player', cardId: furnace, position }, catalog, () => 0);
+    const consumeHtml = renderChange(placed, consumed);
+    expect(consumeHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+    expect(consumeHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
+
+    const opponentTurn = applyMatchCommand(placed, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
+    const thunderclap = opponentTurn.sides.opponent.hand.find((id) => match.cards[id].definitionId === 'thunderclap')!;
+    const destroyed = applyMatchCommand(opponentTurn, {
+      type: 'place-card', seat: 'opponent', cardId: thunderclap, position: { row: 0, column: 1 },
+    }, catalog, () => 0);
+    const destroyHtml = renderChange(opponentTurn, destroyed);
+    expect(destroyHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+    expect(destroyHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease ${RUNE_FADE_MS}ms both`);
   });
 
   it('highlights eligible Destroy targets and disables End Turn until the choice resolves', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { BoardPosition, CombatCatalog, MatchCommand, SharedMatch } from '../../../types/sharedCombat';
+import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
@@ -12,6 +12,7 @@ import { EndTurnControl } from './EndTurnControl';
 import { CardView } from './Player/CardView';
 import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
+import { RUNE_FADE_MS, type CombatBoardMotion } from './combatBoardMotion';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const playerCardBorder = 'border-[#65baff]';
@@ -42,26 +43,49 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-export function SharedCombatView({ match, dispatch, actions }: {
+function BoardRune({ card, cell, isPlayerCard, animation, decorative = false }: {
+  card: CombatCardDefinition;
+  cell: PlacedCard;
+  isPlayerCard: boolean;
+  animation?: string;
+  decorative?: boolean;
+}) {
+  return (
+    <div aria-hidden={decorative || undefined} style={{ animation }}
+      className={`pointer-events-none absolute inset-0 border-[3px] ${isPlayerCard ? playerCardBorder : opponentCardBorder}`}>
+      <img src={cardArt[card.id].cardImageSrc} alt={decorative ? '' : card.name} className="block size-full object-cover [image-rendering:pixelated]" />
+      <div aria-hidden="true" className="absolute inset-x-1 bottom-1 flex items-end justify-between gap-0.5">
+        <span className={`${boardStatBadge} text-[#f2c14e]`}><span className="text-[8px]">P</span>{cell.power}</span>
+        {cell.shield > 0 && (
+          <span className={`${boardStatBadge} text-[#9ed9f5]`}><span className="text-[8px]">S</span>{cell.shield}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
   match: SharedMatch;
   dispatch: (command: MatchCommand) => SharedMatch | null;
   actions?: ReactNode;
+  boardMotion?: CombatBoardMotion | null;
 }) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const boardRef = useRef<HTMLTableElement>(null);
   const handRef = useRef<HTMLUListElement>(null);
   const drawRef = useRef<HTMLButtonElement>(null);
   const turnControlRef = useRef<HTMLDivElement>(null);
-  const restoreTurnFocus = useRef(false);
+  const restoreTurnFocus = useRef(match.activeSeat === 'opponent');
   const playedLogEntries = useRef(match.combatLog.length);
   const playAttackSound = useEnemyAttackSound();
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
   const disciplineNames = (ids: readonly string[]) => ids.map((id) => SHARED_COMBAT_CATALOG.disciplines.find((entry) => entry.id === id)?.name ?? id).join(' · ');
-  const pendingTarget = match.pendingTarget;
-  const canDraw = canDrawMatchCard(match, 'player');
-  const canPlay = match.activeSeat === 'player' && !match.result && !pendingTarget && player.focus >= PLAY_FOCUS_COST;
+  const pendingTarget = match.pendingTarget?.seat === 'player' ? match.pendingTarget : null;
+  const canEndTurn = !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
+  const canDraw = !boardMotion && canDrawMatchCard(match, 'player');
+  const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
   const handIsFull = player.hand.length >= match.rules.handLimit;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const legalPositions = pendingTarget
@@ -71,15 +95,18 @@ export function SharedCombatView({ match, dispatch, actions }: {
   const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
   const round = Math.ceil((match.completedTurns + (match.result ? 0 : 1)) / 2);
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
+  const latestAction = match.combatLog.at(-1);
+  const opponentDrew = match.activeSeat === 'opponent' && latestAction?.seat === 'opponent' && latestAction.action === 'draw-card';
 
   useEffect(() => {
+    if (boardMotion) return;
     if (selectedCardId || pendingTarget) {
       boardRef.current?.querySelector('button')?.focus();
-    } else if (restoreTurnFocus.current) {
+    } else if (restoreTurnFocus.current && canEndTurn) {
       restoreTurnFocus.current = false;
       turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     }
-  }, [selectedCardId, pendingTarget]);
+  }, [boardMotion, canEndTurn, selectedCardId, pendingTarget]);
 
   useEffect(() => {
     if (boardRef.current?.querySelector('button')) return;
@@ -147,7 +174,7 @@ export function SharedCombatView({ match, dispatch, actions }: {
         <p role="status" className="col-[1/-1] row-start-2 pt-1 text-center font-pixel">
           {match.result
             ? `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`
-            : `Round ${round} / ${match.rules.roundLimit} · ${match.sides[match.activeSeat].name}’s turn`}
+            : `Round ${round} / ${match.rules.roundLimit} · ${match.sides[match.activeSeat].name}’s turn${opponentDrew ? ' · Drew a card' : ''}`}
         </p>
         <section aria-label="Opponent" className="pixel-panel col-start-2 row-start-1 max-w-60 justify-self-end px-3 py-2 text-right text-sm lg:row-[1/span_2]">
           <h2 className="font-pixel text-base leading-tight">{opponent.name}</h2>
@@ -167,26 +194,30 @@ export function SharedCombatView({ match, dispatch, actions }: {
             {match.board.map((cells, row) => (
               <tr key={row}>
                 {cells.map((cell, column) => {
-                  const legal = legalPositions.some((position) => position.row === row && position.column === column);
+                  const legal = !boardMotion && legalPositions.some((position) => position.row === row && position.column === column);
                   const instance = cell ? match.cards[cell.cardId] : null;
                   const card = instance ? cardDefinitions[instance.definitionId] : null;
                   const isPlayerCard = instance?.owner === 'player';
+                  const placed = boardMotion?.placed;
+                  const removed = boardMotion?.removed.filter(({ position }) => position.row === row && position.column === column);
                   const label = card && cell
                     ? `${isPlayerCard ? 'Player' : 'Opponent'} card, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
-                      <div className={`relative size-[clamp(3rem,18vw,5rem)] border-[3px] lg:size-[clamp(3rem,calc((100dvh-32rem)/4),5rem)] ${card ? (isPlayerCard ? playerCardBorder : opponentCardBorder) : 'border-[#7c735a] bg-black/30'}`}>
+                      <div className="relative size-[clamp(3rem,18vw,5rem)] lg:size-[clamp(3rem,calc((100dvh-32rem)/4),5rem)]">
+                        <div aria-hidden="true" className="absolute inset-0 border-[3px] border-[#7c735a] bg-black/30" />
+                        {removed?.map((rune) => {
+                          const delay = placed && rune.reason !== 'consume' ? RUNE_FADE_MS : 0;
+                          const animation = rune.cardId === placed?.cardId
+                            ? `rune-fade-in-out ${2 * RUNE_FADE_MS}ms ease both`
+                            : `rune-fade-out ${RUNE_FADE_MS}ms ease ${delay}ms both`;
+                          return <BoardRune key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
+                            isPlayerCard={rune.owner === 'player'} animation={animation} decorative />;
+                        })}
                         {card && cell && (
-                          <>
-                            <img src={cardArt[card.id].cardImageSrc} alt={card.name} className="block size-full object-cover [image-rendering:pixelated]" />
-                            <div aria-hidden="true" className="absolute inset-x-1 bottom-1 flex items-end justify-between gap-0.5">
-                              <span className={`${boardStatBadge} text-[#f2c14e]`}><span className="text-[8px]">P</span>{cell.power}</span>
-                              {cell.shield > 0 && (
-                                <span className={`${boardStatBadge} text-[#9ed9f5]`}><span className="text-[8px]">S</span>{cell.shield}</span>
-                              )}
-                            </div>
-                          </>
+                          <BoardRune key={cell.cardId} card={card} cell={cell} isPlayerCard={isPlayerCard}
+                            animation={placed?.cardId === cell.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease both` : undefined} />
                         )}
                         {legal && (
                           <button
@@ -250,8 +281,9 @@ export function SharedCombatView({ match, dispatch, actions }: {
               </button>
               <div ref={turnControlRef}>
                 <EndTurnControl
-                  disabled={match.activeSeat !== 'player' || pendingTarget !== null}
+                  disabled={!canEndTurn}
                   onClick={() => {
+                    restoreTurnFocus.current = true;
                     setSelectedCardId(null);
                     dispatch({ type: 'end-turn', seat: 'player' });
                   }}

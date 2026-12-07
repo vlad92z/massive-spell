@@ -46,6 +46,10 @@ function pendingDestroyMatch() {
 function playTo(session: AdventureSession, stop: (session: AdventureSession) => boolean) {
   for (let step = 0; step < 100 && session.run.phase === 'encounter' && !stop(session); step += 1) {
     const match = session.match!;
+    if (match.activeSeat === 'opponent') {
+      session = advanceAdventure(session, { type: 'opponent-step' });
+      continue;
+    }
     if (match.pendingTarget) {
       session = chooseTarget(session);
       continue;
@@ -141,6 +145,32 @@ describe('Adventure save and resume', () => {
     expect(drawn.match?.sides.player.focus).toBe(4);
     expect(drawn.match?.combatLog.at(-1)?.action).toBe('draw-card');
     reload(drawn);
+  });
+
+  it('commits each opponent action separately and resumes from the next action', () => {
+    const start = firstMatch();
+    const opponentStep = { type: 'opponent-step' } as const;
+    expect(advanceAdventure(start, opponentStep)).toBe(start);
+
+    const opponentTurn = advanceAdventure(start, { type: 'combat', command: { type: 'end-turn', seat: 'player' } });
+    expect(opponentTurn.match?.activeSeat).toBe('opponent');
+    expect(opponentTurn.match?.combatLog.some(({ action, seat }) => action === 'place-card' && seat === 'opponent')).toBe(false);
+    const placed = advanceAdventure(reload(opponentTurn), opponentStep);
+    expect(placed).toEqual(advanceAdventure(opponentTurn, opponentStep));
+    expect(placed.match?.combatLog).toHaveLength(opponentTurn.match!.combatLog.length + 1);
+    expect(placed.match?.combatLog.at(-1)).toMatchObject({ action: 'place-card', seat: 'opponent' });
+    expect(placed.match?.activeSeat).toBe('opponent');
+    expect(advanceAdventure(reload(placed), opponentStep)).toEqual(advanceAdventure(placed, opponentStep));
+
+    const match = placed.match!;
+    const readyToDraw = { ...placed, match: { ...match, sides: {
+      ...match.sides, opponent: { ...match.sides.opponent, focus: 1 },
+    } } };
+    const drawn = advanceAdventure(reload(readyToDraw), opponentStep);
+    expect(drawn.match?.sides.opponent.hand).toHaveLength(match.sides.opponent.hand.length + 1);
+    expect(drawn.match?.combatLog.at(-1)).toMatchObject({ action: 'draw-card', seat: 'opponent' });
+    expect(drawn.match?.activeSeat).toBe('opponent');
+    expect(advanceAdventure(reload(drawn), opponentStep).match?.activeSeat).toBe('player');
   });
 
   it('resumes an unconfirmed replacement and commits the reward once', () => {

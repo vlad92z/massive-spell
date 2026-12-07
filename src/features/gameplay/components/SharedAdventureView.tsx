@@ -13,7 +13,10 @@ import { CombatLog } from './CombatLog';
 import { DisciplineDraftView } from './DisciplineDraftView';
 import { RulesOverlay } from './RulesOverlay';
 import { SharedCombatView } from './SharedCombatView';
+import { getCombatBoardMotion, type CombatBoardMotion } from './combatBoardMotion';
 import { SoloMapBoard } from './map/SoloMapBoard';
+
+const OPPONENT_ACTION_DELAY_MS = 2000;
 
 export function SharedAdventureView({ initialSession, onExit }: { initialSession: AdventureSession; onExit: () => void }) {
   const [session, setSession] = useState(initialSession);
@@ -25,7 +28,10 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   const previousPhase = useRef<AdventureSession['run']['phase'] | null>(null);
   const rulesButton = useRef<HTMLButtonElement>(null);
   const [showRules, setShowRules] = useState(false);
-  const rewardOpen = run.phase === 'reward';
+  const [boardMotion, setBoardMotion] = useState<CombatBoardMotion | null>(null);
+  const showingCombat = !!match && (run.phase === 'encounter' || !!boardMotion);
+  const visiblePhase = showingCombat ? 'encounter' : run.phase;
+  const rewardOpen = visiblePhase === 'reward';
 
   const commit = useCallback((next: AdventureSession) => {
     const previous = current.current;
@@ -33,9 +39,14 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     if (next.run.wins > previous.run.wins) updateLongestSoloRun(next.run.wins);
     current.current = next;
     saveSoloState(next);
+    const battle = next.match;
+    const oldBattle = previous.match;
+    if (battle && oldBattle && battle !== oldBattle && previous.run.phase === 'encounter') {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setBoardMotion(reducedMotion ? null : getCombatBoardMotion(battle.combatLog.slice(oldBattle.combatLog.length)));
+    }
     setSession(next);
 
-    const battle = next.match;
     if (battle && !previous.match && next.run.phase === 'encounter') {
       trackEvent('New Game', {
         game: next.run.wins + 1,
@@ -60,6 +71,18 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
 
   const act = useCallback((action: Parameters<typeof advanceAdventure>[1]) =>
     commit(advanceAdventure(current.current, action)), [commit]);
+
+  useEffect(() => {
+    if (!boardMotion) return;
+    const timeout = window.setTimeout(() => setBoardMotion(null), boardMotion.duration);
+    return () => window.clearTimeout(timeout);
+  }, [boardMotion]);
+
+  useEffect(() => {
+    if (run.phase !== 'encounter' || match?.activeSeat !== 'opponent' || match.result) return;
+    const timeout = window.setTimeout(() => act({ type: 'opponent-step' }), OPPONENT_ACTION_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [act, match, run.phase]);
 
   function dispatchCombat(command: MatchCommand) {
     const previous = current.current;
@@ -87,11 +110,11 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   }, [act]);
 
   useEffect(() => {
-    const restoreMapFocus = run.phase === 'map' && previousPhase.current !== 'map';
-    previousPhase.current = run.phase;
+    const restoreMapFocus = visiblePhase === 'map' && previousPhase.current !== 'map';
+    previousPhase.current = visiblePhase;
     if (restoreMapFocus) mapRef.current?.querySelector<HTMLElement>('[data-map-current="true"]')?.focus();
-    if (run.phase === 'victory' || run.phase === 'defeat') endRef.current?.focus();
-  }, [run.phase]);
+    if (visiblePhase === 'victory' || visiblePhase === 'defeat') endRef.current?.focus();
+  }, [visiblePhase]);
 
   function closeRules() {
     setShowRules(false);
@@ -101,7 +124,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   const actions = (
     <div className={`flex flex-wrap items-center gap-2 ${match ? 'justify-start' : 'justify-end'}`}>
       <button ref={rulesButton} type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto"
-        disabled={!!match?.pendingTarget} onClick={() => setShowRules(true)}>How to Play</button>
+        disabled={match?.pendingTarget?.seat === 'player'} onClick={() => setShowRules(true)}>How to Play</button>
       <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>
     </div>
   );
@@ -116,13 +139,13 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   return (
     <>
       <div className="pixel-screen min-h-screen" inert={showRules}>
-        {run.phase === 'encounter' && encounter && (
-          match ? <SharedCombatView match={match} actions={actions} dispatch={dispatchCombat} />
-            : draft && <DisciplineDraftView
-              session={{ draft, monster: MONSTER_CATALOG[encounter.monsterId], player: run.roster, opponent: createMonsterRoster(MONSTER_CATALOG[encounter.monsterId]) }}
-              actions={actions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
+        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} actions={actions} dispatch={dispatchCombat} />}
+        {visiblePhase === 'encounter' && !match && encounter && draft && (
+          <DisciplineDraftView
+            session={{ draft, monster: MONSTER_CATALOG[encounter.monsterId], player: run.roster, opponent: createMonsterRoster(MONSTER_CATALOG[encounter.monsterId]) }}
+            actions={actions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
         )}
-        {(run.phase === 'victory' || run.phase === 'defeat') && (
+        {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="grid min-h-screen place-items-center p-4 text-[#fff8d8]">
             <section className="pixel-panel max-w-xl space-y-5 p-5 text-center sm:p-10">
               <h1 ref={endRef} tabIndex={-1} className="pixel-section-title text-3xl">{run.phase === 'victory' ? 'Adventure Victory' : 'Adventure Defeat'}</h1>
@@ -136,7 +159,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
             </section>
           </main>
         )}
-        {(run.phase === 'map' || rewardOpen) && (
+        {(visiblePhase === 'map' || rewardOpen) && (
           <AdventureShell overlays={rewardOpen && <AdventureRewardModal roster={run.roster} offers={run.offers} selection={reward}
             onOffer={(id) => act({ type: 'offer', id })}
             onReplacement={(id) => act({ type: 'replacement', id })}
