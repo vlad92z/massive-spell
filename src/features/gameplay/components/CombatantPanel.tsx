@@ -1,31 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { animate, useMotionValue, useMotionValueEvent } from 'framer-motion';
 import wizardImage from '../../../assets/combat/portraits/wizard.png';
 import goblinImage from '../../../assets/combat/portraits/goblin.png';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
+import type { CounterMotion } from './combatBoardMotion';
 import './CombatantPanel.css';
 
 const reelDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
-function CombatCounter({ label, value }: { label: 'Health' | 'Power' | 'Focus' | 'Shield'; value: number }) {
+function CombatCounter({ label, value, motion }: {
+  label: 'Health' | 'Power' | 'Focus' | 'Shield';
+  value: number;
+  motion?: CounterMotion;
+}) {
   const counter = useMotionValue(value);
   const [displayed, setDisplayed] = useState(value);
   useMotionValueEvent(counter, 'change', setDisplayed);
 
-  useEffect(() => {
-    if (counter.get() === value) return;
+  useLayoutEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       counter.set(value);
       return;
     }
 
-    const animation = animate(counter, value, { duration: 0.36, ease: 'easeOut' });
+    if (motion) counter.set(motion.from);
+    const target = motion?.to ?? value;
+    if (counter.get() === target) return;
+    const animation = animate(counter, target, motion
+      ? { duration: motion.duration / 1000, delay: motion.delay / 1000, ease: 'linear' }
+      : { duration: 0.36, ease: 'easeOut' });
     return () => animation.stop();
-  }, [counter, value]);
+  }, [counter, motion, value]);
 
   const magnitude = Math.abs(displayed);
-  const digitCount = String(Math.floor(Math.max(magnitude, Math.abs(value)))).length;
+  const digitCount = String(Math.floor(Math.max(magnitude, Math.abs(motion?.to ?? value)))).length;
 
   return (
     <div className="combat-counter" data-stat={label.toLowerCase()} title={label}>
@@ -53,11 +62,12 @@ function CombatCounter({ label, value }: { label: 'Health' | 'Power' | 'Focus' |
   );
 }
 
-export function CombatantPanel({ label, name, monster, stats, children }: {
+export function CombatantPanel({ label, name, monster, stats, counterMotion, children }: {
   label: 'Player' | 'Opponent';
   name: string;
   monster?: Pick<MonsterDefinition, 'id' | 'imageSrc'>;
   stats?: { health: number; power: number; focus: number; shield: number };
+  counterMotion?: { health?: CounterMotion; power?: CounterMotion; shield?: CounterMotion };
   children?: ReactNode;
 }) {
   const portraitFillsFrame = label === 'Player' || monster?.id === 'goblin';
@@ -73,10 +83,10 @@ export function CombatantPanel({ label, name, monster, stats, children }: {
       <h2 className="combatant-panel__name" title={name}>{name}</h2>
       {stats && (
         <dl className="combatant-panel__counters">
-          <CombatCounter label="Health" value={stats.health} />
-          <CombatCounter label="Power" value={stats.power} />
+          <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} />
+          <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} />
           <CombatCounter label="Focus" value={stats.focus} />
-          <CombatCounter label="Shield" value={stats.shield} />
+          <CombatCounter label="Shield" value={stats.shield} motion={counterMotion?.shield} />
         </dl>
       )}
       {children}

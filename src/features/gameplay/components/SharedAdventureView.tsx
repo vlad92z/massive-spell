@@ -13,7 +13,7 @@ import { CombatLog } from './CombatLog';
 import { DisciplineDraftView } from './DisciplineDraftView';
 import { RulesOverlay } from './RulesOverlay';
 import { SharedCombatView } from './SharedCombatView';
-import { getCombatBoardMotion, type CombatBoardMotion } from './combatBoardMotion';
+import { getCombatBoardMotion, type CombatBoardMotion, type GetHandArtworkPosition } from './combatBoardMotion';
 import { SoloMapBoard } from './map/SoloMapBoard';
 
 const OPPONENT_ACTION_DELAY_MS = 2000;
@@ -27,6 +27,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   const endRef = useRef<HTMLHeadingElement>(null);
   const previousPhase = useRef<AdventureSession['run']['phase'] | null>(null);
   const rulesButton = useRef<HTMLButtonElement>(null);
+  const handArtworkPosition = useRef<GetHandArtworkPosition>(null);
   const [showRules, setShowRules] = useState(false);
   const [boardMotion, setBoardMotion] = useState<CombatBoardMotion | null>(null);
   const showingCombat = !!match && (run.phase === 'encounter' || !!boardMotion);
@@ -43,7 +44,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     const oldBattle = previous.match;
     if (battle && oldBattle && battle !== oldBattle && previous.run.phase === 'encounter') {
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      setBoardMotion(reducedMotion ? null : getCombatBoardMotion(battle.combatLog.slice(oldBattle.combatLog.length)));
+      setBoardMotion(reducedMotion ? null : getCombatBoardMotion(oldBattle, battle, handArtworkPosition.current ?? undefined));
     }
     setSession(next);
 
@@ -144,8 +145,8 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
 
   return (
     <>
-      <div className="pixel-screen min-h-screen" inert={showRules}>
-        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion}
+      <div className="pixel-screen min-h-dvh" inert={showRules}>
+        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} handArtworkRef={handArtworkPosition}
           actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView

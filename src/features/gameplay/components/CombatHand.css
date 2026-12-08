@@ -1,6 +1,7 @@
 .combat-hand {
-  --hand-card-width: clamp(9rem, 34vw, 11rem);
-  --hand-card-height: calc(var(--hand-card-width) * 1.68);
+  --hand-card-height: min(calc(clamp(9rem, 34vw, 11rem) * 1.68), var(--player-hand-max-height, 100dvh));
+  --hand-card-width: calc(var(--hand-card-height) * 5 / 7);
+  --hand-card-overlap: 0.3rem;
   --hand-padding-top: 1.25rem;
   --hand-padding-bottom: 0.85rem;
   display: flex;
@@ -18,12 +19,29 @@
   flex: 0 0 var(--hand-card-width);
 }
 
-.combat-hand > li + li { margin-inline-start: -0.3rem; }
+.combat-hand > li + li { margin-inline-start: calc(-1 * var(--hand-card-overlap)); }
 .combat-hand > li[data-selected='true'] { z-index: 1; }
 .combat-hand > li:is(:hover, :focus-within) { z-index: 2; }
 
+.combat-screen--match > footer > .combat-hand:has(> li:nth-child(5)) {
+  --hand-card-overlap: calc(var(--hand-card-width) * 0.2);
+}
+
+.combat-screen--match > footer > .combat-hand:has(> li:nth-child(6)) {
+  --hand-card-overlap: calc(var(--hand-card-width) * 0.32);
+}
+
+.combat-hand[data-face-down] {
+  --hand-card-height: min(calc(min(3.25rem, 24cqi) * 1.68), var(--opponent-hand-max-height, 100dvh));
+  --hand-card-overlap: calc(var(--hand-card-width) * 0.45);
+  min-height: calc(var(--hand-card-height) + 0.8rem);
+  padding: 0.5rem 0.22rem 0.3rem;
+}
+
+.combat-hand[data-face-down] > li:hover { z-index: auto; }
+
 @media (min-width: 56rem) {
-  .combat-hand { --hand-card-width: clamp(7.5rem, min(11.3vw, 20dvh), 12.5rem); }
+  .combat-hand { --hand-card-height: min(calc(clamp(7.5rem, min(11.3vw, 20dvh), 12.5rem) * 1.68), var(--player-hand-max-height, 100dvh)); }
   .combat-hand > li { flex-shrink: 1; min-width: 0; }
   .combat-hand > li:last-child { min-width: var(--hand-card-width); }
 }

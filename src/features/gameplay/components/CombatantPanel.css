@@ -66,14 +66,6 @@
   box-shadow: inset 0 0 0 2px #0f0d0e;
 }
 
-.combatant-panel__hand {
-  position: absolute;
-  inset: calc(100% + 6px) 0 auto;
-  color: #e1d7c7;
-  font: 0.7rem / 1.1 system-ui, sans-serif;
-  text-shadow: 0 1px 2px #000, 0 1px 4px #000;
-}
-
 .combat-counter {
   min-width: 0;
   padding: clamp(1px, 0.23vw, 4px);

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { SharedRuneCard } from '../features/gameplay/components/SharedRuneCard';
-import { getCombatBoardMotion, RUNE_FADE_MS } from '../features/gameplay/components/combatBoardMotion';
+import { getCombatBoardMotion, RUNE_FADE_MS, RUNE_TRAVEL_MS } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
@@ -74,6 +74,7 @@ describe('Adventure route', () => {
     const store = createCombatPreviewStore();
     const { match, dispatch } = store.getState();
     const opening = renderCombat(match);
+    expect(opening).toContain('--board-columns:4;--board-rows:4');
     expect(opening.match(/<tr>/g)).toHaveLength(4);
     expect(opening.match(/aria-label="Empty square"/g)).toHaveLength(16);
     expect(opening).toContain('5 runes in hand');
@@ -83,8 +84,12 @@ describe('Adventure route', () => {
     expect(opening).not.toContain('combat-board__rune');
     expect(opening.match(/Cinder<\/span>.*?<\/button>/)?.[0]).not.toContain('combat-stat-badge--shield');
     expect(opening).toMatch(/aria-label="Player".*aria-label="Shared board".*aria-label="Opponent"/);
+    expect(opening).toMatch(/<\/section><div class="combat-actions">.*>DRAW .*End Turn<\/button>.*aria-label="Shared board"/);
     const playerPanel = opening.match(/<section aria-label="Player".*?<\/section>/)?.[0];
     const opponentPanel = opening.match(/<section aria-label="Opponent".*?<\/section>/)?.[0];
+    const opponentHand = opening.match(/<ul aria-label="Opponent hand".*?<\/ul>/)?.[0];
+    expect(opponentHand?.match(/shared-rune-card--back/g)).toHaveLength(5);
+    expect(opponentHand).not.toContain('data-discipline');
     expect(playerPanel).toMatch(/wizard\.png.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
     expect(opponentPanel).toMatch(/goblin\.png.*<h2[^>]*>Goblin<\/h2>.*<dl/);
     expect(playerPanel).toMatch(/data-stat="health".*data-stat="power".*data-stat="focus".*data-stat="shield"/);
@@ -99,6 +104,7 @@ describe('Adventure route', () => {
     const playerCell = html.match(/<td aria-label="Player rune, Cinder, 4 Power".*?<\/td>/)?.[0];
     const opponentCell = html.match(/<td aria-label="Opponent rune, Rimeguard, 5 Power, 6 Shield".*?<\/td>/)?.[0];
     expect(playerCell).toContain('data-owner="player"');
+    expect(playerCell).toContain('tabindex="0"');
     expect(playerCell).toContain('alt="Cinder"');
     expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>4<span/);
     expect(playerCell).not.toContain('combat-stat-badge--shield');
@@ -106,6 +112,7 @@ describe('Adventure route', () => {
     expect(opponentCell).toContain('alt="Rimeguard"');
     expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>5<span/);
     expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>6<span/);
+    expect(html.match(/shared-rune-card--back/g)).toHaveLength(4);
     expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">4<\/span>/);
     expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">12<\/span>/);
 
@@ -126,17 +133,21 @@ describe('Adventure route', () => {
     const position = { row: 0, column: 0 };
     const cinder = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'cinder')!;
     const placed = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position }, catalog, () => 0);
+    const getOrigin = vi.fn(() => ({ left: 10, top: 20, width: 40, height: 40 }));
     const renderChange = (before: SharedMatch, after: SharedMatch) => renderToStaticMarkup(
       <SharedCombatView match={after} dispatch={() => null}
-        boardMotion={getCombatBoardMotion(after.combatLog.slice(before.combatLog.length))} />,
+        boardMotion={getCombatBoardMotion(before, after, getOrigin)} />,
     );
-    expect(renderChange(match, placed)).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+    const placement = renderChange(match, placed);
+    expect(placement).toContain('combat-board__flying-artwork');
+    expect(placement).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease ${RUNE_TRAVEL_MS}ms both`);
+    expect(getOrigin).toHaveBeenLastCalledWith('player', match.sides.player.hand.indexOf(cinder));
 
     const furnace = placed.sides.player.hand.find((id) => match.cards[id].definitionId === 'furnace')!;
     const consumed = applyMatchCommand(placed, { type: 'place-card', seat: 'player', cardId: furnace, position }, catalog, () => 0);
     const consumeHtml = renderChange(placed, consumed);
-    expect(consumeHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
-    expect(consumeHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
+    expect(consumeHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease ${RUNE_TRAVEL_MS}ms both`);
+    expect(consumeHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease ${RUNE_TRAVEL_MS}ms both`);
 
     const sprout = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'sprout')!;
     const withTarget = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: sprout, position }, catalog, () => 0);
@@ -145,9 +156,43 @@ describe('Adventure route', () => {
     const pending = applyMatchCommand(opponentTurn, {
       type: 'place-card', seat: 'opponent', cardId: thunderclap, position: { row: 0, column: 1 },
     }, catalog, () => 0);
-    expect(renderChange(opponentTurn, pending)).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+    expect(renderChange(opponentTurn, pending)).toContain('combat-board__flying-artwork');
+    expect(getOrigin).toHaveBeenLastCalledWith('opponent', opponentTurn.sides.opponent.hand.indexOf(thunderclap));
     const destroyed = applyMatchCommand(pending, { type: 'select-target', seat: 'opponent', position }, catalog, () => 0);
     expect(renderChange(pending, destroyed)).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
+  });
+
+  it('spends the committed Power against Shield before Health during attack playback', () => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const opening = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'life', 'wind'] },
+      opponent: { roster: createStarterRoster('Goblin', 18), draftedDisciplines: ['lightning', 'frost', 'void'] },
+    }, catalog, () => 0.99, { firstSeat: 'opponent', openingHandSize: 15, handLimit: 15 });
+    const rimeguard = opening.sides.opponent.hand.find((id) => opening.cards[id].definitionId === 'rimeguard')!;
+    const defended = applyMatchCommand(opening, {
+      type: 'place-card', seat: 'opponent', cardId: rimeguard, position: { row: 0, column: 0 },
+    }, catalog, () => 0);
+    let ready = applyMatchCommand(defended, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0);
+    expect(getCombatBoardMotion(defended, ready)).toBeNull();
+
+    const cinders = ready.sides.player.hand.filter((id) => ready.cards[id].definitionId === 'cinder');
+    for (const [index, cardId] of cinders.slice(0, 2).entries()) {
+      ready = applyMatchCommand(ready, {
+        type: 'place-card', seat: 'player', cardId, position: { row: 1, column: index },
+      }, catalog, () => 0);
+    }
+    const attacked = applyMatchCommand(ready, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
+    const motion = getCombatBoardMotion(ready, attacked);
+    expect(motion?.attack).toMatchObject({
+      attacker: 'player',
+      defender: 'opponent',
+      power: { from: 8, to: 0, delay: 0 },
+      shield: { from: 6, to: 0, delay: 0 },
+      health: { from: 18, to: 16, delay: motion?.attack?.shield.duration },
+    });
+    expect(motion?.attack?.shield.duration).toBeGreaterThan(0);
+    expect(motion?.duration).toBeGreaterThan(motion?.attack?.power.duration ?? 0);
+    expect(renderCombat(attacked)).toMatch(/>Power<\/dt><dd><span class="sr-only">8<\/span>/);
   });
 
   it('keeps the Consume and passive effect boxes below the art', () => {
@@ -199,6 +244,7 @@ describe('Adventure route', () => {
     expect(html).toContain('Select 1 rune to destroy.');
     expect(targets).toEqual([{ row: 0, column: 0 }, { row: 0, column: 2 }]);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
+    expect(html.match(/<table.*?<\/table>/)?.[0]).not.toContain('tabindex="0"');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>DRAW /);
 
