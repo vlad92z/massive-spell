@@ -13,8 +13,8 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
-  passive?: { trigger: Exclude<PassiveTrigger, 'discard'>; effect: AutomaticEffect }
-    | { trigger: 'discard'; effect: PowerEffect };
+  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained'>; effect: AutomaticEffect }
+    | { trigger: 'discard' | 'shield-gained'; effect: PowerEffect };
 }
 
 export interface CardTargetFilter {
@@ -32,20 +32,20 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard';
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained';
 type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
 type ShieldEffect = { type: 'grant-shield'; amount: number };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
-type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune' } | { type: 'self-damage'; amount: number | 'source-power' };
+type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' };
 type ConsumedPowerDamage = { type: 'self-damage'; amount: 'consumed-power' };
 type SelfDestroyEffect = { type: 'destroy-self' };
 type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
 type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect
-  | { type: 'destroy-lowest-power' } | { type: 'return-self' };
+  | { type: 'destroy-lowest-power' } | { type: 'return-self' } | { type: 'power-per-ally-self-damage' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 export type CastEffect = CombatEffect | ConsumedPowerDamage;

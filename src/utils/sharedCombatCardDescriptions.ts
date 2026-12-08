@@ -34,13 +34,15 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     }
     case 'discard-random':
       return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
-    case 'heal': return effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : `Heal ${effect.amount} HP`;
+    case 'heal': return effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : effect.target === 'both' ? `Everybody heals ${effect.amount}` : `Heal ${effect.amount} HP`;
+    case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
     case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
     case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
     case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
     case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {
+      if (effect.selection === 'all' && effect.filter?.adjacent && Object.keys(effect.filter).length === 1) return 'Destroy all adjacent runes';
       if (effect.selection === 'manual' && effect.count === 1 && !effect.filter) return 'Destroy any rune';
       const plural = effect.selection === 'all' || effect.count !== 1;
       const count = effect.selection === 'all' ? 'all'
@@ -52,7 +54,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield' };
 
 export function describeSharedCombatEffects({ consume, shield, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];

@@ -12,7 +12,7 @@ export const STARTER_DISCIPLINES: readonly Discipline[] = [
 ];
 
 const shatter = {
-  name: 'Shatter', power: 0, shield: 0,
+  name: 'Shatter', power: 1, shield: 0,
   cast: { type: 'destroy', selection: 'manual', count: 1 },
 } as const;
 
@@ -20,17 +20,23 @@ export const STARTER_COMBAT_CATALOG = {
   disciplines: STARTER_DISCIPLINES,
   cards: {
     cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 4, shield: 0 },
-    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 3, shield: 8 },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 3, shield: 6 },
     gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 4, shield: 0 },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 4, shield: 0 },
-    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 8 },
+    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 6 },
     spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 4, shield: 0 },
-    burn: { id: 'burn', name: 'Burn', disciplineId: 'fire', power: 0, shield: 0, consume: {}, passive: { trigger: 'end-turn', effect: { type: 'self-damage', amount: 'source-power' } } },
-    'ice-block': { id: 'ice-block', name: 'Ice Block', disciplineId: 'frost', power: 2, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 4 } } },
+    burn: { id: 'burn', name: 'Burn', disciplineId: 'fire', power: 0, shield: 0, consume: {}, passive: { trigger: 'start-turn', effect: { type: 'self-damage', amount: 'source-power' } } },
+    'ice-block': { id: 'ice-block', name: 'Ice Block', disciplineId: 'frost', power: 2, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 3 } } },
     tailwind: { id: 'tailwind', name: 'Tailwind', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
     darkness: { id: 'darkness', name: 'Darkness', disciplineId: 'void', power: 4, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'destroy-lowest-power' } } },
     restore: { id: 'restore', name: 'Restore', disciplineId: 'life', power: 1, shield: 0, cast: { type: 'heal', amount: 1, per: 'allied-rune' } },
-    circuit: { id: 'circuit', name: 'Circuit', disciplineId: 'lightning', power: 3, shield: 0, passive: { trigger: 'overload', effect: { type: 'return-self' } } },
+    circuit: { id: 'circuit', name: 'Circuit', disciplineId: 'lightning', power: 3, shield: 0, passive: { trigger: 'overload', effect: { type: 'destroy', selection: 'all', filter: { adjacent: true } } } },
+    pyre: { id: 'pyre', name: 'Pyre', disciplineId: 'fire', power: 0, shield: 0, cast: { type: 'power-per-ally-self-damage' } },
+    'frost-blast': { id: 'frost-blast', name: 'Frost Blast', disciplineId: 'frost', power: 1, shield: 0, passive: { trigger: 'shield-gained', effect: { type: 'gain-power', amount: 1 } } },
+    whirlwind: { id: 'whirlwind', name: 'Whirlwind', disciplineId: 'wind', power: 3, shield: 0, cast: { type: 'change-focus', amount: 2, target: 'both' } },
+    'void-blast': { id: 'void-blast', name: 'Void Blast', disciplineId: 'void', power: 6, shield: 0, cast: { type: 'discard-random', amount: 1, target: 'self' } },
+    'healing-rain': { id: 'healing-rain', name: 'Healing Rain', disciplineId: 'life', power: 3, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'heal', amount: 2, target: 'both' } } },
+    charge: { id: 'charge', name: 'Charge', disciplineId: 'lightning', power: 2, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'gain-power', amount: 1 } } },
     'fire-shatter': { ...shatter, id: 'fire-shatter', disciplineId: 'fire' },
     'frost-shatter': { ...shatter, id: 'frost-shatter', disciplineId: 'frost' },
     'wind-shatter': { ...shatter, id: 'wind-shatter', disciplineId: 'wind' },
@@ -57,6 +63,12 @@ export const STARTER_CARD_MEDIA = {
   darkness: CARD_DEFINITIONS.VoidTendrils,
   restore: CARD_DEFINITIONS.Heal,
   circuit: CARD_DEFINITIONS.LightningBolt,
+  pyre: CARD_DEFINITIONS.Firebolt,
+  'frost-blast': CARD_DEFINITIONS.FrostShield,
+  whirlwind: CARD_DEFINITIONS.Tornado,
+  'void-blast': CARD_DEFINITIONS.ShadowBolt,
+  'healing-rain': CARD_DEFINITIONS.Heal,
+  charge: CARD_DEFINITIONS.LightningBolt,
   'fire-shatter': CARD_DEFINITIONS.Scorch,
   'frost-shatter': CARD_DEFINITIONS.Avalanche,
   'wind-shatter': CARD_DEFINITIONS.Tornado,
@@ -68,12 +80,12 @@ export const STARTER_CARD_MEDIA = {
 export const ADVENTURE_REWARD_CARD_IDS: readonly CardId[] = [];
 
 const starterRosterCards: Readonly<Record<string, readonly CardId[]>> = {
-  fire: ['cinder', 'cinder', 'cinder', 'burn', 'fire-shatter'],
-  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'ice-block', 'frost-shatter'],
-  wind: ['gust', 'gust', 'gust', 'tailwind', 'wind-shatter'],
-  void: ['void-shard', 'void-shard', 'void-shard', 'darkness', 'void-shatter'],
-  life: ['sprout', 'sprout', 'sprout', 'restore', 'life-shatter'],
-  lightning: ['spark', 'spark', 'spark', 'circuit', 'lightning-shatter'],
+  fire: ['cinder', 'cinder', 'pyre', 'burn', 'fire-shatter'],
+  frost: ['rimeguard', 'rimeguard', 'frost-blast', 'ice-block', 'frost-shatter'],
+  wind: ['gust', 'gust', 'whirlwind', 'tailwind', 'wind-shatter'],
+  void: ['void-shard', 'void-shard', 'void-blast', 'darkness', 'void-shatter'],
+  life: ['sprout', 'sprout', 'healing-rain', 'restore', 'life-shatter'],
+  lightning: ['spark', 'spark', 'charge', 'circuit', 'lightning-shatter'],
 };
 
 export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);

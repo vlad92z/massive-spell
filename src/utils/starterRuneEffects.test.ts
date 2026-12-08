@@ -4,6 +4,7 @@ import { createQuickPlayMatch } from './quickPlay';
 import { applyMatchCommand } from './sharedCombat';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 import { resolveTimedPassives } from './sharedCombatEffects';
+import { isSavedMatch } from './sharedCombatPersistence';
 
 const random = () => 0.99;
 function setup() {
@@ -24,16 +25,57 @@ function endEffects(match: SharedMatch, seat: MatchSeat) {
 }
 
 describe('new starter runes', () => {
-  it('Burn consumes and inherits power, then damages its owner', () => {
+  it('Pyre counts friendly runes once on cast, including itself, and takes the same damage', () => {
+    let match = place(setup(), 'cinder', 'player', 0);
+    match = place(match, 'pyre', 'player', 1);
+    expect(match.board[0][1]?.power).toBe(2);
+    expect(match.sides.player.health).toBe(73);
+    match = place(match, 'gust', 'player', 2);
+    expect(match.board[0][1]?.power).toBe(2);
+  });
+  it('Frost Blast gains one Power per owner Shield gain and persists its combat log', () => {
+    let match = place(setup(), 'frost-blast', 'player', 0);
+    match = place(match, 'sprout', 'opponent', 1);
+    expect(match.board[0][0]?.power).toBe(1);
+    match = place(match, 'rimeguard', 'player', 2);
+    expect(match.board[0][0]?.power).toBe(2);
+    match = place(match, 'ice-block', 'player', 3);
+    match = endEffects(match, 'player');
+    expect(match.board[0][0]?.power).toBe(3);
+    expect(isSavedMatch(match)).toBe(true);
+  });
+  it('Whirlwind grants both players Focus', () => {
+    const match = place(setup(), 'whirlwind', 'player', 0);
+    expect(match.sides.player.focus).toBe(10);
+    expect(match.sides.opponent.focus).toBe(7);
+  });
+  it('Void Blast discards one random rune from its owner’s hand', () => {
+    const match = place(setup(), 'void-blast', 'opponent', 0);
+    expect(match.sides.opponent.discardPile).toHaveLength(1);
+    expect(match.board[0][0]?.power).toBe(6);
+  });
+  it('Healing Rain heals both players and Charge gains Power at end of turn', () => {
+    let match = setup();
+    match = { ...match, sides: { player: { ...match.sides.player, health: 70 }, opponent: { ...match.sides.opponent, health: 70 } } };
+    match = place(match, 'healing-rain', 'opponent', 0);
+    match = place(match, 'charge', 'opponent', 1);
+    match = endEffects(match, 'opponent');
+    expect(match.sides.player.health).toBe(72);
+    expect(match.sides.opponent.health).toBe(72);
+    expect(match.board[0][1]?.power).toBe(3);
+  });
+  it('Burn consumes and inherits power, then damages its owner at the start of their turn', () => {
     let match = place(setup(), 'spark', 'opponent', 0);
     match = place(match, 'burn', 'player', 0);
     expect(match.board[0][0]?.power).toBe(4);
-    expect(endEffects(match, 'player').sides.player.health).toBe(71);
+    expect(endEffects(match, 'player').sides.player.health).toBe(75);
+    const next = resolveTimedPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
+    expect(next.sides.player.health).toBe(71);
   });
   it('Ice Block grants shield at end of turn and Tailwind refunds focus', () => {
     let match = place(setup(), 'ice-block', 'player', 0);
     match = endEffects(match, 'player');
-    expect(match.sides.player.shield).toBe(4);
+    expect(match.sides.player.shield).toBe(3);
     match = place(match, 'tailwind', 'player', 1);
     expect(match.sides.player.focus).toBe(9);
   });
@@ -51,18 +93,14 @@ describe('new starter runes', () => {
     match = place(match, 'restore', 'opponent', 2);
     expect(match.sides.opponent.health).toBe(67);
   });
-  it('Circuit returns to its owner when consumed, or stays discarded if the hand is full', () => {
-    let match = place(setup(), 'circuit', 'opponent', 0);
-    const id = match.board[0][0]!.cardId;
-    match = place(match, 'burn', 'player', 0);
-    expect(match.sides.opponent.hand).toContain(id);
-    expect(match.sides.opponent.discardPile).not.toContain(id);
-    let full = place(setup(), 'circuit', 'opponent', 0);
-    const circuit = full.board[0][0]!.cardId;
-    const side = full.sides.opponent;
-    const drawn = side.drawPile.slice(0, Math.max(0, full.rules.handLimit - side.hand.length));
-    full = { ...full, sides: { ...full.sides, opponent: { ...side, hand: [...side.hand, ...drawn], drawPile: side.drawPile.slice(drawn.length) } } };
-    full = place(full, 'burn', 'player', 0);
-    expect(full.sides.opponent.discardPile).toContain(circuit);
+  it('Circuit destroys adjacent friendly and enemy runes when consumed', () => {
+    let match = place(setup(), 'circuit', 'opponent', 1);
+    const circuit = match.board[0][1]!.cardId;
+    match = place(match, 'spark', 'opponent', 0);
+    match = place(match, 'cinder', 'player', 2);
+    match = place(match, 'gust', 'player', 3);
+    match = place(match, 'burn', 'player', 1);
+    expect(match.board[0].map((cell) => cell && match.cards[cell.cardId].definitionId)).toEqual([null, 'burn', null, 'gust']);
+    expect(match.sides.opponent.discardPile).toContain(circuit);
   });
 });

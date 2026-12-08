@@ -126,8 +126,17 @@ export function grantPlayerShield(
   if (amount === 0) return match;
   const side = match.sides[seat];
   const shield = side.shield + amount;
-  recordCombatEvent(resolution, { type: 'shield-granted', seat, amount, shield, parentEventId });
-  return { ...match, sides: { ...match.sides, [seat]: { ...side, shield } } };
+  const eventId = recordCombatEvent(resolution, { type: 'shield-granted', seat, amount, shield, parentEventId });
+  let current: SharedMatch = { ...match, sides: { ...match.sides, [seat]: { ...side, shield } } };
+  match.board.forEach((cells, row) => cells.forEach((cell, column) => {
+    if (!cell || current.board[row][column]?.cardId !== cell.cardId) return;
+    const card = current.cards[cell.cardId];
+    const passive = resolution.catalog.cards[card.definitionId].passive;
+    if (card.owner === seat && passive?.trigger === 'shield-gained') {
+      current = triggerMatchEffect(current, { seat, sourceId: card.id, origin: { row, column } }, passive.effect, 'shield-gained', resolution, eventId);
+    }
+  }));
+  return current;
 }
 
 function applyDestroyBonus(match: SharedMatch, pending: PendingDestroy, resolution: EffectResolution): SharedMatch {
@@ -192,8 +201,19 @@ function resolveEffect(
       (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
     );
     case 'grant-shield': return grantPlayerShield(match, seat, effect.amount, resolution, parentEventId);
-    case 'heal': return healSide(match, seat, effect.amount * (effect.per === 'allied-rune'
-      ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1), resolution, parentEventId);
+    case 'heal': {
+      const amount = effect.amount * (effect.per === 'allied-rune'
+        ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1);
+      const healed = healSide(match, seat, amount, resolution, parentEventId);
+      return effect.target === 'both' ? healSide(healed, opponent, amount, resolution, parentEventId) : healed;
+    }
+    case 'power-per-ally-self-damage': {
+      const amount = match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length;
+      const powered = changeSourcePower(match, source, amount, resolution, parentEventId);
+      if (!amount) return powered;
+      const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
+      return resolveSharedMatchDamage(powered, seat, amount, resolution, hit);
+    }
     case 'self-damage': {
       const amount = effect.amount === 'source-power' ? match.board[source.origin.row]?.[source.origin.column]?.power ?? 0 : effect.amount;
       if (amount === 0) return match;
