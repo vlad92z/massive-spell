@@ -7,8 +7,7 @@
   overflow: clip;
 }
 
-.combat-screen--match > :is(header, footer, [role='status']) { flex: none; }
-.combat-screen--match > .pixel-message-panel { padding-block: clamp(0.2rem, 1dvh, 0.5rem); }
+.combat-screen--match > :is(header, footer) { flex: none; }
 
 .combat-screen--match .combat-hand { overflow-y: hidden; }
 
@@ -48,7 +47,21 @@
   container-type: inline-size;
 }
 
-.combat-player { grid-area: player; }
+.combat-player {
+  position: relative;
+  grid-area: player;
+}
+
+.combat-messages {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  pointer-events: none;
+}
 
 .combat-opponent {
   --opponent-hand-max-height: calc(var(--sidebar-height) / 3);
@@ -167,12 +180,11 @@
 .combat-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: 'draw end-turn' 'draw-hint draw-hint';
-  gap: 0.3rem clamp(0.3rem, 0.65vw, 0.65rem);
+  grid-template-areas: 'draw end-turn';
+  gap: clamp(0.3rem, 0.65vw, 0.65rem);
 }
 
 .combat-actions > div { grid-area: end-turn; }
-.combat-actions > p { grid-area: draw-hint; }
 
 .combat-actions .combat-button {
   min-height: clamp(2rem, 5.6dvh, 3.6rem);

@@ -95,7 +95,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
   const canEndTurn = !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
   const canDraw = !boardMotion && canDrawMatchCard(match, 'player');
   const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
-  const handIsFull = player.hand.length >= match.rules.handLimit;
+  const showDrawHint = !match.result && player.hand.length >= match.rules.handLimit;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const canFocusRune = !selectedCardId && !pendingTarget;
   const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
@@ -105,8 +105,16 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
     ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
     : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, SHARED_COMBAT_CATALOG) : [];
   const boardAction = pendingTarget ? (pendingTarget.kind === 'return' ? 'Return' : 'Destroy') : currentCard?.consume ? 'Consume' : 'Place';
-  const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
-  const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
+  let statusMessage: string | null = null;
+  if (match.result && !boardMotion) {
+    const resultText = match.result.winner === 'player' ? 'Victory' : match.result.winner === 'opponent' ? 'Defeat' : 'Draw';
+    statusMessage = `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`;
+  } else if (pendingTarget) {
+    const remainingTargets = pendingTarget.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
+    statusMessage = `Select ${remainingTargets} ${remainingTargets === 1 ? 'rune' : 'runes'} to ${boardAction.toLowerCase()}.`;
+  } else if (currentCard && legalPositions.length === 0) {
+    statusMessage = 'No eligible target';
+  }
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
   const { attack, placed, origin, landingDelay = 0 } = boardMotion ?? {};
 
@@ -218,16 +226,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
         {actions}
         <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
       </header>
-      {match.result && !boardMotion && (
-        <p role="status" className="text-center font-pixel">
-          {resultText}{match.result.reason === 'timeout' && ' · Round limit reached'}
-        </p>
-      )}
-      {pendingTarget ? (
-        <RuneTargetMessage className="self-center px-4 py-2">Select {remainingTargets} {remainingTargets === 1 ? 'rune' : 'runes'} to {boardAction.toLowerCase()}.</RuneTargetMessage>
-      ) : currentCard && legalPositions.length === 0 && (
-        <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
-      )}
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
           <CombatantPanel label="Player" name={player.name} counterMotion={counterMotion('player')} stats={{
@@ -236,11 +234,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
           {!match.result && (
             <div className="combat-actions">
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
-                aria-describedby={handIsFull ? drawHintId : undefined}
+                aria-describedby={showDrawHint ? drawHintId : undefined}
                 className="combat-button combat-button--draw">
                 DRAW <CombatStatBadge stat="focus" value={DRAW_FOCUS_COST} />
               </button>
-              {handIsFull && <p id={drawHintId} className="text-xs leading-tight">Draw goes to discard</p>}
               <div ref={turnControlRef}>
                 <EndTurnControl
                   buttonClassName="combat-button combat-button--primary"
@@ -252,6 +249,12 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                   }}
                 />
               </div>
+            </div>
+          )}
+          {(statusMessage || showDrawHint) && (
+            <div className="combat-messages">
+              {statusMessage && <RuneTargetMessage className="px-2 py-1">{statusMessage}</RuneTargetMessage>}
+              {showDrawHint && <p id={drawHintId} className="pixel-message-panel px-2 py-1 text-xs leading-tight">Draw goes to discard</p>}
             </div>
           )}
         </div>

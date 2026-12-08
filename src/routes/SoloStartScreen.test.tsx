@@ -241,7 +241,7 @@ describe('Adventure route', () => {
     const targets = getPendingTargetPositions(pending, catalog);
 
     const html = renderCombat(pending);
-    expect(html).toContain('Select 1 rune to destroy.');
+    expect(html).toMatch(/class="combat-messages"><div[^>]*role="status"[^>]*>Select 1 rune to destroy\.<\/div>/);
     expect(targets).toEqual([{ row: 0, column: 0 }, { row: 0, column: 2 }]);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html.match(/<table.*?<\/table>/)?.[0]).not.toContain('tabindex="0"');
@@ -263,7 +263,7 @@ describe('Adventure route', () => {
     const { dispatch } = store.getState();
     dispatch({ type: 'draw-card', seat: 'player' });
     const fullHand = renderCombat(store.getState().match);
-    expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*aria-describedby="([^"]+)"[^>]*>DRAW .*?<\/button><p id="\1"[^>]*>Draw goes to discard<\/p>/);
+    expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*aria-describedby="([^"]+)"[^>]*>DRAW .*?<\/button>.*class="combat-messages"><p id="\1"[^>]*>Draw goes to discard<\/p>/);
     expect(fullHand).toContain('Arcane Apprentice drew 1 rune.');
 
     for (let draws = 0; draws < 4; draws += 1) dispatch({ type: 'draw-card', seat: 'player' });
