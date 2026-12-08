@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ClickSoundButton } from '../components/ClickSoundButton';
 import { ArenaEnemyOverlay } from '../features/arena/components/ArenaEnemyOverlay';
 import { useClickSound } from '../hooks/useClickSound';
 import type { MonsterId } from '../types/game';
 import { getArenaMonsterDetails } from '../utils/arenaCatalog';
+import { localBalanceAvailable } from '../utils/localBalance';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
 import { getSharedMonsterHealth } from '../utils/monsterFactory';
 
@@ -54,8 +55,10 @@ export function ArenaScreen() {
     const monsterIds = monsters.map(({ id }) => id);
     const focusedMonsterId = monsterIds.find((monsterId) => (
       monsterButtonRefs.current[monsterId] === document.activeElement
-    )) ?? activeMonsterId;
-    const currentIndex = focusedMonsterId === null ? -1 : monsterIds.indexOf(focusedMonsterId);
+    ));
+    if (!focusedMonsterId && event.target instanceof HTMLElement && event.target.closest('a, button')) return;
+    const selection = focusedMonsterId ?? activeMonsterId;
+    const currentIndex = selection === null ? -1 : monsterIds.indexOf(selection);
 
     if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
       event.preventDefault();
@@ -70,11 +73,11 @@ export function ArenaScreen() {
 
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
       event.preventDefault();
-      if (focusedMonsterId === null) {
+      if (selection === null) {
         focusMonster(monsterIds[0]);
         playClickSound();
       } else {
-        openMonster(focusedMonsterId);
+        openMonster(selection);
       }
     }
   }, [activeMonsterId, focusMonster, openMonster, playClickSound, selectedMonsterId]);
@@ -98,11 +101,14 @@ export function ArenaScreen() {
                 Inspect Disciplines, draft rules, and possible loot
               </p>
             </div>
-            <ClickSoundButton
-              title="Back to Menu"
-              action={() => navigate('/')}
-              className="pixel-game-button px-5 py-4 text-xs tracking-[0.1em]"
-            />
+            <div className="flex flex-wrap gap-3">
+              {localBalanceAvailable() && <Link to="/arena/balance" className="pixel-game-button px-5 py-4 text-xs" onClick={playClickSound}>Balance</Link>}
+              <ClickSoundButton
+                title="Back to Menu"
+                action={() => navigate('/')}
+                className="pixel-game-button px-5 py-4 text-xs tracking-[0.1em]"
+              />
+            </div>
           </div>
         </header>
 

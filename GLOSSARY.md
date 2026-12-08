@@ -36,7 +36,7 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 
 | Term | Meaning |
 | --- | --- |
-| Consume | Placement over an eligible rune. The new rune replaces it and absorbs its current Power. |
+| Consume | Placement that replaces an eligible **Rune**. The new **Rune** adds the replaced rune’s current **Power** and enters with its own **Shield**. |
 | Cast | An effect that triggers when a rune is played and survives any Overload caused by its Consume. |
 | Passive | An effect with a defined trigger such as start of turn, end of turn, or Overload. |
 | Destroy | Remove eligible board cards other than the source instance and send them to their owners' discards. |

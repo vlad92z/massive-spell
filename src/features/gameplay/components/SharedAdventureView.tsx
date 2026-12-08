@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MapTravelTarget } from '../../../types/game';
 import type { MatchCommand } from '../../../types/sharedCombat';
 import { advanceAdventure, createAdventureSession, discoverAdventureRoad, type AdventureSession } from '../../../utils/adventureSession';
+import { flushBalanceRecords, localBalanceAvailable, recordAdventureBalance } from '../../../utils/localBalance';
 import { trackEvent } from '../../../utils/mixpanel';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
@@ -68,8 +69,16 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     return next;
   }, []);
 
-  const act = useCallback((action: Parameters<typeof advanceAdventure>[1]) =>
-    commit(advanceAdventure(current.current, action)), [commit]);
+  const act = useCallback((action: Parameters<typeof advanceAdventure>[1]) => {
+    const onMatchCompleted = localBalanceAvailable() ? (...args: Parameters<typeof recordAdventureBalance>) => {
+      queueMicrotask(() => recordAdventureBalance(...args));
+    } : undefined;
+    return commit(advanceAdventure(current.current, action, onMatchCompleted));
+  }, [commit]);
+
+  useEffect(() => {
+    if (localBalanceAvailable()) void flushBalanceRecords();
+  }, []);
 
   useEffect(() => {
     if (!boardMotion) return;

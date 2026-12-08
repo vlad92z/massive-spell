@@ -39,11 +39,34 @@ See [the roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md)
 - Choose one offer and replace a specific card of that Discipline. The swap keeps all groups at five cards and changes future match decks that draft that group. Skipping leaves the roster intact. Boss victory ends the run directly.
 - Card stats, effects, starter lists, and reward IDs live in [`sharedCombatCatalog.ts`](../src/utils/sharedCombatCatalog.ts). Enemy rosters, restrictions, and loot overrides live under `sharedCombat` in [`monsterCatalog.ts`](../src/utils/monsterCatalog.ts). Use those catalogues for exact values.
 
+## Discipline balance targets
+
+Use two effectless 2-Focus benchmarks. The standard rune has 4 Power and 0 Shield. The defensive rune has 4 Power and 4 Shield. Compare how much Power each contributes to attacks and how much damage each absorbs over its time on the board. A newly placed rune normally contributes to its side's attack before the opponent can break its Shield. Opening attack protection and effects during the placement turn can change that timing.
+
+Each default five-rune Discipline group should contain exactly one 4-Power rune that must Consume a friendly rune of any Discipline. Keep the Power transfer implicit in Consume text. The Frost version starts with 4 Shield regardless of the Power it absorbs. Void can also have enemy Consume runes.
+
+| Discipline | Power tier | Identity |
+| --- | --- | --- |
+| Fire | High, with the highest sustained Power | End Passives reward crowded boards, counting runes on both sides. Casts and Passives can deal self-damage. |
+| Frost | High | Every rune enters with Shield. Shield Break shortens its time on the board. Some runes provide Focus or Overload effects. |
+| Void | Medium | Consume and Destroy remove board threats. Discard effects can target either side, and some runes benefit from discards. |
+| Life | Medium | Casts and Passives can heal. Some runes provide Shield or Overload effects. |
+| Lightning | Low | Overload and replaying a friendly rune's Cast provide tempo after setup. A replay effect can trigger one other friendly Cast and cannot target a replay effect. |
+| Wind | Low, with the lowest Power | Immediate and passive Focus gains make Wind the most reliable source of extra plays. Return delays opposing runes. |
+
+The tiers describe each group's typical runes. The shared 4-Power Consume slot applies across all three tiers.
+
 ## Stage 10 · Balance playtest plan
 
 Run at least 20 paired starts with the same match decks and seeds and the first combat seat swapped. Compare opening attack protection on and off. In a separate comparison, vary the draft schedule between alternating single picks and 2/3/1, recording the resulting decks. Record win rate by seat, rounds to finish, full-board turns with zero legal plays, and how often a reward swap improves a later matchup. Include one manual Greenwood run and review its combat log.
 
 Keep the seed, rules, drafted decks, and command sequence for any opening advantage, stalled board, or confusing trigger chain. Compare enemy HP, tactic weights, roster composition, card stats, and loot before tuning. In particular, test whether enemy Consume Power caps leave a reliable answer to a full opposing board. Life's starter enemy Consume caps at 1 Power. If stalls cluster around friendly-only Consume, test a way to interact with the opposing board before increasing board size or changing the round limit.
+
+For Discipline comparisons, test the ten complementary splits of the starter roster at equal Health, with each side playing from both combat seats. Use 45–55% aggregate win rate per Discipline across comparable lineups as an initial target. Individual matchups may favour a particular synergy.
+
+Arena's **Balance** view on localhost shows wins and turns to win by the three-Discipline combination. Count the turn on which the match ends, including lethal Casts. Rune attack contribution is its current Power at attack commitment. Average that contribution over placements with complete attack data. Track Shield absorption, self-damage absorbed, friendly and enemy Destroy counts, and removal counts by cause. Actual Health damage from attacks is measured per side.
+
+Run `npm run balance:playtest` before changing the catalogue and again after. The default runs 20 seeded pairs per split with each opening protection setting, for 800 matches. Both sides use the same opponent policy and 75 starting Health. Timeouts and simultaneous defeats are draws. The terminal match turn and both decks are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version, with an opening protection filter for controlled playtests.
 
 ## Focus playtest spec
 

@@ -1,5 +1,6 @@
 import iceboundArt from '../assets/runes/cards/icebound.jpg';
 import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
+import { balanceFingerprint } from './balanceMetrics';
 import { CARD_DEFINITIONS } from './cardCatalog';
 
 export const STARTER_DISCIPLINES: readonly Discipline[] = [
@@ -99,6 +100,8 @@ const starterRosterCards: Record<string, readonly (keyof typeof STARTER_COMBAT_C
   life: ['sprout', 'sprout', 'sprout', 'regrowth', 'bark-ward'],
   lightning: ['spark', 'spark', 'spark', 'arcflash', 'thunderclap'],
 };
+
+export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);
 
 export function createStarterRoster(
   name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof SHARED_COMBAT_CATALOG.cards)[]>> = {},

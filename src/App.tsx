@@ -1,10 +1,14 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
 import { SoloStartScreen } from './routes/SoloStartScreen'
 import { ArenaScreen } from './routes/ArenaScreen'
 import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
+
+const ArenaBalance = import.meta.env.DEV
+  ? lazy(() => import('./features/arena/components/ArenaBalance').then((module) => ({ default: module.ArenaBalance })))
+  : null
 
 function App() {
   const { isMusicMuted, soundVolume, hasMusicSessionStarted } = useAppAudioState()
@@ -45,6 +49,7 @@ function App() {
         <Route path="/" element={<MainMenu />} />
         <Route path="/solo" element={<SoloStartScreen />} />
         <Route path="/arena" element={<ArenaScreen />} />
+        {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={null}><ArenaBalance /></Suspense>} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -240,8 +240,11 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
   if (!getHealthResult(afterPassives)) {
     if (skipAttack) recordCombatEvent(resolution, { type: 'attack-skipped' });
     else {
-      const power = getBoardPower(afterPassives, seat);
-      const attackEventId = recordCombatEvent(resolution, { type: 'attack-committed', defender, power });
+      const contributors = afterPassives.board.flat().flatMap((cell) => (
+        cell && afterPassives.cards[cell.cardId].owner === seat ? [{ cardId: cell.cardId, power: cell.power }] : []
+      ));
+      const power = contributors.reduce((total, rune) => total + rune.power, 0);
+      const attackEventId = recordCombatEvent(resolution, { type: 'attack-committed', defender, power, contributors });
       afterAttack = resolveSharedMatchDamage(afterPassives, defender, power, resolution, attackEventId);
     }
   }

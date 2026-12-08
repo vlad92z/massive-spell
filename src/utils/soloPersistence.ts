@@ -115,8 +115,11 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
     case 'health-healed':
       return isSeat(event.seat);
     case 'health-damaged':
-    case 'attack-committed':
       return isSeat(event.defender);
+    case 'attack-committed':
+      return isSeat(event.defender) && (event.contributors === undefined || (Array.isArray(event.contributors)
+        && event.contributors.every((entry) => isRecord(entry) && card(entry.cardId)
+          && isInteger(entry.power, Number.MIN_SAFE_INTEGER))));
     case 'attack-skipped':
       return true;
     case 'match-ended':
@@ -129,6 +132,9 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
 function isMatch(match: unknown, finished: boolean): match is SharedMatch {
   if (!isRecord(match) || !isRecord(match.rules) || !isRecord(match.cards) || !isRecord(match.sides)
     || !isInteger(match.completedTurns)) return false;
+  const start = match.balanceStart;
+  if (start !== undefined && (!isRecord(start) || !isInteger(start.seed) || start.seed >= 2 ** 32
+    || typeof start.catalogVersion !== 'string')) return false;
   if (finished) {
     if (!isRecord(match.result) || match.result.reason !== 'health' || match.result.winner !== 'player'
       || (match.activeSeat !== 'player' && match.activeSeat !== 'opponent') || match.pendingTarget !== null) return false;

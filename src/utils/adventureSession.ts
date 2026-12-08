@@ -6,7 +6,7 @@ import { MONSTER_CATALOG } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
 import { createSharedAdventure, finishAdventureEncounter, finishAdventureReward, revealAdventureRoad, travelInSharedAdventure, type SharedAdventure } from './sharedAdventure';
 import { applyMatchCommand, createSharedMatch } from './sharedCombat';
-import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
+import { BALANCE_CATALOG_VERSION, SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
 
 export interface RewardSelection {
@@ -39,7 +39,7 @@ export function createAdventureSession(seed = Math.floor(Math.random() * 2 ** 32
   return { run: createSharedAdventure(), draft: null, match: null, randomState: seed >>> 0, reward: emptyReward };
 }
 
-function createRandomStream(seed: number) {
+export function createRandomStream(seed: number) {
   let state = seed;
   return {
     next: () => {
@@ -65,7 +65,9 @@ export function getRewardReplacements(run: Pick<SharedAdventure, 'roster' | 'off
   return run.roster.disciplines.find((group) => group.disciplineId === disciplineId)?.cards ?? [];
 }
 
-function updateCombat(session: AdventureSession, action: Extract<AdventureAction, { type: 'start-match' | 'combat' | 'opponent-step' }>): AdventureSession {
+type OnMatchCompleted = (match: SharedMatch, encounterId: string, monsterId: string, randomState: number) => void;
+
+function updateCombat(session: AdventureSession, action: Extract<AdventureAction, { type: 'start-match' | 'combat' | 'opponent-step' }>, onMatchCompleted?: OnMatchCompleted): AdventureSession {
   const { run, draft } = session;
   const encounter = run.map.activeEncounter;
   if (run.phase !== 'encounter' || !encounter || !draft || draft.activeSeat !== null) return session;
@@ -79,6 +81,7 @@ function updateCombat(session: AdventureSession, action: Extract<AdventureAction
       player: { roster: run.roster, draftedDisciplines: draft.picked.player },
       opponent: { roster: createMonsterRoster(monster), draftedDisciplines: draft.picked.opponent },
     }, catalog, random.next);
+    if (import.meta.env.DEV) match = { ...match, balanceStart: { seed: session.randomState, catalogVersion: BALANCE_CATALOG_VERSION } };
   } else {
     const previous = session.match;
     if (!previous || previous.result) return session;
@@ -90,12 +93,13 @@ function updateCombat(session: AdventureSession, action: Extract<AdventureAction
     if (match === previous) return session;
   }
 
+  if (match.result) onMatchCompleted?.(match, encounter.id, monster.id, random.getState());
   const nextRun = match.result ? finishAdventureEncounter(run, encounter.id, match, random.next) : run;
   return { ...session, run: nextRun, match: nextRun.phase === 'map' ? null : match,
     draft: nextRun.phase === 'encounter' ? draft : null, randomState: random.getState() };
 }
 
-export function advanceAdventure(session: AdventureSession, action: AdventureAction): AdventureSession {
+export function advanceAdventure(session: AdventureSession, action: AdventureAction, onMatchCompleted?: OnMatchCompleted): AdventureSession {
   const { run, draft, reward } = session;
   switch (action.type) {
     case 'travel': {
@@ -116,7 +120,7 @@ export function advanceAdventure(session: AdventureSession, action: AdventureAct
     case 'start-match':
     case 'combat':
     case 'opponent-step':
-      return updateCombat(session, action);
+      return updateCombat(session, action, onMatchCompleted);
     case 'offer':
       return run.phase === 'reward' && run.offers.includes(action.id) && action.id !== reward.offerId
         ? { ...session, reward: { offerId: action.id, replacementId: null } } : session;

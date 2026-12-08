@@ -113,6 +113,7 @@ export interface SharedMatch {
   board: readonly (readonly (PlacedCard | null)[])[];
   combatLog: readonly CombatLogEntry[];
   pendingTarget: PendingTarget | null;
+  balanceStart?: { seed: number; catalogVersion: string };
 }
 
 export interface EffectSource {
@@ -161,7 +162,7 @@ export interface RemovedCard extends PlacedCard {
 export type CombatLogEvent = (
   | { type: 'card-played'; cardId: string; position: BoardPosition }
   | { type: 'attack-skipped' }
-  | { type: 'attack-committed'; defender: MatchSeat; power: number }
+  | { type: 'attack-committed'; defender: MatchSeat; power: number; contributors?: readonly Pick<PlacedCard, 'cardId' | 'power'>[] }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
   | ({ type: 'card-removed'; sourceId?: string } & RemovedCard)
   | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger }
