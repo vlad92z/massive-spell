@@ -778,9 +778,10 @@ describe('starter cards and their effects', () => {
     const match = withBoard(initial, [
       { ...adjacent, cardId: ally, power: 4, shield: 8 }, { row: 3, column: 3, cardId: enemy, power: 2, shield: 0 },
     ]);
-    const cast = play(match, cardInHand(match, 'glacial-ward'));
+    const ward = cardInHand(match, 'glacial-ward');
+    const cast = play(match, ward);
     const result = applyMatchCommand(cast, { type: 'end-turn', seat: 'player' }, SHARED_COMBAT_CATALOG, () => 0.99);
-    expect(result.board[0][0]?.shield).toBe(10);
+    expect(result.board[0][0]).toEqual({ cardId: ward, power: 0, shield: 10 });
     expect(result.board[1][1]?.shield).toBe(9);
     expect(result.board[3][3]?.shield).toBe(1);
   });

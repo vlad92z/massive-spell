@@ -44,7 +44,7 @@ See [the roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md)
 
 Use two effectless 2-Focus benchmarks. The standard rune has 4 Power and 0 Shield. The defensive rune has 4 Power and 4 Shield. Compare how much Power each contributes to attacks and how much damage each absorbs over its time on the board. A newly placed rune normally contributes to its side's attack before the opponent can break its Shield. Opening attack protection and effects during the placement turn can change that timing.
 
-Fire, Frost, Wind, Life, and Lightning each have a starter rune that must Consume an allied rune of any Discipline. Void has enemy Consume runes. Keep the Power transfer implicit in Consume text. Icebound starts with 4 Shield regardless of the Power it absorbs.
+Fire, Frost, Wind, Life, and Lightning each have a starter rune that must Consume an allied rune of any Discipline. Void has enemy Consume runes. Keep the Power transfer implicit in Consume text. Icebound starts with its own Shield regardless of the Power it absorbs.
 
 | Discipline | Power tier | Identity |
 | --- | --- | --- |

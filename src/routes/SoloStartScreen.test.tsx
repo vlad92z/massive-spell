@@ -204,7 +204,7 @@ describe('Adventure route', () => {
     const { match } = createCombatPreviewStore('frost-wind').getState();
     const html = renderCombat(match);
     const icebound = html.match(/Icebound<\/span>.*?<\/button>/)?.[0];
-    expect(html).toMatch(/shared-rune-card__header"><span[^>]*>Icebound<\/span><span[^>]*combat-stat-badge--power[^>]*>4.*?combat-stat-badge--shield[^>]*>4.*?shared-rune-card__artwork/);
+    expect(html).toMatch(/shared-rune-card__header"><span[^>]*>Icebound<\/span><span[^>]*combat-stat-badge--power[^>]*>4.*?combat-stat-badge--shield[^>]*>8.*?shared-rune-card__artwork/);
     expect(icebound).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__effects"><span><strong>Consume:<\/strong> allied rune/);
     expect(icebound).toContain('<span class="shared-rune-card__effects shared-rune-card__effects--passive"></span>');
 
