@@ -4,7 +4,6 @@ import type { MatchCommand } from '../../../types/sharedCombat';
 import { advanceAdventure, createAdventureSession, discoverAdventureRoad, type AdventureSession } from '../../../utils/adventureSession';
 import { trackEvent } from '../../../utils/mixpanel';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
-import { createMonsterRoster } from '../../../utils/monsterFactory';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { saveSoloState, updateLongestSoloRun } from '../../../utils/soloPersistence';
 import { AdventureShell } from './AdventureShell';
@@ -125,6 +124,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     disabled={match?.pendingTarget?.seat === 'player'} onClick={() => setShowRules(true)}>How to Play</button>;
   const exitAction = <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>;
   const actions = <div className="flex flex-wrap items-center justify-end gap-2">{rulesAction}{exitAction}</div>;
+  const encounterActions = <>{exitAction}{rulesAction}</>;
 
   const lastCombatLog = match?.result && (
     <details className="mt-4 text-[#fff8d8]">
@@ -137,11 +137,11 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     <>
       <div className="pixel-screen min-h-screen" inert={showRules}>
         {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion}
-          actions={<>{exitAction}{rulesAction}</>} dispatch={dispatchCombat} />}
+          actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
-            session={{ draft, monster: MONSTER_CATALOG[encounter.monsterId], player: run.roster, opponent: createMonsterRoster(MONSTER_CATALOG[encounter.monsterId]) }}
-            actions={actions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
+            draft={draft} playerName={run.roster.name} monster={MONSTER_CATALOG[encounter.monsterId]}
+            actions={encounterActions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="grid min-h-screen place-items-center p-4 text-[#fff8d8]">

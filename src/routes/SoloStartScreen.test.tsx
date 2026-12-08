@@ -51,10 +51,22 @@ describe('Adventure route', () => {
     expect(map).toContain('Greenwood');
     expect(map).toContain('Traversable adventure map');
     expect(map).toContain('Explore right 75 road from tile 0, 0');
-    const draft = render(advanceAdventure(session, { type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' } }));
-    expect(draft).toContain('Discipline Draft');
-    expect(draft).toContain('Goblin');
-    expect(draft).not.toContain('Shared board');
+    const initialDraft = advanceAdventure(session, { type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' } });
+    let draftSession = advanceAdventure(initialDraft, { type: 'pick', disciplineId: 'fire' });
+    const draft = render(draftSession);
+    expect(draft).toContain('aria-label="Discipline Draft"');
+    expect(draft).not.toContain('<h1');
+    expect(draft).toMatch(/data-owner="player" aria-label="Fire · Your pick"/);
+    expect(draft).toMatch(/data-owner="opponent" aria-label="Frost · Goblin’s pick"/);
+    expect(draft.match(/class="discipline-draft__slot combat-slate-socket"/g)).toHaveLength(6);
+    expect(draft).not.toMatch(/Shared board|Start Match|Cinder|1 \/ 3 picked/);
+    for (const disciplineId of ['wind', 'lightning']) {
+      draftSession = advanceAdventure(draftSession, { type: 'pick', disciplineId });
+    }
+    const complete = render(draftSession);
+    expect(complete).toContain('Start Match');
+    expect(complete).not.toContain('Empty draft slot');
+    expect(render(advanceAdventure(draftSession, { type: 'start-match' }))).toContain('Shared board');
   });
 
   it('renders square artwork, ownership, Power, and Shield while keeping undrawn identities private', () => {

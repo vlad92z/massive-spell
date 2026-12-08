@@ -3,24 +3,30 @@
   --card-width: 12rem;
   --card-inset: 6px;
   --stat-size: clamp(1rem, var(--card-width) / 7.5, 1.625rem);
+  --stat-box-extension: 2px;
+  --stat-box-size: calc(var(--stat-size) + var(--stat-box-extension));
   --title-size: 0.6875rem;
-  --title-line-height: calc(var(--title-size) * 1.1);
   --effect-line-height: 1rem;
-  --effect-padding: 3px;
-  --effect-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
+  --effect-padding: 4.5px;
+  --effect-gap: 2px;
+  --effect-row-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px + var(--effect-gap));
   --diamond-size: 0.625rem;
   --metal: #727883;
+  --frame-width: 2px;
+  --frame-radius: 7px;
+  --frame-radius-alt: var(--frame-radius);
+  --frame-bottom: var(--metal);
   --texture: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 4px);
   position: relative;
   display: grid;
   flex: none;
-  grid-template-rows: max(var(--stat-size), 2 * var(--title-line-height)) minmax(0, 1fr) repeat(2, var(--effect-height));
-  gap: 2px;
+  grid-template-rows: max(var(--stat-box-size), 2 * var(--title-size)) minmax(0, 1fr) repeat(2, var(--effect-row-height));
   width: var(--card-width);
   height: calc(var(--card-width) * 1.5);
-  padding: 1px var(--card-inset) 4px;
-  border: 2px solid var(--metal);
-  border-radius: 7px;
+  padding: 0 var(--card-inset) 4px;
+  border: var(--frame-width) solid var(--metal);
+  border-bottom-color: var(--frame-bottom);
+  border-radius: var(--frame-radius) var(--frame-radius-alt);
   background: var(--texture), linear-gradient(145deg,
     color-mix(in srgb, var(--discipline-accent) 44%, #151b20),
     color-mix(in srgb, var(--discipline-accent) 20%, #151b20) 55%,
@@ -64,22 +70,40 @@
 .shared-rune-card::after { top: 100%; }
 
 .shared-rune-card__header {
-  --badge-size: var(--stat-size);
+  --badge-size: var(--stat-box-size);
   display: grid;
   grid-template-columns: var(--stat-size) minmax(0, 1fr) var(--stat-size);
   align-content: start;
   align-items: start;
-  column-gap: 2px;
-  margin-inline: calc(1px - var(--card-inset));
+  column-gap: var(--stat-box-extension);
+  margin-inline: calc(-1 * var(--card-inset));
 }
 
 .shared-rune-card__header > * { grid-row: 1; }
-.shared-rune-card__header .combat-stat-badge--power { grid-column: 1; }
-.shared-rune-card__header .combat-stat-badge--shield { grid-column: 3; }
 
 .shared-rune-card__header .combat-stat-badge {
-  border-radius: 2px;
-  font-size: calc(var(--stat-size) * 0.63);
+  padding: var(--frame-width) var(--stat-box-extension) var(--stat-box-extension);
+  border-width: 0 0 var(--frame-width);
+  border-color: var(--metal);
+  border-bottom-color: var(--frame-bottom);
+  border-radius: 0;
+  box-shadow: none;
+  font-size: calc(var(--stat-size) * 0.71);
+}
+
+.shared-rune-card__header .combat-stat-badge--power {
+  grid-column: 1;
+  padding-left: var(--frame-width);
+  border-right-width: var(--frame-width);
+  border-top-left-radius: max(0px, var(--frame-radius) - var(--frame-width));
+}
+
+.shared-rune-card__header .combat-stat-badge--shield {
+  grid-column: 3;
+  justify-self: end;
+  padding-right: var(--frame-width);
+  border-left-width: var(--frame-width);
+  border-top-right-radius: max(0px, var(--frame-radius-alt) - var(--frame-width));
 }
 
 .shared-rune-card__title {
@@ -87,7 +111,7 @@
   min-height: var(--stat-size);
   align-content: center;
   font-size: var(--title-size);
-  line-height: var(--title-line-height);
+  line-height: 1;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -111,6 +135,7 @@
   display: grid;
   align-content: safe center;
   overflow: auto;
+  margin-top: var(--effect-gap);
   padding: var(--effect-padding) 2px;
   border: 1px solid #626874;
   background: #222b36;
@@ -150,14 +175,15 @@ button.shared-rune-card:focus-visible {
   --card-inset: clamp(4px, 0.42vw, 7px);
   --title-size: clamp(0.6875rem, var(--card-width) * 0.093, 1.2rem);
   --effect-line-height: clamp(0.82rem, 1.6dvh, 1.02rem);
-  --effect-padding: clamp(2px, 0.4dvh, 4px);
+  --effect-padding: clamp(3.5px, 0.4dvh + 1.5px, 5.5px);
   --metal: color-mix(in srgb, var(--discipline-accent), #6b6b70 63%);
+  --frame-width: 3px;
+  --frame-radius: 8px;
+  --frame-radius-alt: 4px;
+  --frame-bottom: color-mix(in srgb, var(--metal), black 34%);
   height: calc(var(--card-width) * 1.68);
-  padding: 1px var(--card-inset) var(--card-inset);
-  border: 3px solid var(--metal);
-  border-color: color-mix(in srgb, var(--metal), white 22%) var(--metal)
-    color-mix(in srgb, var(--metal), black 34%) var(--metal);
-  border-radius: 8px 4px;
+  padding: 0 var(--card-inset) var(--card-inset);
+  border-top-color: color-mix(in srgb, var(--metal), white 22%);
   background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 5px),
     linear-gradient(160deg, color-mix(in srgb, var(--discipline-accent), #151b20 64%),
       color-mix(in srgb, var(--discipline-accent), #151b20 85%) 70%), var(--combat-grain);

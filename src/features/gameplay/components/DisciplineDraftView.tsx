@@ -1,16 +1,46 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { EncounterDraft } from '../../../utils/encounterDraft';
-import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import fireArt from '../../../assets/combat/disciplines/fire.jpg';
+import frostArt from '../../../assets/combat/disciplines/frost.jpg';
+import windArt from '../../../assets/combat/disciplines/wind.jpg';
+import voidArt from '../../../assets/combat/disciplines/void.jpg';
+import lifeArt from '../../../assets/combat/disciplines/life.jpg';
+import lightningArt from '../../../assets/combat/disciplines/lightning.jpg';
+import type { DisciplineDraft } from '../../../utils/disciplineDraft';
+import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
-import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
-import { describeSharedCombatCard } from '../../../utils/sharedCombatCardDescriptions';
-import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { disciplineName } from '../../../utils/draftDescriptions';
+import { CombatantPanel } from './CombatantPanel';
+import './CombatScene.css';
+import './DisciplineDraftView.css';
 
-const cardDefinitions: Record<string, (typeof SHARED_COMBAT_CATALOG.cards)[keyof typeof SHARED_COMBAT_CATALOG.cards]> = SHARED_COMBAT_CATALOG.cards;
+const disciplineArt: Record<string, string | undefined> = {
+  fire: fireArt, frost: frostArt, wind: windArt, void: voidArt, life: lifeArt, lightning: lightningArt,
+};
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
 
-export function DisciplineDraftView({ session, onPick, onStart, actions }: {
-  session: EncounterDraft;
+function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number }) {
+  return (
+    <ul className="discipline-draft__picks" aria-label="Draft slots">
+      {Array.from({ length: quota }, (_, index) => {
+        const pick = picks[index];
+        const art = pick ? disciplineArt[pick] : undefined;
+        const label = pick ? disciplineName(pick) : 'Empty draft slot';
+        return (
+          <li key={index} className="discipline-draft__slot combat-slate-socket" title={pick ? label : undefined}>
+            {art && <img src={art} alt="" />}
+            <span className="sr-only">{label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function DisciplineDraftView({ draft, playerName, monster, onPick, onStart, actions }: {
+  draft: DisciplineDraft;
+  playerName: string;
+  monster: MonsterDefinition;
   onPick: (disciplineId: string) => void;
   onStart: () => void;
   actions: ReactNode;
@@ -18,9 +48,7 @@ export function DisciplineDraftView({ session, onPick, onStart, actions }: {
   const choicesRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const advanceFocus = useRef(true);
-  const { draft, monster, player, opponent } = session;
   const legal = getDraftOptions(draft, 'player');
-  const restrictions = describeDraftRestrictions(draft);
 
   useEffect(() => {
     if (!advanceFocus.current) return;
@@ -45,63 +73,55 @@ export function DisciplineDraftView({ session, onPick, onStart, actions }: {
   }
 
   return (
-    <main className="flex h-full flex-col gap-4 overflow-auto px-3 py-6 sm:px-8 text-[#fff8d8]">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel text-2xl">Discipline Draft</h1>
-        {actions}
-      </header>
+    <main className="combat-screen discipline-draft" aria-label="Discipline Draft">
+      <header className="combat-toolbar">{actions}</header>
 
-      <section className="pixel-panel flex flex-wrap justify-between gap-5 px-5 py-3" aria-label="Encounter draft rules">
-        <div>
-          <h2 className="font-pixel">{monster.name} · {opponent.maxHealth} HP</h2>
-          <p className="capitalize">{monster.sharedCombat.difficulty}</p>
+      <div className="discipline-draft__field">
+        <CombatantPanel label="Player" name={playerName}>
+          <DraftPicks picks={draft.picked.player} quota={draft.rules.quotas.player} />
+        </CombatantPanel>
+        <div ref={choicesRef} className="discipline-draft__choices" role="group" aria-label="Disciplines">
+          {draft.pools.player.map((disciplineId, index) => {
+            const enabled = legal.includes(disciplineId);
+            const owner = draft.picked.player.includes(disciplineId) ? 'player'
+              : draft.picked.opponent.includes(disciplineId) ? 'opponent' : undefined;
+            const name = disciplineName(disciplineId);
+            const art = disciplineArt[disciplineId];
+            const status = draft.forced.player.includes(disciplineId) ? 'Your forced pick'
+              : owner === 'player' ? 'Your pick'
+              : draft.forced.opponent.includes(disciplineId) ? `Reserved for ${monster.name}`
+              : owner === 'opponent' ? `${monster.name}’s pick`
+              : draft.blocked.player.includes(disciplineId) ? 'Blocked by encounter'
+              : enabled ? null : draft.activeSeat === 'player' ? 'Would leave no legal draft'
+              : draft.activeSeat === null ? 'Draft complete' : `${monster.name}’s turn`;
+            return (
+              <button key={disciplineId} type="button" disabled={!enabled}
+                className="discipline-draft__choice combat-metal-frame" data-owner={owner}
+                aria-label={status ? `${name} · ${status}` : name}
+                onKeyDown={(event) => moveFocus(event, index)}
+                onClick={() => {
+                  advanceFocus.current = true;
+                  onPick(disciplineId);
+                }}>
+                {art ? <img className="discipline-draft__art" src={art} alt="" />
+                  : <span className="discipline-draft__art combat-slate-socket" />}
+                <span className="discipline-draft__name">{name}</span>
+                {status && <span className="discipline-draft__status">{status}</span>}
+              </button>
+            );
+          })}
         </div>
-        <div>
-          <p>Pick {draft.rules.quotas.player} Disciplines to build a deck of {draft.rules.quotas.player * 5} runes.</p>
-          <ul>{restrictions.map((text) => <li key={text} className="text-[#f2c14e]">{text}</li>)}</ul>
-        </div>
-        <div role="status">
-          <p>You · {draft.picked.player.map(disciplineName).join(', ') || 'No picks yet'}</p>
-          <p>{monster.name} · {draft.picked.opponent.map(disciplineName).join(', ') || 'No picks yet'}</p>
-        </div>
-      </section>
-
-      <div ref={choicesRef} className="grid grid-cols-3 gap-4" aria-label="Available Disciplines">
-        {player.disciplines.map(({ disciplineId, cards }, index) => {
-          const enabled = legal.includes(disciplineId);
-          const status = draft.forced.player.includes(disciplineId) ? 'Your forced pick'
-            : draft.picked.player.includes(disciplineId) ? 'Your pick'
-            : draft.forced.opponent.includes(disciplineId) ? `Reserved for ${monster.name}`
-            : draft.picked.opponent.includes(disciplineId) ? `Picked by ${monster.name}`
-            : draft.blocked.player.includes(disciplineId) ? 'Blocked by encounter'
-            : enabled ? 'Pick Discipline' : draft.activeSeat ? 'Would leave no legal draft' : 'Draft complete';
-          return (
-            <button key={disciplineId} type="button" disabled={!enabled}
-              className="pixel-game-panel p-4 text-left enabled:cursor-pointer enabled:hover:border-[#f2c14e] focus-visible:outline-4 focus-visible:outline-[#f2c14e] disabled:opacity-65"
-              aria-label={`${disciplineName(disciplineId)} · ${status}`}
-              onKeyDown={(event) => moveFocus(event, index)}
-              onClick={() => {
-                advanceFocus.current = true;
-                onPick(disciplineId);
-              }}>
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="font-pixel text-lg">{disciplineName(disciplineId)}</span>
-                <span className="text-sm text-[#f2c14e]">{status}</span>
-              </span>
-              <span className="mt-2 block space-y-1">
-                {cards.map(({ id, definitionId }) => (
-                  <span key={id} className="block border-t border-[#7c735a]/50 pt-1 text-sm">
-                    <strong>{cardDefinitions[definitionId].name}</strong> · {describeSharedCombatCard(cardDefinitions[definitionId]).replaceAll('\n', ' · ')}
-                  </span>
-                ))}
-              </span>
-            </button>
-          );
-        })}
+        <CombatantPanel label="Opponent" name={monster.name} monster={monster}>
+          <DraftPicks picks={draft.picked.opponent} quota={draft.rules.quotas.opponent} />
+        </CombatantPanel>
       </div>
 
+      <p role="status" className="sr-only">
+        Your picks: {draft.picked.player.map(disciplineName).join(', ') || 'None'}.
+        {' '}{monster.name}’s picks: {draft.picked.opponent.map(disciplineName).join(', ') || 'None'}.
+      </p>
       {draft.activeSeat === null && (
-        <button ref={startRef} type="button" className="pixel-button pixel-button--primary self-center"
+        <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
           onClick={onStart}>Start Match</button>
       )}
     </main>

@@ -1,6 +1,4 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import wizardImage from '../../../assets/combat/portraits/wizard.png';
-import goblinImage from '../../../assets/combat/portraits/goblin.png';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
@@ -17,6 +15,7 @@ import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
 import { SharedRuneCard } from './SharedRuneCard';
 import { RUNE_FADE_MS, type CombatBoardMotion } from './combatBoardMotion';
+import './CombatScene.css';
 import './SharedCombatView.css';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
@@ -95,7 +94,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
   const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
-  const opponentImage = monster?.id === 'goblin' ? goblinImage : monster?.imageSrc;
   const latestAction = match.combatLog.at(-1);
   const opponentDrew = match.activeSeat === 'opponent' && latestAction?.seat === 'opponent' && latestAction.action === 'draw-card';
 
@@ -166,7 +164,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
   }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
 
   return (
-    <main className="combat-screen" style={{ '--board-columns': match.rules.columns } as CSSProperties}>
+    <main className="combat-screen combat-screen--match" style={{ '--board-columns': match.rules.columns } as CSSProperties}>
       <header className="combat-toolbar">
         {actions}
         <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
@@ -182,8 +180,9 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
       <div className="combat-field">
-        <CombatantPanel label="Player" side={player} image={wizardImage} portraitFillsFrame
-          power={getBoardPower(match, 'player')} shield={getBoardShield(match, 'player')} />
+        <CombatantPanel label="Player" name={player.name} stats={{
+          health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
+        }} />
         <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="combat-board combat-metal-frame">
           <tbody>
             {match.board.map((cells, row) => (
@@ -200,7 +199,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
-                      <div className="combat-board__socket">
+                      <div className="combat-board__socket combat-slate-socket">
                         {removed?.map((rune) => {
                           const delay = placed && rune.reason !== 'consume' ? RUNE_FADE_MS : 0;
                           const animation = rune.cardId === placed?.cardId
@@ -232,8 +231,9 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
             ))}
           </tbody>
         </table>
-        <CombatantPanel label="Opponent" side={opponent} image={opponentImage} portraitFillsFrame={monster?.id === 'goblin'}
-          power={getBoardPower(match, 'opponent')} shield={getBoardShield(match, 'opponent')}>
+        <CombatantPanel label="Opponent" name={opponent.name} monster={monster} stats={{
+          health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
+        }}>
           <p aria-live="polite" className="combatant-panel__hand">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand{opponentDrew ? ' · Drew a rune' : ''}</p>
         </CombatantPanel>
       </div>
@@ -268,7 +268,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
               {handIsFull && <p id={drawHintId} className="text-right text-xs leading-tight">Draw goes to discard</p>}
               <div ref={turnControlRef}>
                 <EndTurnControl
-                  buttonClassName="combat-button combat-button--end-turn"
+                  buttonClassName="combat-button combat-button--primary combat-button--end-turn"
                   disabled={!canEndTurn}
                   onClick={() => {
                     restoreTurnFocus.current = true;

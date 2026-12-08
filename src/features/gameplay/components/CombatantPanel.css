@@ -11,7 +11,12 @@
   text-align: center;
 }
 
-.combatant-panel[data-side='opponent'] { --portrait-accent: var(--combat-orange, #ffa45e); }
+.combatant-panel[data-side='player'] { grid-area: player; }
+
+.combatant-panel[data-side='opponent'] {
+  --portrait-accent: var(--combat-orange, #ffa45e);
+  grid-area: opponent;
+}
 
 .combatant-panel__portrait {
   overflow: hidden;
@@ -120,7 +125,3 @@
 .combat-counter__reel + .combat-counter__reel { border-left: 1px solid #0004; }
 .combat-counter__strip,
 .combat-counter__strip span { display: block; }
-
-@media (max-width: 55.99rem) {
-  .combatant-panel[data-side='opponent'] { margin-bottom: 0.8rem; }
-}

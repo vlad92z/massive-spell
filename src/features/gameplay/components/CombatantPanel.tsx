@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { animate, useMotionValue, useMotionValueEvent } from 'framer-motion';
-import type { MatchSide } from '../../../types/sharedCombat';
+import wizardImage from '../../../assets/combat/portraits/wizard.png';
+import goblinImage from '../../../assets/combat/portraits/goblin.png';
+import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import './CombatantPanel.css';
 
 const reelDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -51,15 +53,16 @@ function CombatCounter({ label, value }: { label: 'Health' | 'Power' | 'Focus' |
   );
 }
 
-export function CombatantPanel({ label, side, image, portraitFillsFrame = false, power, shield, children }: {
+export function CombatantPanel({ label, name, monster, stats, children }: {
   label: 'Player' | 'Opponent';
-  side: MatchSide;
-  image?: string;
-  portraitFillsFrame?: boolean;
-  power: number;
-  shield: number;
+  name: string;
+  monster?: Pick<MonsterDefinition, 'id' | 'imageSrc'>;
+  stats?: { health: number; power: number; focus: number; shield: number };
   children?: ReactNode;
 }) {
+  const portraitFillsFrame = label === 'Player' || monster?.id === 'goblin';
+  const image = label === 'Player' ? wizardImage : monster?.id === 'goblin' ? goblinImage : monster?.imageSrc;
+
   return (
     <section aria-label={label} className="combatant-panel combat-metal-frame" data-side={label.toLowerCase()}>
       {image && (
@@ -67,13 +70,15 @@ export function CombatantPanel({ label, side, image, portraitFillsFrame = false,
           <img src={image} alt="" />
         </div>
       )}
-      <h2 className="combatant-panel__name" title={side.name}>{side.name}</h2>
-      <dl className="combatant-panel__counters">
-        <CombatCounter label="Health" value={side.health} />
-        <CombatCounter label="Power" value={power} />
-        <CombatCounter label="Focus" value={side.focus} />
-        <CombatCounter label="Shield" value={shield} />
-      </dl>
+      <h2 className="combatant-panel__name" title={name}>{name}</h2>
+      {stats && (
+        <dl className="combatant-panel__counters">
+          <CombatCounter label="Health" value={stats.health} />
+          <CombatCounter label="Power" value={stats.power} />
+          <CombatCounter label="Focus" value={stats.focus} />
+          <CombatCounter label="Shield" value={stats.shield} />
+        </dl>
+      )}
       {children}
     </section>
   );
