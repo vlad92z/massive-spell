@@ -60,7 +60,11 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
 }
 
 function validateEffect(effect: CastEffect, passive = false, consumes = false) {
-  if (effect.type === 'destroy-self') return;
+  if (effect.type === 'destroy-self' || effect.type === 'destroy-lowest-power' || effect.type === 'return-self') return;
+  if (effect.type === 'self-damage' && effect.amount === 'source-power') {
+    if (!passive) throw new Error('Source Power damage requires a passive');
+    return;
+  }
   if (effect.type === 'self-damage' && effect.amount === 'consumed-power') {
     if (passive || !consumes) throw new Error('Consumed Power damage requires a Consume Cast');
     return;
@@ -72,7 +76,7 @@ function validateEffect(effect: CastEffect, passive = false, consumes = false) {
     }
   } else if (effect.type === 'return') {
     if (passive && effect.selection !== 'random') throw new Error('A passive Return must select its target automatically');
-  } else if (!Number.isSafeInteger(effect.amount)
+  } else if (typeof effect.amount !== 'number' || !Number.isSafeInteger(effect.amount)
     || (effect.type === 'change-focus' ? effect.amount === 0 : effect.type !== 'gain-power' && effect.amount <= 0)) {
     throw new Error('Invalid effect amount');
   }

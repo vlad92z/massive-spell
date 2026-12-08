@@ -38,13 +38,14 @@ type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTarge
 type ShieldEffect = { type: 'grant-shield'; amount: number };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
-type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
+type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune' } | { type: 'self-damage'; amount: number | 'source-power' };
 type ConsumedPowerDamage = { type: 'self-damage'; amount: 'consumed-power' };
 type SelfDestroyEffect = { type: 'destroy-self' };
 type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
-type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect;
+type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect
+  | { type: 'destroy-lowest-power' } | { type: 'return-self' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 export type CastEffect = CombatEffect | ConsumedPowerDamage;

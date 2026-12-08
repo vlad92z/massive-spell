@@ -4,7 +4,7 @@ import { MONSTER_CATALOG } from './monsterCatalog';
 import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 describe('arenaCatalog', () => {
-  it('lists four plain runes and one unrestricted Destroy rune per Discipline', () => {
+  it('lists three plain runes, one unique rune and one unrestricted Destroy rune per Discipline', () => {
     const library = getArenaLibrary();
     expect(library.map(({ discipline }) => discipline)).toEqual(SHARED_COMBAT_CATALOG.disciplines);
 
@@ -12,7 +12,8 @@ describe('arenaCatalog', () => {
     for (const { discipline, starterCards, rewardCards } of library) {
       expect(starterCards).toHaveLength(5);
       expect(rewardCards).toEqual([]);
-      const plain = starterCards.slice(0, 4);
+      const plain = starterCards.slice(0, 3);
+      const unique = starterCards[3];
       const shatter = starterCards[4];
       const shielded = discipline.id === 'frost' || discipline.id === 'life';
       expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
@@ -23,6 +24,9 @@ describe('arenaCatalog', () => {
         expect(card.consume ?? card.cast ?? card.passive).toBeUndefined();
         listedIds.add(card.id);
       }
+      expect(unique.disciplineId).toBe(discipline.id);
+      expect(unique.id).not.toBe(plain[0].id);
+      listedIds.add(unique.id);
       expect(shatter).toMatchObject({ disciplineId: discipline.id, power: 0, shield: 0 });
       expect(shatter.cast).toEqual({ type: 'destroy', selection: 'manual', count: 1 });
       expect(shatter.consume ?? shatter.passive).toBeUndefined();
@@ -46,7 +50,7 @@ describe('arenaCatalog', () => {
   it('shows Golem Lord’s baseline roster, encounter restrictions and empty loot pool', () => {
     const details = getArenaMonsterDetails('golem-lord');
     expect(details.roster.find(({ discipline }) => discipline === 'Frost')?.cards.map(({ name }) => name)).toEqual([
-      'Rimeguard', 'Rimeguard', 'Rimeguard', 'Rimeguard', 'Shatter',
+      'Rimeguard', 'Rimeguard', 'Rimeguard', 'Ice Block', 'Shatter',
     ]);
     expect(details.monster.sharedCombat.draftOverrides).toEqual({ forced: { opponent: ['frost'] }, blocked: { player: ['life'] } });
     expect(details.loot).toEqual([]);

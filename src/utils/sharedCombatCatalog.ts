@@ -25,6 +25,12 @@ export const STARTER_COMBAT_CATALOG = {
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 4, shield: 0 },
     sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 8 },
     spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 4, shield: 0 },
+    burn: { id: 'burn', name: 'Burn', disciplineId: 'fire', power: 0, shield: 0, consume: {}, passive: { trigger: 'end-turn', effect: { type: 'self-damage', amount: 'source-power' } } },
+    'ice-block': { id: 'ice-block', name: 'Ice Block', disciplineId: 'frost', power: 2, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 4 } } },
+    tailwind: { id: 'tailwind', name: 'Tailwind', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
+    darkness: { id: 'darkness', name: 'Darkness', disciplineId: 'void', power: 4, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'destroy-lowest-power' } } },
+    restore: { id: 'restore', name: 'Restore', disciplineId: 'life', power: 1, shield: 0, cast: { type: 'heal', amount: 1, per: 'allied-rune' } },
+    circuit: { id: 'circuit', name: 'Circuit', disciplineId: 'lightning', power: 3, shield: 0, passive: { trigger: 'overload', effect: { type: 'return-self' } } },
     'fire-shatter': { ...shatter, id: 'fire-shatter', disciplineId: 'fire' },
     'frost-shatter': { ...shatter, id: 'frost-shatter', disciplineId: 'frost' },
     'wind-shatter': { ...shatter, id: 'wind-shatter', disciplineId: 'wind' },
@@ -45,6 +51,12 @@ export const STARTER_CARD_MEDIA = {
   'void-shard': CARD_DEFINITIONS.ShadowBolt,
   sprout: CARD_DEFINITIONS.Heal,
   spark: CARD_DEFINITIONS.LightningBolt,
+  burn: CARD_DEFINITIONS.Scorch,
+  'ice-block': CARD_DEFINITIONS.FrostShield,
+  tailwind: CARD_DEFINITIONS.Headwind,
+  darkness: CARD_DEFINITIONS.VoidTendrils,
+  restore: CARD_DEFINITIONS.Heal,
+  circuit: CARD_DEFINITIONS.LightningBolt,
   'fire-shatter': CARD_DEFINITIONS.Scorch,
   'frost-shatter': CARD_DEFINITIONS.Avalanche,
   'wind-shatter': CARD_DEFINITIONS.Tornado,
@@ -56,12 +68,12 @@ export const STARTER_CARD_MEDIA = {
 export const ADVENTURE_REWARD_CARD_IDS: readonly CardId[] = [];
 
 const starterRosterCards: Readonly<Record<string, readonly CardId[]>> = {
-  fire: ['cinder', 'cinder', 'cinder', 'cinder', 'fire-shatter'],
-  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'rimeguard', 'frost-shatter'],
-  wind: ['gust', 'gust', 'gust', 'gust', 'wind-shatter'],
-  void: ['void-shard', 'void-shard', 'void-shard', 'void-shard', 'void-shatter'],
-  life: ['sprout', 'sprout', 'sprout', 'sprout', 'life-shatter'],
-  lightning: ['spark', 'spark', 'spark', 'spark', 'lightning-shatter'],
+  fire: ['cinder', 'cinder', 'cinder', 'burn', 'fire-shatter'],
+  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'ice-block', 'frost-shatter'],
+  wind: ['gust', 'gust', 'gust', 'tailwind', 'wind-shatter'],
+  void: ['void-shard', 'void-shard', 'void-shard', 'darkness', 'void-shatter'],
+  life: ['sprout', 'sprout', 'sprout', 'restore', 'life-shatter'],
+  lightning: ['spark', 'spark', 'spark', 'circuit', 'lightning-shatter'],
 };
 
 export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);

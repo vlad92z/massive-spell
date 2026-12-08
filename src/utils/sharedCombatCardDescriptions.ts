@@ -34,8 +34,10 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     }
     case 'discard-random':
       return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
-    case 'heal': return `Heal ${effect.amount} HP`;
-    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : `Take ${effect.amount} damage`;
+    case 'heal': return effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : `Heal ${effect.amount} HP`;
+    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
+    case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
+    case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
     case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {

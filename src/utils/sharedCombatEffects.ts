@@ -192,11 +192,28 @@ function resolveEffect(
       (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
     );
     case 'grant-shield': return grantPlayerShield(match, seat, effect.amount, resolution, parentEventId);
-    case 'heal': return healSide(match, seat, effect.amount, resolution, parentEventId);
+    case 'heal': return healSide(match, seat, effect.amount * (effect.per === 'allied-rune'
+      ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1), resolution, parentEventId);
     case 'self-damage': {
-      if (effect.amount === 0) return match;
-      const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: effect.amount, parentEventId });
-      return resolveSharedMatchDamage(match, seat, effect.amount, resolution, hit);
+      const amount = effect.amount === 'source-power' ? match.board[source.origin.row]?.[source.origin.column]?.power ?? 0 : effect.amount;
+      if (amount === 0) return match;
+      const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
+      return resolveSharedMatchDamage(match, seat, amount, resolution, hit);
+    }
+    case 'destroy-lowest-power': {
+      const occupied = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => cell ? [{ row, column, power: cell.power }] : []));
+      if (!occupied.length) return match;
+      const lowest = Math.min(...occupied.map(({ power }) => power));
+      const batch = removeEffectTargets(match, occupied.filter(({ power }) => power === lowest), 'destroy', resolution, parentEventId, sourceId);
+      return resolveOverloads(batch.match, batch.removed, resolution);
+    }
+    case 'return-self': {
+      const side = match.sides[seat];
+      if (!side.discardPile.includes(sourceId)) return match;
+      const destination = side.hand.length < match.rules.handLimit ? 'hand' : 'discard';
+      recordCombatEvent(resolution, { type: 'card-returned', cardId: sourceId, owner: seat, position: source.origin, destination, parentEventId });
+      if (destination === 'discard') return match;
+      return { ...match, sides: { ...match.sides, [seat]: { ...side, discardPile: side.discardPile.filter((id) => id !== sourceId), hand: [...side.hand, sourceId] } } };
     }
     case 'change-focus': {
       if (effect.target === 'opponent') return changeFocus(match, opponent, effect.amount, resolution, parentEventId);
