@@ -11,9 +11,14 @@ function placementValue(match: SharedMatch, cardId: string, position: BoardPosit
   const card = catalog.cards[match.cards[cardId].definitionId];
   const seat = match.cards[cardId].owner;
   const existing = match.board[position.row][position.column];
+  const enemy = existing && match.cards[existing.cardId].owner !== seat ? existing : null;
   let value = card.power * 2 + card.shield;
-  if (existing && match.cards[existing.cardId].owner !== seat) value += targetValue(match, position) * tactics;
-  if (card.cast?.type === 'self-damage') value -= card.cast.amount * 2;
+  if (enemy) value += targetValue(match, position) * tactics;
+  if (card.cast?.type === 'self-damage') {
+    const damage = card.cast.amount === 'consumed-power' ? Math.max(0, existing?.power ?? 0) : card.cast.amount;
+    const stolenPower = card.cast.amount === 'consumed-power' ? enemy?.power ?? 0 : 0;
+    value += (stolenPower - damage) * 2;
+  }
 
   const effect = card.cast;
   if (effect?.type !== 'destroy' && effect?.type !== 'return') return value;

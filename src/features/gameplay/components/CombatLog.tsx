@@ -17,6 +17,7 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       return `${cardName} (${square}) absorbed ${event.amount} damage · ${event.shieldLeft} Shield left.`;
     case 'card-removed':
       if (event.reason === 'shield-break') return `${cardName} (${square}) went to discard when its Shield broke.`;
+      if (event.reason === 'destroy' && event.sourceId === event.cardId) return `${cardName} (${square}) destroyed itself.`;
       return `${cardName} (${square}) was ${event.reason === 'consume' ? 'consumed' : 'destroyed'}${event.sourceId
         ? ` by ${catalog.cards[match.cards[event.sourceId].definitionId].name}` : ''}.`;
     case 'effect-triggered':

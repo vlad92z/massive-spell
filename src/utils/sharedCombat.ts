@@ -49,7 +49,7 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
       if (![definition.power, definition.shield].every((stat) => Number.isSafeInteger(stat) && stat >= 0)) {
         throw new Error('Card Power and Shield must be nonnegative integers');
       }
-      if (definition.cast) validateEffect(definition.cast);
+      if (definition.cast) validateEffect(definition.cast, false, Boolean(definition.consume));
       if (definition.passive) validateEffect(definition.passive.effect, true);
       rosterCardIds.add(id);
       if (draftedDisciplines.includes(disciplineId)) cards.push({ id: `${seat}:${id}`, definitionId, owner: seat });
@@ -58,7 +58,12 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
   return cards;
 }
 
-function validateEffect(effect: CastEffect, passive = false) {
+function validateEffect(effect: CastEffect, passive = false, consumes = false) {
+  if (effect.type === 'destroy-self') return;
+  if (effect.type === 'self-damage' && effect.amount === 'consumed-power') {
+    if (passive || !consumes) throw new Error('Consumed Power damage requires a Consume Cast');
+    return;
+  }
   if (effect.type === 'destroy') {
     if ((passive && effect.selection === 'manual') || !Number.isSafeInteger(effect.powerPerDestroyed ?? 0)
       || (effect.selection !== 'all' && (!Number.isSafeInteger(effect.count) || effect.count <= 0))) {
@@ -193,8 +198,11 @@ export function placeMatchCard(
     } },
   };
   const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
-  const resolved = definition.cast && !getHealthResult(afterOverloads) && afterOverloads.board[row][column]?.cardId === cardId
-    ? triggerMatchEffect(afterOverloads, { seat, sourceId: cardId, origin: position }, definition.cast, 'cast', resolution, playEventId)
+  const cast = definition.cast?.type === 'self-damage' && definition.cast.amount === 'consumed-power'
+    ? { ...definition.cast, amount: Math.max(0, absorbedPower) }
+    : definition.cast;
+  const resolved = cast && !getHealthResult(afterOverloads) && afterOverloads.board[row][column]?.cardId === cardId
+    ? triggerMatchEffect(afterOverloads, { seat, sourceId: cardId, origin: position }, cast, 'cast', resolution, playEventId)
     : afterOverloads;
   return withCombatLog(finishIfDefeated(resolved, resolution), seat, 'place-card', resolution);
 }

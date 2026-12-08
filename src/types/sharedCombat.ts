@@ -39,12 +39,15 @@ type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lo
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
 type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
+type ConsumedPowerDamage = { type: 'self-damage'; amount: 'consumed-power' };
+type SelfDestroyEffect = { type: 'destroy-self' };
 type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
-type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect;
+type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect;
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
-export type CastEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
+export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
+export type CastEffect = CombatEffect | ConsumedPowerDamage;
 
 export interface CombatCatalog {
   disciplines: readonly Discipline[];

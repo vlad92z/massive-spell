@@ -23,7 +23,7 @@ A card definition can carry one Consume, one Cast, and one Passive. Consume filt
 | --- | --- |
 | Ordinary play | Spend 2 Focus, place the card on an empty square, and resolve its Cast. |
 | Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance keeps its own Shield and adds the old rune's current Power to its own. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
-| Destroy | Exclude the source. Remove all eligible targets in a batch, sample eligible targets at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
+| Destroy | A rune can explicitly destroy itself. Effects that select targets exclude the source and remove all eligible targets in a batch, sample them at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
 | Return | Send the selected card to its owner's hand, or to that owner's discard if the hand is full. Placement later uses base stats. Return bypasses Overload. |
 | Discard | A hand discard or paid Draw overflow triggers board Passives that react to discarded runes, regardless of which side discarded. Board removals and Return overflow follow their own rules. |
 | Damage | Commit the amount. Spend as much as possible on each defending shield from left to right and top to bottom. Remove depleted runes together and apply excess damage to health before resolving their Overloads. Existing unshielded runes stay in play. Self-damage uses the same procedure against the source's owner. |
@@ -44,7 +44,7 @@ See [the roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md)
 
 Use two effectless 2-Focus benchmarks. The standard rune has 4 Power and 0 Shield. The defensive rune has 4 Power and 4 Shield. Compare how much Power each contributes to attacks and how much damage each absorbs over its time on the board. A newly placed rune normally contributes to its side's attack before the opponent can break its Shield. Opening attack protection and effects during the placement turn can change that timing.
 
-Fire, Frost, Wind, Life, and Lightning each have a starter rune that must Consume an allied rune of any Discipline. Void has enemy Consume runes. Keep the Power transfer implicit in Consume text. Icebound starts with its own Shield regardless of the Power it absorbs.
+Frost, Wind, Life, and Lightning each have a starter rune that must Consume an allied rune of any Discipline. Furnace and Hollow Grasp can Consume either side's runes. Furnace takes damage on Cast based on the consumed rune's Power, and Hollow Grasp destroys itself before its owner's attack. Keep the Power transfer implicit in Consume text. Icebound starts with its own Shield regardless of the Power it absorbs.
 
 | Discipline | Power tier | Identity |
 | --- | --- | --- |
@@ -55,19 +55,19 @@ Fire, Frost, Wind, Life, and Lightning each have a starter rune that must Consum
 | Lightning | Low | Overload and replaying a friendly rune's Cast provide tempo after setup. A replay effect can trigger one other friendly Cast and cannot target a replay effect. |
 | Wind | Low, with the lowest Power | Immediate and passive Focus gains make Wind the most reliable source of extra plays. Return delays opposing runes. |
 
-The tiers describe each group's typical runes. The shared 4-Power Consume slot applies across all three tiers.
+The tiers describe each group's typical runes. Consume can raise a rune's Power above its base tier.
 
 ## Stage 10 · Balance playtest plan
 
-Run at least 20 paired starts with the same match decks and seeds and the first combat seat swapped. Compare opening attack protection on and off. In a separate comparison, vary the draft schedule between alternating single picks and 2/3/1, recording the resulting decks. Record win rate by seat, rounds to finish, full-board turns with zero legal plays, and how often a reward swap improves a later matchup. Include one manual Greenwood run and review its combat log.
+Run at least 20 paired starts with the same match decks and seeds and the first combat seat swapped. In a separate comparison, vary the draft schedule between alternating single picks and 2/3/1, recording the resulting decks. Record win rate by seat, rounds to finish, full-board turns with zero legal plays, and how often a reward swap improves a later matchup. Include one manual Greenwood run and review its combat log.
 
-Keep the seed, rules, drafted decks, and command sequence for any opening advantage, stalled board, or confusing trigger chain. Compare enemy HP, tactic weights, roster composition, card stats, and loot before tuning. In particular, test whether enemy Consume Power caps leave a reliable answer to a full opposing board. Void's Hollow Grasp can Consume an enemy with up to 2 Power. If stalls cluster around friendly-only Consume, test a way to interact with the opposing board before increasing board size or changing the round limit.
+Keep the seed, rules, drafted decks, and command sequence for any opening advantage, stalled board, or confusing trigger chain. Compare enemy HP, tactic weights, roster composition, card stats, and loot before tuning. If stalls cluster around friendly-only Consume, test a way to interact with the opposing board before increasing board size or changing the round limit.
 
 For Discipline comparisons, test the ten complementary splits of the starter roster at equal Health, with each side playing from both combat seats. Use 45–55% aggregate win rate per Discipline across comparable lineups as an initial target. Individual matchups may favour a particular synergy.
 
 Arena's **Balance** view on localhost shows wins and turns to win by the three-Discipline combination. Count the turn on which the match ends, including lethal Casts. Rune attack contribution is its current Power at attack commitment. Average that contribution over placements with complete attack data. Track Shield absorption, self-damage absorbed, friendly and enemy Destroy counts, and removal counts by cause. Actual Health damage from attacks is measured per side.
 
-Run `npm run balance:playtest` before changing the catalogue and again after. The default runs 20 seeded pairs per split with each opening protection setting, for 800 matches. Both sides use the same opponent policy and 75 starting Health. Timeouts and simultaneous defeats are draws. The terminal match turn and both decks are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version, with an opening protection filter for controlled playtests.
+Run `npm run balance:playtest` before changing the catalogue and again after. The runner uses the standard opening rule and runs 20 seeded pairs per split for 400 matches. Both sides use the same opponent policy and 75 starting Health. Timeouts and simultaneous defeats are draws. The terminal match turn and both decks are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version.
 
 ## Focus playtest spec
 

@@ -1,5 +1,5 @@
 import type {
-  BoardPosition, CardTargetFilter, CastEffect, CombatCatalog, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
+  BoardPosition, CardTargetFilter, CombatCatalog, CombatEffect, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
   PendingDestroy, PlacedCard, RemovalReason, RemovedCard, SharedMatch,
 } from '../types/sharedCombat';
 
@@ -131,7 +131,7 @@ function grantRuneShield(
 }
 
 function grantShield(
-  match: SharedMatch, source: EffectSource, effect: Extract<CastEffect, { type: 'grant-shield' }>,
+  match: SharedMatch, source: EffectSource, effect: Extract<CombatEffect, { type: 'grant-shield' }>,
   resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
   if (effect.target === 'all-other') {
@@ -207,7 +207,7 @@ function returnToHand(match: SharedMatch, position: BoardPosition, resolution: E
 }
 
 function resolveEffect(
-  match: SharedMatch, source: EffectSource, effect: CastEffect, resolution: EffectResolution, parentEventId: string,
+  match: SharedMatch, source: EffectSource, effect: CombatEffect, resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
   const { seat, sourceId } = source;
   const opponent = seat === 'player' ? 'opponent' : 'player';
@@ -224,6 +224,7 @@ function resolveEffect(
     case 'grant-shield': return grantShield(match, source, effect, resolution, parentEventId);
     case 'heal': return healSide(match, seat, effect.amount, resolution, parentEventId);
     case 'self-damage': {
+      if (effect.amount === 0) return match;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: effect.amount, parentEventId });
       return resolveSharedMatchDamage(match, seat, effect.amount, resolution, hit);
     }
@@ -246,6 +247,12 @@ function resolveEffect(
       return match;
     }
     case 'destroy': return resolveDestroyEffect(match, source, effect, resolution, parentEventId);
+    case 'destroy-self': {
+      const { origin } = source;
+      if (match.board[origin.row][origin.column]?.cardId !== sourceId) return match;
+      const batch = removeEffectTargets(match, [origin], 'destroy', resolution, parentEventId, sourceId);
+      return resolveOverloads(batch.match, batch.removed, resolution);
+    }
   }
 }
 
@@ -274,7 +281,7 @@ function resolveDestroyEffect(
 }
 
 export function triggerMatchEffect(
-  match: SharedMatch, source: EffectSource, effect: CastEffect, trigger: 'cast' | PassiveTrigger,
+  match: SharedMatch, source: EffectSource, effect: CombatEffect, trigger: 'cast' | PassiveTrigger,
   resolution: EffectResolution, parentEventId?: string,
 ): SharedMatch {
   const eventId = recordCombatEvent(resolution, {

@@ -40,6 +40,6 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 | Cast | An effect that triggers when a rune is played and survives any Overload caused by its Consume. |
 | Passive | An effect with a defined trigger such as start of turn, end of turn, discard, or Overload. |
 | Discard | Move a rune from hand to discard as an effect. A paid Draw into a full hand also counts as a discard. |
-| Destroy | Remove eligible board cards other than the source instance and send them to their owners' discards. |
+| Destroy | Remove eligible board cards and send them to their owners' discards. Effects that select targets exclude the source. A rune can explicitly destroy itself. |
 | Return | Move a board card to its owner's hand or, if that hand is full, to discard. |
 | Overload | A Passive triggered when its card is destroyed, consumed, or removed by Shield Break. A Return leaves it dormant. |

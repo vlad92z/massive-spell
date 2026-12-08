@@ -211,7 +211,8 @@ describe('Adventure route', () => {
     const { match: fireMatch } = createCombatPreviewStore().getState();
     const fireHand = renderCombat(fireMatch);
     const furnace = fireHand.match(/Furnace<\/span>.*?<\/button>/)?.[0];
-    expect(furnace).toMatch(/shared-rune-card__effects"><span><strong>Consume:<\/strong> allied rune<\/span><\/span><span class="shared-rune-card__effects shared-rune-card__effects--passive"><span><strong>End:<\/strong> Take 3 damage<\/span>/);
+    expect(furnace).toMatch(/shared-rune-card__effects"><span><strong>Consume:<\/strong> any rune<\/span><span>Take its Power as damage<\/span><\/span>/);
+    expect(furnace).toContain('<span class="shared-rune-card__effects shared-rune-card__effects--passive"></span>');
     expect(fireHand.match(/Cinder<\/span>.*?<\/button>/)?.[0]).toContain('<span class="shared-rune-card__effects"></span>');
   });
 

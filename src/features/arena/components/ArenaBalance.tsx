@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import type { BalanceMatch } from '../../../types/balance';
 import { BALANCE_SEATS, summarizeBalance } from '../../../utils/balanceMetrics';
 import { loadBalanceMatches, localBalanceAvailable } from '../../../utils/localBalance';
+import { DEFAULT_MATCH_RULES } from '../../../utils/sharedCombat';
 import { BALANCE_CATALOG_VERSION, STARTER_DISCIPLINES } from '../../../utils/sharedCombatCatalog';
 
 const disciplineNames = new Map(STARTER_DISCIPLINES.map(({ id, name }) => [id, name]));
@@ -53,7 +54,6 @@ export function ArenaBalance() {
   const [error, setError] = useState(false);
   const [source, setSource] = useState<BalanceMatch['source']>('playtest');
   const [catalog, setCatalog] = useState(BALANCE_CATALOG_VERSION);
-  const [openingProtection, setOpeningProtection] = useState(true);
   const [seats, setSeats] = useState<'player' | 'opponent' | 'both'>('player');
   const [refresh, setRefresh] = useState(0);
 
@@ -72,11 +72,11 @@ export function ArenaBalance() {
 
   if (!localBalanceAvailable()) return <Navigate to="/arena" replace />;
 
-  const sourceMatches = matches?.filter((match) => match.source === source) ?? [];
+  const sourceMatches = matches?.filter((match) => match.source === source
+    && (source === 'adventure' || match.rules.skipOpeningAttack === DEFAULT_MATCH_RULES.skipOpeningAttack)) ?? [];
   const catalogs = [...new Set(sourceMatches.map((match) => match.catalogVersion))];
   const selectedCatalog = catalogs.includes(catalog) ? catalog : catalogs.at(-1) ?? catalog;
-  const selected = sourceMatches.filter((match) => match.catalogVersion === selectedCatalog
-    && (source === 'adventure' || match.rules.skipOpeningAttack === openingProtection));
+  const selected = sourceMatches.filter((match) => match.catalogVersion === selectedCatalog);
   const summary = summarizeBalance(selected, source === 'playtest' || seats === 'both' ? BALANCE_SEATS : [seats]);
   const firstSeatWins = selected.filter((match) => match.result.winner === match.rules.firstSeat).length;
   const timeouts = selected.filter((match) => match.result.reason === 'timeout').length;
@@ -103,14 +103,7 @@ export function ArenaBalance() {
               ))}
             </select>
           </label>
-          {source === 'playtest' ? (
-            <label>Opening protection
-              <select className={selectStyle} value={String(openingProtection)} onChange={(event) => setOpeningProtection(event.target.value === 'true')}>
-                <option value="true">On</option>
-                <option value="false">Off</option>
-              </select>
-            </label>
-          ) : (
+          {source === 'adventure' && (
             <label>Side
               <select className={selectStyle} value={seats} onChange={(event) => {
                 const value = event.target.value;

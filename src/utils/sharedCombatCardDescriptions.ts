@@ -35,7 +35,8 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'discard-random':
       return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
     case 'heal': return `Heal ${effect.amount} HP`;
-    case 'self-damage': return `Take ${effect.amount} damage`;
+    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : `Take ${effect.amount} damage`;
+    case 'destroy-self': return 'Destroy this rune';
     case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {
       const plural = effect.selection === 'all' || effect.count !== 1;
@@ -52,7 +53,8 @@ const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Ove
 
 export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
   return {
-    consume: consume && describeTarget(consume, consume.disciplineId || consume.owner === 'enemy' ? '' : 'rune'),
+    consume: consume && (Object.keys(consume).length === 0 ? 'any rune'
+      : describeTarget(consume, consume.disciplineId || consume.owner === 'enemy' ? '' : 'rune')),
     cast: cast && describeEffect(cast),
     passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
   };
