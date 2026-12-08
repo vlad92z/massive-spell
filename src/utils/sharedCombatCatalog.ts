@@ -20,10 +20,10 @@ export const STARTER_COMBAT_CATALOG = {
   disciplines: STARTER_DISCIPLINES,
   cards: {
     cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 4, shield: 0 },
-    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 3, shield: 4 },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 3, shield: 8 },
     gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 4, shield: 0 },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 4, shield: 0 },
-    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 4 },
+    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 8 },
     spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 4, shield: 0 },
     'fire-shatter': { ...shatter, id: 'fire-shatter', disciplineId: 'fire' },
     'frost-shatter': { ...shatter, id: 'frost-shatter', disciplineId: 'frost' },

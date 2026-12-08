@@ -19,7 +19,7 @@ describe('arenaCatalog', () => {
       for (const card of plain) {
         expect(card.disciplineId).toBe(discipline.id);
         expect(card.power).toBe(shielded ? 3 : 4);
-        expect(card.shield).toBe(shielded ? 4 : 0);
+        expect(card.shield).toBe(shielded ? 8 : 0);
         expect(card.consume ?? card.cast ?? card.passive).toBeUndefined();
         listedIds.add(card.id);
       }
