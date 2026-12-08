@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import wizardImage from '../../../assets/enemies/wizard.png';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import wizardImage from '../../../assets/combat/portraits/wizard.png';
+import goblinImage from '../../../assets/combat/portraits/goblin.png';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
@@ -16,11 +17,9 @@ import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
 import { SharedRuneCard } from './SharedRuneCard';
 import { RUNE_FADE_MS, type CombatBoardMotion } from './combatBoardMotion';
+import './SharedCombatView.css';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
-const playerCardBorder = 'border-[#65baff]';
-const opponentCardBorder = 'border-[#ffa45e]';
-const boardStatBadge = 'flex min-w-6 items-center justify-center gap-0.5 rounded-sm px-1 py-0.5 font-pixel text-xs leading-none';
 const cardArt: Record<string, (typeof STARTER_CARD_MEDIA)[keyof typeof STARTER_CARD_MEDIA]> = STARTER_CARD_MEDIA;
 
 const arrowOffsets: Record<string, readonly [number, number]> = {
@@ -55,13 +54,11 @@ function BoardRune({ card, cell, isPlayerCard, animation, decorative = false }: 
 }) {
   return (
     <div aria-hidden={decorative || undefined} style={{ animation }}
-      className={`pointer-events-none absolute inset-0 border-[3px] ${isPlayerCard ? playerCardBorder : opponentCardBorder}`}>
+      className="combat-board__rune" data-owner={isPlayerCard ? 'player' : 'opponent'}>
       <img src={cardArt[card.id].cardImageSrc} alt={decorative ? '' : card.name} className="block size-full object-cover [image-rendering:pixelated]" />
-      <div aria-hidden="true" className="absolute inset-x-1 bottom-1 flex items-end justify-between gap-0.5">
-        <span className={`${boardStatBadge} bg-(--pixel-power) text-[#fff8d8]`}><span className="text-[8px]">P</span>{cell.power}</span>
-        {cell.shield > 0 && (
-          <span className={`${boardStatBadge} bg-[#141313]/95 text-[#9ed9f5]`}><span className="text-[8px]">S</span>{cell.shield}</span>
-        )}
+      <div aria-hidden="true" className="combat-board__rune-stats">
+        <CombatStatBadge stat="power" value={cell.power} />
+        {cell.shield > 0 && <CombatStatBadge stat="shield" value={cell.shield} />}
       </div>
     </div>
   );
@@ -97,7 +94,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
   const boardAction = pendingTarget ? (pendingTarget.kind === 'return' ? 'Return' : 'Destroy') : currentCard?.consume ? 'Consume' : 'Place';
   const remainingTargets = pendingTarget?.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
   const resultText = match.result?.winner === 'player' ? 'Victory' : match.result?.winner === 'opponent' ? 'Defeat' : 'Draw';
-  const opponentImage = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name)?.imageSrc;
+  const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
+  const opponentImage = monster?.id === 'goblin' ? goblinImage : monster?.imageSrc;
   const latestAction = match.combatLog.at(-1);
   const opponentDrew = match.activeSeat === 'opponent' && latestAction?.seat === 'opponent' && latestAction.action === 'draw-card';
 
@@ -116,7 +114,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
     const firstCard = handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
     const drawButton = drawRef.current;
     const endTurn = turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    (firstCard ?? (drawButton && !drawButton.disabled ? drawButton : endTurn))?.focus();
+    (firstCard ?? (drawButton && !drawButton.disabled ? drawButton : endTurn))?.focus({ preventScroll: true });
   }, []);
 
   function drawCard() {
@@ -168,17 +166,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
   }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
 
   return (
-    <main className="relative flex min-h-dvh flex-col gap-2 px-3 pb-5 pt-4 text-[#fff8d8] sm:px-6">
-      <header className="grid grid-cols-[minmax(0,1fr)_min(56%,14rem)] items-start gap-x-3">
-        <div className="col-start-1 row-start-1 flex flex-wrap items-start gap-2">
-          {actions}
-          <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
-        </div>
-        <CombatantPanel label="Opponent" side={opponent} image={opponentImage}
-          power={getBoardPower(match, 'opponent')} shield={getBoardShield(match, 'opponent')}
-          className="col-start-2 row-start-1 justify-self-end lg:absolute lg:top-4 lg:right-6">
-          <p aria-live="polite" className="text-xs leading-tight">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand{opponentDrew ? ' · Drew a rune' : ''}</p>
-        </CombatantPanel>
+    <main className="combat-screen" style={{ '--board-columns': match.rules.columns } as CSSProperties}>
+      <header className="combat-toolbar">
+        {actions}
+        <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
       </header>
       {match.result && (
         <p role="status" className="text-center font-pixel">
@@ -190,8 +181,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
       ) : currentCard && legalPositions.length === 0 && (
         <RuneTargetMessage className="self-center px-4 py-2">{currentCard.consume ? 'No eligible Consume targets.' : 'The board is full.'}</RuneTargetMessage>
       )}
-      <div className="grid flex-1 place-items-center">
-        <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="table-fixed border-separate border-spacing-1">
+      <div className="combat-field">
+        <CombatantPanel label="Player" side={player} image={wizardImage} portraitFillsFrame
+          power={getBoardPower(match, 'player')} shield={getBoardShield(match, 'player')} />
+        <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="combat-board combat-metal-frame">
           <tbody>
             {match.board.map((cells, row) => (
               <tr key={row}>
@@ -207,8 +200,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
                     : 'Empty square';
                   return (
                     <td key={column} aria-label={label} className="p-0">
-                      <div className="relative size-[clamp(3rem,18vw,5rem)] lg:size-[clamp(3rem,calc((100dvh-32rem)/4),5rem)]">
-                        <div aria-hidden="true" className="absolute inset-0 border-[3px] border-[#7c735a] bg-black/30" />
+                      <div className="combat-board__socket">
                         {removed?.map((rune) => {
                           const delay = placed && rune.reason !== 'consume' ? RUNE_FADE_MS : 0;
                           const animation = rune.cardId === placed?.cardId
@@ -224,12 +216,12 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
                         {legal && (
                           <button
                             type="button"
-                            className="absolute inset-0 grid cursor-pointer place-items-center border-2 border-[#f2c14e] bg-black/20 p-0 focus-visible:outline-4 focus-visible:outline-white"
+                            className="combat-board__target"
                             aria-label={`${boardAction} at row ${row + 1}, column ${column + 1}`}
                             onKeyDown={(event) => moveBoardFocus(event, row, column)}
                             onClick={() => chooseSquare({ row, column })}
                           >
-                            <span className="bg-black/80 px-1 py-1 text-[10px] font-bold text-[#fff8d8]">{boardAction}</span>
+                            <span>{boardAction}</span>
                           </button>
                         )}
                       </div>
@@ -240,18 +232,18 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
             ))}
           </tbody>
         </table>
+        <CombatantPanel label="Opponent" side={opponent} image={opponentImage} portraitFillsFrame={monster?.id === 'goblin'}
+          power={getBoardPower(match, 'opponent')} shield={getBoardShield(match, 'opponent')}>
+          <p aria-live="polite" className="combatant-panel__hand">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand{opponentDrew ? ' · Drew a rune' : ''}</p>
+        </CombatantPanel>
       </div>
-      <footer className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,6fr)_minmax(14rem,1fr)]">
-        <CombatantPanel label="Player" side={player} image={wizardImage}
-          power={getBoardPower(match, 'player')} shield={getBoardShield(match, 'player')}
-          className="col-span-2 col-start-1 row-start-2 min-[360px]:col-span-1 lg:row-start-1" />
-        <ul ref={handRef} aria-label="Player hand"
-          className="isolate col-span-2 row-start-1 flex min-h-83 min-w-0 justify-center-safe overflow-x-auto px-6 pb-4 pt-8 lg:col-span-1 lg:col-start-2">
+      <footer className="combat-footer">
+        <ul ref={handRef} aria-label="Player hand" className="combat-hand">
           {player.hand.map((cardId, index) => {
             const card = cardDefinitions[match.cards[cardId].definitionId];
             const isSelected = selectedCardId === cardId;
             return (
-              <li key={cardId} className="relative flex min-w-24 basis-48 not-first:-ml-3 last:min-w-48 last:shrink-0 data-[selected=true]:z-10 hover:z-20 focus-within:z-20"
+              <li key={cardId}
                 data-selected={isSelected || undefined}
                 style={{ transform: `rotate(${getHandCardRotation(player.hand.length, index)}deg)` }}>
                 <SharedRuneCard
@@ -265,17 +257,18 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
             );
           })}
         </ul>
-        <div className="col-start-2 row-start-3 flex flex-col items-end gap-2 justify-self-end min-[360px]:row-start-2 lg:col-start-3 lg:row-start-1">
+        <div className="combat-actions">
           {!match.result && (
             <>
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
                 aria-describedby={handIsFull ? drawHintId : undefined}
-                className="pixel-button pixel-button--utility pixel-button--compact min-w-37.5 gap-2 disabled:opacity-60">
+                className="combat-button combat-button--draw">
                 DRAW <CombatStatBadge stat="focus" value={DRAW_FOCUS_COST} />
               </button>
               {handIsFull && <p id={drawHintId} className="text-right text-xs leading-tight">Draw goes to discard</p>}
               <div ref={turnControlRef}>
                 <EndTurnControl
+                  buttonClassName="combat-button combat-button--end-turn"
                   disabled={!canEndTurn}
                   onClick={() => {
                     restoreTurnFocus.current = true;

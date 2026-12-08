@@ -1,7 +1,10 @@
 .shared-rune-card {
   --discipline-accent: #b5d3bd;
   --card-width: 12rem;
-  --stat-size: 2.125rem;
+  --card-inset: 6px;
+  --stat-size: clamp(1rem, var(--card-width) / 7.5, 1.625rem);
+  --title-size: 0.6875rem;
+  --title-line-height: calc(var(--title-size) * 1.1);
   --effect-line-height: 1rem;
   --effect-padding: 3px;
   --effect-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
@@ -11,11 +14,11 @@
   position: relative;
   display: grid;
   flex: none;
-  grid-template-rows: calc(2.205em + 4px) minmax(0, 1fr) repeat(2, var(--effect-height));
+  grid-template-rows: max(var(--stat-size), 2 * var(--title-line-height)) minmax(0, 1fr) repeat(2, var(--effect-height));
   gap: 2px;
   width: var(--card-width);
   height: calc(var(--card-width) * 1.5);
-  padding: 7px 6px 4px;
+  padding: 1px var(--card-inset) 4px;
   border: 2px solid var(--metal);
   border-radius: 7px;
   background: var(--texture), linear-gradient(145deg,
@@ -38,7 +41,6 @@
 
 .shared-rune-card--compact {
   --card-width: 9rem;
-  --stat-size: 1.75rem;
   --diamond-size: 0.5rem;
   font-size: 0.75rem;
 }
@@ -61,15 +63,33 @@
 .shared-rune-card::before { top: 0; }
 .shared-rune-card::after { top: 100%; }
 
-.shared-rune-card__title {
+.shared-rune-card__header {
+  --badge-size: var(--stat-size);
   display: grid;
-  align-items: center;
-  overflow: hidden;
-  padding: 1px calc(var(--stat-size) - 0.75rem);
-  border: 1px solid var(--metal);
-  background: linear-gradient(180deg, #303743, #151920);
-  font-size: 1.05em;
-  line-height: 1.05;
+  grid-template-columns: var(--stat-size) minmax(0, 1fr) var(--stat-size);
+  align-content: start;
+  align-items: start;
+  column-gap: 2px;
+  margin-inline: calc(1px - var(--card-inset));
+}
+
+.shared-rune-card__header > * { grid-row: 1; }
+.shared-rune-card__header .combat-stat-badge--power { grid-column: 1; }
+.shared-rune-card__header .combat-stat-badge--shield { grid-column: 3; }
+
+.shared-rune-card__header .combat-stat-badge {
+  border-radius: 2px;
+  font-size: calc(var(--stat-size) * 0.63);
+}
+
+.shared-rune-card__title {
+  grid-column: 2;
+  min-height: var(--stat-size);
+  align-content: center;
+  font-size: var(--title-size);
+  line-height: var(--title-line-height);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .shared-rune-card__artwork {
@@ -103,19 +123,16 @@
 
 .shared-rune-card--compact .shared-rune-card__effects { font-size: 0.65625rem; }
 
-.shared-rune-card__effects .combat-stat-badge {
-  --badge-size: 0.9375rem;
-  --badge-border-width: 1px;
-  vertical-align: -2px;
+.shared-rune-card__focus-effect {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.3em;
 }
 
-.shared-rune-card__stats {
-  --badge-size: var(--stat-size);
-  position: absolute;
-  z-index: 1;
-  inset: -0.25rem -0.25rem auto;
-  display: flex;
-  justify-content: space-between;
+.shared-rune-card__focus-effect .combat-stat-badge {
+  --badge-size: 0.9375rem;
+  --badge-border-width: 1px;
 }
 
 button.shared-rune-card:enabled:hover:not([aria-pressed='true']) { transform: translateY(-6px); }
@@ -127,3 +144,59 @@ button.shared-rune-card:focus-visible {
   outline: 3px solid var(--pixel-focus, #f2c14e);
   outline-offset: 3px;
 }
+
+.combat-hand .shared-rune-card--hand {
+  --card-width: var(--hand-card-width);
+  --card-inset: clamp(4px, 0.42vw, 7px);
+  --title-size: clamp(0.6875rem, var(--card-width) * 0.093, 1.2rem);
+  --effect-line-height: clamp(0.82rem, 1.6dvh, 1.02rem);
+  --effect-padding: clamp(2px, 0.4dvh, 4px);
+  --metal: color-mix(in srgb, var(--discipline-accent), #6b6b70 63%);
+  height: calc(var(--card-width) * 1.68);
+  padding: 1px var(--card-inset) var(--card-inset);
+  border: 3px solid var(--metal);
+  border-color: color-mix(in srgb, var(--metal), white 22%) var(--metal)
+    color-mix(in srgb, var(--metal), black 34%) var(--metal);
+  border-radius: 8px 4px;
+  background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, color-mix(in srgb, var(--discipline-accent), #151b20 64%),
+      color-mix(in srgb, var(--discipline-accent), #151b20 85%) 70%), var(--combat-grain);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px #dcd5cc75, inset 0 0 0 3px #111315a8, 2px 3px 0 #101014, 0 6px 9px #0a0b0dc0;
+  font-family: var(--combat-type);
+  font-size: clamp(0.72rem, 0.85vw, 0.94rem);
+}
+
+.combat-hand .shared-rune-card--hand[data-discipline='fire'] { --discipline-accent: #c36c58; }
+.combat-hand .shared-rune-card--hand[data-discipline='frost'] { --discipline-accent: #668ec1; }
+.combat-hand .shared-rune-card--hand[data-discipline='wind'] { --discipline-accent: #a1b690; }
+
+.combat-hand .shared-rune-card--hand::before,
+.combat-hand .shared-rune-card--hand::after { content: none; }
+
+.combat-hand .shared-rune-card__title {
+  font-family: var(--combat-type);
+  font-weight: 700;
+  text-shadow: 0 1px 2px #141013;
+}
+
+.combat-hand .shared-rune-card__artwork {
+  border-width: 1px 0;
+  border-color: #a9aaab66;
+}
+
+.combat-hand .shared-rune-card__effects {
+  border: 1px solid color-mix(in srgb, var(--metal), #211d1d 42%);
+  border-radius: 3px 1px;
+  background: linear-gradient(140deg,
+    color-mix(in srgb, var(--discipline-accent), #2a2928 82%),
+    color-mix(in srgb, var(--discipline-accent), #1c1f23 91%)), var(--combat-grain);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px #131012a9;
+  font-family: inherit;
+  scrollbar-width: thin;
+}
+
+.combat-hand .shared-rune-card__effects strong { color: #fff0c9; }
+
+.combat-hand .shared-rune-card:disabled { opacity: 0.75; }

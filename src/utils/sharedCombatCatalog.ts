@@ -1,3 +1,4 @@
+import iceboundArt from '../assets/runes/cards/icebound.jpg';
 import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
 import { CARD_DEFINITIONS } from './cardCatalog';
 
@@ -77,7 +78,9 @@ export const SHARED_COMBAT_CATALOG = {
 
 export const STARTER_CARD_MEDIA = {
   cinder: CARD_DEFINITIONS.Firebolt, furnace: CARD_DEFINITIONS.Firebolt, scorch: CARD_DEFINITIONS.Scorch,
-  rimeguard: CARD_DEFINITIONS.FrostShield, icebound: CARD_DEFINITIONS.FrostShield, thaw: CARD_DEFINITIONS.AmplifyMagic,
+  rimeguard: CARD_DEFINITIONS.FrostShield,
+  icebound: { ...CARD_DEFINITIONS.FrostShield, cardImageSrc: iceboundArt },
+  thaw: CARD_DEFINITIONS.AmplifyMagic,
   gust: CARD_DEFINITIONS.Headwind, tailwind: CARD_DEFINITIONS.Headwind, crosswind: CARD_DEFINITIONS.Tornado,
   'void-shard': CARD_DEFINITIONS.ShadowBolt, 'hollow-grasp': CARD_DEFINITIONS.VoidTendrils, unmake: CARD_DEFINITIONS.ShadowBolt,
   sprout: CARD_DEFINITIONS.Heal, regrowth: CARD_DEFINITIONS.Heal, 'bark-ward': CARD_DEFINITIONS.Barricade,

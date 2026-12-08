@@ -9,7 +9,11 @@ const cardArt: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD
 
 function renderEffect(effect: CombatEffectDescription) {
   if (typeof effect === 'string') return effect;
-  return <>{effect.action}{'\u00a0'}<CombatStatBadge stat="focus" value={effect.focus} /></>;
+  return (
+    <span className="shared-rune-card__focus-effect">
+      {effect.action} <CombatStatBadge stat="focus" value={effect.focus} />
+    </span>
+  );
 }
 
 interface SharedRuneCardProps {
@@ -28,7 +32,11 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
   };
   const content = (
     <>
-      <span className="shared-rune-card__title font-pixel">{card.name}</span>
+      <span className="shared-rune-card__header">
+        <span className="shared-rune-card__title font-pixel">{card.name}</span>
+        <CombatStatBadge stat="power" value={card.power} />
+        {(size === 'hand' || card.shield > 0) && <CombatStatBadge stat="shield" value={card.shield} />}
+      </span>
       <span className="shared-rune-card__artwork">
         <img className="shared-rune-card__art" src={cardArt[card.id].cardImageSrc} alt="" />
       </span>
@@ -38,10 +46,6 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
       </span>
       <span className="shared-rune-card__effects shared-rune-card__effects--passive">
         {passive && <span><strong>{passive.trigger}:</strong> {renderEffect(passive.text)}</span>}
-      </span>
-      <span className="shared-rune-card__stats">
-        <CombatStatBadge stat="power" value={card.power} />
-        {card.shield > 0 && <CombatStatBadge stat="shield" value={card.shield} />}
       </span>
     </>
   );

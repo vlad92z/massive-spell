@@ -1,0 +1,259 @@
+.combat-screen {
+  --combat-type: Georgia, 'Times New Roman', serif;
+  --combat-ivory: #fff1ce;
+  --combat-blue: #65baff;
+  --combat-orange: #ffa45e;
+  --combat-grain: url('../../../assets/combat/slate-grain.png');
+  --combat-gutter: clamp(0.55rem, 1.25vw, 1.5rem);
+  --slot-gap: clamp(2px, 0.3vw, 5px);
+  --frame-width: clamp(4px, 0.58vw, 9px);
+  --slot-size: min(5.5rem, (100vw - 2 * var(--combat-gutter) - 2 * var(--frame-width) - (var(--board-columns) + 1) * var(--slot-gap)) / var(--board-columns));
+  --hand-card-width: clamp(9rem, 34vw, 11rem);
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  padding: var(--combat-gutter);
+  background: #14212a url('../../../assets/combat/woodland-altar.jpg') center / cover no-repeat;
+  color: var(--combat-ivory);
+}
+
+.combat-toolbar {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 0.75vw, 0.8rem);
+  padding-bottom: 0.3rem;
+}
+
+.combat-metal-frame,
+.combat-toolbar > button,
+.combat-button {
+  border: var(--bevel, 3px) solid #817a72;
+  border-color: #9c9388 #59544d #4b413a #82776d;
+  border-radius: 9px 5px;
+  background: linear-gradient(155deg, var(--metal-top, #454546), var(--metal-bottom, #222326) 70%), var(--combat-grain);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px #bdb0a256, inset 0 0 0 3px #100f12b5,
+    0 0 0 1px #171313, 0 3px 1px #141316, 0 6px 12px #07090c9c;
+}
+
+.combat-toolbar > button,
+.combat-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  color: var(--combat-ivory);
+  font-family: var(--combat-type);
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px #0b0a0a;
+}
+
+.combat-toolbar > button {
+  min-height: clamp(2rem, 4.2dvh, 2.75rem);
+  width: auto;
+  padding: 0.32rem clamp(0.35rem, 1.05vw, 1.1rem);
+  font-size: clamp(0.68rem, 1.02vw, 1rem);
+}
+
+.combat-toolbar > button:enabled:hover,
+.combat-button:enabled:hover { filter: brightness(1.18); }
+
+.combat-toolbar > button:enabled:active,
+.combat-button:enabled:active { transform: translateY(2px); }
+
+.combat-toolbar > button:disabled,
+.combat-button:disabled { opacity: 0.65; }
+
+.combat-toolbar > button:focus-visible,
+.combat-button:focus-visible {
+  outline: 2px solid var(--pixel-focus);
+  outline-offset: 3px;
+}
+
+.combat-field {
+  --portrait-width: min(100%, 11rem);
+  display: grid;
+  grid-template-areas: 'player opponent' 'board board';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 0.45rem;
+}
+
+.combatant-panel[data-side='player'] { grid-area: player; }
+.combatant-panel[data-side='opponent'] { grid-area: opponent; }
+
+.combat-board {
+  --bevel: var(--frame-width);
+  --metal-top: #675d4e;
+  --metal-bottom: #3b3a39;
+  grid-area: board;
+  border-collapse: separate;
+  border-spacing: var(--slot-gap);
+  table-layout: fixed;
+  outline: 1px solid #b6a28b70;
+  outline-offset: -3px;
+}
+
+.combat-board__socket {
+  position: relative;
+  width: var(--slot-size);
+  aspect-ratio: 1;
+  background: #263343 url('../../../assets/combat/slate-socket.png') center / 100% 100% no-repeat;
+}
+
+.combat-board__rune {
+  --rune-rim: var(--combat-blue);
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  border: clamp(2px, 0.27vw, 4px) solid var(--rune-rim);
+  border-color: color-mix(in srgb, var(--rune-rim), white 18%) var(--rune-rim)
+    color-mix(in srgb, var(--rune-rim), black 35%) color-mix(in srgb, var(--rune-rim), black 10%);
+  border-radius: 5px 3px;
+  background: #171e26;
+  box-shadow: 0 0 0 1px #111620, 0 0 6px color-mix(in srgb, var(--rune-rim), transparent 55%);
+  pointer-events: none;
+}
+
+.combat-board__rune[data-owner='opponent'] { --rune-rim: var(--combat-orange); }
+
+.combat-board__rune-stats {
+  --badge-size: clamp(1rem, var(--slot-size) * 0.25, 1.85rem);
+  position: absolute;
+  inset: 2px 2px auto;
+  display: flex;
+  justify-content: space-between;
+}
+
+.combat-board__target {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #d1a756;
+  border-radius: 3px;
+  background: #211b1080;
+  color: #fff8d8;
+  font: 700 clamp(0.73rem, 1.25vw, 1rem) / 1 var(--combat-type);
+}
+
+.combat-board__target span {
+  padding: 0.28em 0.35em;
+  border-radius: 2px;
+  background: #18140eed;
+}
+
+.combat-board__target:hover,
+.combat-board__target:focus-visible {
+  outline: 2px solid #ffe298;
+  outline-offset: -2px;
+  background: #6f511347;
+}
+
+.combat-footer {
+  display: grid;
+  align-items: end;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+.combat-hand {
+  display: flex;
+  min-width: 0;
+  isolation: isolate;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: 1.25rem 0.85rem 0.85rem;
+  scrollbar-color: #706659 #191d22;
+  scrollbar-width: thin;
+}
+
+.combat-hand > li {
+  position: relative;
+  flex: 0 0 var(--hand-card-width);
+}
+
+.combat-hand > li + li { margin-inline-start: -0.3rem; }
+.combat-hand > li[data-selected='true'] { z-index: 1; }
+.combat-hand > li:is(:hover, :focus-within) { z-index: 2; }
+
+.combat-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'draw end-turn' 'draw-hint draw-hint';
+  gap: 0.35rem 0.65rem;
+  width: min(100%, 22rem);
+  justify-self: end;
+}
+
+.combat-actions > div { grid-area: end-turn; }
+.combat-actions > p { grid-area: draw-hint; text-align: start; }
+
+.combat-button {
+  width: 100%;
+  min-height: clamp(2.6rem, 7.8dvh, 5rem);
+  padding: 0.38em 0.45em;
+  font-size: clamp(1rem, 2.05vw, 2rem);
+}
+
+.combat-button--draw {
+  --badge-size: clamp(1.3rem, 2.55vw, 2.5rem);
+  grid-area: draw;
+}
+
+.combat-button--end-turn {
+  --metal-top: #98703a;
+  --metal-bottom: #422b12;
+  min-height: clamp(2.6rem, 8.6dvh, 5.5rem);
+  border-color: #dbad67 #ae7439 #7a4d26 #c79351;
+  color: #ffe3a0;
+}
+
+.combat-screen .combat-stat-badge {
+  font-family: var(--combat-type);
+  font-weight: 700;
+}
+
+@media (min-width: 56rem) {
+  .combat-screen {
+    --slot-size: min(clamp(3.5rem, (100dvh - 12rem) / 6.25, 8.5rem), 27.8vw / var(--board-columns));
+    --hand-card-width: clamp(7.5rem, min(11.3vw, 20dvh), 12.5rem);
+  }
+
+  .combat-field {
+    --portrait-width: min(18.65vw, 2.65 * var(--slot-size), 21rem);
+    grid-template-areas: 'player board opponent';
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: clamp(0.5rem, 2.5vw, 2.5rem);
+    margin-top: 0;
+  }
+
+  .combat-field > .combatant-panel { margin-top: clamp(0.7rem, 3.5dvh, 2.4rem); }
+
+  .combat-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3.7fr) minmax(0, 1fr);
+    column-gap: clamp(0.45rem, 1.2vw, 1.25rem);
+  }
+
+  .combat-hand { grid-column: 2; }
+  .combat-hand > li { flex-shrink: 1; min-width: 0; }
+  .combat-hand > li:last-child { min-width: var(--hand-card-width); }
+
+  .combat-actions {
+    grid-column: 3;
+    grid-template-areas: 'draw' 'draw-hint' 'end-turn';
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    width: min(100%, 17rem);
+    padding-bottom: clamp(0.7rem, 3.4dvh, 2.15rem);
+  }
+
+  .combat-actions > p { text-align: end; }
+}

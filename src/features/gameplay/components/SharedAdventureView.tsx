@@ -121,13 +121,10 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     window.requestAnimationFrame(() => rulesButton.current?.focus());
   }
 
-  const actions = (
-    <div className={`flex flex-wrap items-center gap-2 ${match ? 'justify-start' : 'justify-end'}`}>
-      <button ref={rulesButton} type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto"
-        disabled={match?.pendingTarget?.seat === 'player'} onClick={() => setShowRules(true)}>How to Play</button>
-      <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>
-    </div>
-  );
+  const rulesAction = <button ref={rulesButton} type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto"
+    disabled={match?.pendingTarget?.seat === 'player'} onClick={() => setShowRules(true)}>How to Play</button>;
+  const exitAction = <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>;
+  const actions = <div className="flex flex-wrap items-center justify-end gap-2">{rulesAction}{exitAction}</div>;
 
   const lastCombatLog = match?.result && (
     <details className="mt-4 text-[#fff8d8]">
@@ -139,7 +136,8 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   return (
     <>
       <div className="pixel-screen min-h-screen" inert={showRules}>
-        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} actions={actions} dispatch={dispatchCombat} />}
+        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion}
+          actions={<>{exitAction}{rulesAction}</>} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
             session={{ draft, monster: MONSTER_CATALOG[encounter.monsterId], player: run.roster, opponent: createMonsterRoster(MONSTER_CATALOG[encounter.monsterId]) }}

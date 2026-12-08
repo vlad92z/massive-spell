@@ -67,7 +67,8 @@ describe('Adventure route', () => {
     expect(opening).toMatch(/>DRAW <span class="combat-stat-badge combat-stat-badge--focus font-pixel">1<span class="sr-only"> focus<\/span>/);
     expect(opening).not.toContain('Rimeguard');
     expect(opening).not.toContain('Round 1 / 40');
-    expect(opening).not.toContain('border-[#65baff]');
+    expect(opening).not.toContain('combat-board__rune');
+    expect(opening).toMatch(/aria-label="Player".*aria-label="Shared board".*aria-label="Opponent"/);
     const playerPanel = opening.match(/<section aria-label="Player".*?<\/section>/)?.[0];
     const opponentPanel = opening.match(/<section aria-label="Opponent".*?<\/section>/)?.[0];
     expect(playerPanel).toMatch(/wizard\.png.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
@@ -83,14 +84,14 @@ describe('Adventure route', () => {
     const html = renderCombat(store.getState().match);
     const playerCell = html.match(/<td aria-label="Player rune, Cinder, 3 Power".*?<\/td>/)?.[0];
     const opponentCell = html.match(/<td aria-label="Opponent rune, Rimeguard, 1 Power, 2 Shield".*?<\/td>/)?.[0];
-    expect(playerCell).toContain('border-[#65baff]');
+    expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('alt="Cinder"');
-    expect(playerCell).toContain('>P</span>3');
-    expect(playerCell).not.toContain('>S</span>');
-    expect(opponentCell).toContain('border-[#ffa45e]');
+    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>3<span/);
+    expect(playerCell).not.toContain('combat-stat-badge--shield');
+    expect(opponentCell).toContain('data-owner="opponent"');
     expect(opponentCell).toContain('alt="Rimeguard"');
-    expect(opponentCell).toContain('>P</span>1');
-    expect(opponentCell).toContain('>S</span>2');
+    expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>1<span/);
+    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>2<span/);
     expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">3<\/span>/);
     expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
 
@@ -134,6 +135,7 @@ describe('Adventure route', () => {
     const { match } = createCombatPreviewStore('frost-wind').getState();
     const html = renderCombat(match);
     const icebound = html.match(/Icebound<\/span>.*?<\/button>/)?.[0];
+    expect(html).toMatch(/shared-rune-card__header"><span[^>]*>Icebound<\/span><span[^>]*combat-stat-badge--power[^>]*>2.*?combat-stat-badge--shield[^>]*>2.*?shared-rune-card__artwork/);
     expect(icebound).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__effects"><span><strong>Consume:<\/strong> allied Frost/);
     expect(icebound).toContain('<span class="shared-rune-card__effects shared-rune-card__effects--passive"></span>');
 
@@ -151,8 +153,8 @@ describe('Adventure route', () => {
       passive: { trigger: 'end-turn', effect: { type: 'change-focus', target: 'opponent', amount: -2 } },
     } as const;
     const html = renderToStaticMarkup(<SharedRuneCard card={card} size="compact" />);
-    expect(html).toMatch(/>Gain\s+<span class="[^"]*combat-stat-badge--focus[^"]*">1<span class="sr-only"> focus/);
-    expect(html).toMatch(/<strong>End:<\/strong> Opponent loses\s+<span class="[^"]*combat-stat-badge--focus[^"]*">2<span class="sr-only"> focus/);
+    expect(html).toMatch(/shared-rune-card__focus-effect">Gain\s+<span class="[^"]*combat-stat-badge--focus[^"]*">1<span class="sr-only"> focus/);
+    expect(html).toMatch(/<strong>End:<\/strong> <span class="shared-rune-card__focus-effect">Opponent loses\s+<span class="[^"]*combat-stat-badge--focus[^"]*">2<span class="sr-only"> focus/);
   });
 
   it('highlights eligible Destroy targets and disables End Turn until the choice resolves', () => {
