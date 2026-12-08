@@ -99,7 +99,7 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
     case 'card-removed':
       return card(event.cardId) && onBoard && (event.sourceId === undefined || card(event.sourceId));
     case 'effect-triggered':
-      return card(event.cardId) && onBoard && ['cast', 'start-turn', 'end-turn', 'overload'].includes(String(event.trigger));
+      return card(event.cardId) && onBoard && ['cast', 'start-turn', 'end-turn', 'overload', 'discard'].includes(String(event.trigger));
     case 'card-returned':
       return card(event.cardId) && onBoard && isSeat(event.owner);
     case 'power-changed':
@@ -189,7 +189,8 @@ function isMatch(match: unknown, finished: boolean): match is SharedMatch {
     || typeof pending.sourceId !== 'string' || !Object.hasOwn(cards, pending.sourceId)
     || typeof pending.parentEventId !== 'string' || !eventIds.has(pending.parentEventId)
     || (pending.effect.filter !== undefined && !isRecord(pending.effect.filter))) return false;
-  return (pending.kind === 'return' && pending.effect.type === 'return')
+  return (pending.kind === 'return' && pending.effect.type === 'return'
+      && (pending.effect.selection === undefined || pending.effect.selection === 'manual'))
     || (pending.kind === 'destroy' && pending.effect.type === 'destroy' && pending.effect.selection === 'manual'
       && isInteger(pending.effect.count, 1) && isInteger(pending.remaining, 1) && isInteger(pending.destroyed));
 }

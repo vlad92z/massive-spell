@@ -156,6 +156,25 @@ describe('Adventure save and resume', () => {
     reload(drawn);
   });
 
+  it('restores Unmake’s Power and the discard trigger after an overflowing Draw', () => {
+    const session = firstMatch();
+    const match = session.match!;
+    const unmake = Object.values(match.cards).find(({ definitionId }) => definitionId === 'unmake')!;
+    const { player } = match.sides;
+    const owner = match.sides[unmake.owner];
+    const playerCards = [...player.hand, ...player.drawPile].filter((id) => id !== unmake.id);
+    const board = match.board.map((row) => [...row]);
+    board[0][0] = { cardId: unmake.id, power: 1, shield: 0 };
+    const ready = { ...match, board, sides: { ...match.sides,
+      [unmake.owner]: { ...owner, hand: owner.hand.filter((id) => id !== unmake.id), drawPile: owner.drawPile.filter((id) => id !== unmake.id) },
+      player: { ...player, hand: playerCards.slice(0, match.rules.handLimit), drawPile: playerCards.slice(match.rules.handLimit) },
+    } };
+    const drawn = advanceAdventure({ ...session, match: ready }, { type: 'combat', command: { type: 'draw-card', seat: 'player' } });
+    expect(drawn.match?.board[0][0]?.power).toBe(2);
+    expect(drawn.match?.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'effect-triggered', trigger: 'discard' }));
+    reload(drawn);
+  });
+
   it('commits each opponent action separately and resumes from the next action', () => {
     const start = firstMatch();
     const opponentStep = { type: 'opponent-step' } as const;

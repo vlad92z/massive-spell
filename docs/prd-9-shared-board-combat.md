@@ -25,6 +25,7 @@ A card definition can carry one Consume, one Cast, and one Passive. Consume filt
 | Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance keeps its own Shield and adds the old rune's current Power to its own. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
 | Destroy | Exclude the source. Remove all eligible targets in a batch, sample eligible targets at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
 | Return | Send the selected card to its owner's hand, or to that owner's discard if the hand is full. Placement later uses base stats. Return bypasses Overload. |
+| Discard | A hand discard or paid Draw overflow triggers board Passives that react to discarded runes, regardless of which side discarded. Board removals and Return overflow follow their own rules. |
 | Damage | Commit the amount. Spend as much as possible on each defending shield from left to right and top to bottom. Remove depleted runes together and apply excess damage to health before resolving their Overloads. Existing unshielded runes stay in play. Self-damage uses the same procedure against the source's owner. |
 | Overload | Trigger on Destroy, Consume, or Shield Break. Capture the removed card and its origin before resolving. Finish a nested chain before continuing with its queued siblings. If a batch removes A and B in that order, and A removes C, the triggers run A, C, B. |
 
@@ -43,7 +44,7 @@ See [the roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md)
 
 Use two effectless 2-Focus benchmarks. The standard rune has 4 Power and 0 Shield. The defensive rune has 4 Power and 4 Shield. Compare how much Power each contributes to attacks and how much damage each absorbs over its time on the board. A newly placed rune normally contributes to its side's attack before the opponent can break its Shield. Opening attack protection and effects during the placement turn can change that timing.
 
-The target is exactly one 4-Power rune per default five-rune Discipline group that must Consume a friendly rune of any Discipline. Fire, Frost, Life, and Lightning use this slot. Keep the Power transfer implicit in Consume text. Icebound starts with 4 Shield regardless of the Power it absorbs. Void can also have enemy Consume runes.
+Fire, Frost, Wind, Life, and Lightning each have a starter rune that must Consume an allied rune of any Discipline. Void has enemy Consume runes. Keep the Power transfer implicit in Consume text. Icebound starts with 4 Shield regardless of the Power it absorbs.
 
 | Discipline | Power tier | Identity |
 | --- | --- | --- |
@@ -82,13 +83,13 @@ Resolve the outgoing side's end Passives and attack, including any resulting Ove
 
 Focus gains and losses apply immediately to the specified side or sides. Gains can stack above 5 and losses stop at 0. The active side uses the adjusted total this turn. Changes to the inactive side persist into its next turn until its own reset. An End Passive that gives the opponent 1 Focus lets them start with 6 if they had 5. If their Start Passive also gives them 1, they have 7 when they can act.
 
-The playtest replaces the existing Wind Draw Casts with Focus gains.
+Wind gains Focus through Casts and Overloads.
 
 | Rune | Cast |
 | --- | --- |
 | Gust | Gain 1 Focus. |
-| Squall | Gain 1 Focus. |
-| Tailwind | Both sides gain 1 Focus. |
+| Squall | Overload. Gain 2 Focus. |
+| Tailwind | Both sides gain 2 Focus. |
 
 ### Playtest
 

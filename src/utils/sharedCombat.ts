@@ -4,7 +4,7 @@ import type {
 } from '../types/sharedCombat';
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  getHealthResult, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveTargetSelection, resolveOverloads,
+  getHealthResult, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
   resolveSharedMatchDamage, resolveTimedPassives, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
@@ -65,7 +65,7 @@ function validateEffect(effect: CastEffect, passive = false) {
       throw new Error('Invalid Destroy effect');
     }
   } else if (effect.type === 'return') {
-    if (passive) throw new Error('Return requires a Cast target choice');
+    if (passive && effect.selection !== 'random') throw new Error('A passive Return must select its target automatically');
   } else if (!Number.isSafeInteger(effect.amount)
     || (effect.type === 'change-focus' ? effect.amount === 0 : effect.type !== 'gain-power' && effect.amount <= 0)) {
     throw new Error('Invalid effect amount');
@@ -223,9 +223,10 @@ function drawOnTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog,
   const side = match.sides[seat];
   const drawn = drawMatchCard(side, match.rules.handLimit, random);
   const resolution = createEffectResolution(match, catalog, random);
-  recordCombatEvent(resolution, { type: 'cards-drawn', seat, amount: 1, overflow: side.hand.length === drawn.hand.length ? 1 : 0 });
-  return withCombatLog({ ...match, sides: { ...match.sides, [seat]: { ...drawn, focus: side.focus - DRAW_FOCUS_COST } } },
-    seat, 'draw-card', resolution);
+  const overflow = side.hand.length === drawn.hand.length ? 1 : 0;
+  const drawEventId = recordCombatEvent(resolution, { type: 'cards-drawn', seat, amount: 1, overflow });
+  const afterDraw = { ...match, sides: { ...match.sides, [seat]: { ...drawn, focus: side.focus - DRAW_FOCUS_COST } } };
+  return withCombatLog(resolveDiscardPassives(afterDraw, overflow, resolution, drawEventId), seat, 'draw-card', resolution);
 }
 
 function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog, random: () => number): SharedMatch {

@@ -18,9 +18,11 @@ export type CombatEffectDescription = string | { action: string; focus: number }
 
 function describeEffect(effect: CastEffect): CombatEffectDescription {
   switch (effect.type) {
-    case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power`;
+    case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power${effect.per === 'allied-rune' ? ' per allied rune' : ''}`;
+    case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
     case 'grant-shield': {
       if (effect.target === 'self') return `Gain ${effect.amount} Shield`;
+      if (effect.target === 'all-other') return `Give all other runes ${effect.amount} Shield`;
       return `${effect.adjacent ? 'Adjacent ally' : 'Ally'} with least Shield gains ${effect.amount}`;
     }
     case 'change-focus': {
@@ -31,10 +33,10 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
       return { action, focus: Math.abs(effect.amount) };
     }
     case 'discard-random':
-      return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} randomly`;
+      return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
     case 'heal': return `Heal ${effect.amount} HP`;
     case 'self-damage': return `Take ${effect.amount} damage`;
-    case 'return': return `Return ${describeTarget(effect.filter, 'rune')} to hand`;
+    case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {
       const plural = effect.selection === 'all' || effect.count !== 1;
       const count = effect.selection === 'all' ? 'all'
@@ -46,7 +48,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard' };
 
 export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
   return {

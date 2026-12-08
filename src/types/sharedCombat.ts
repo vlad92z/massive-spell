@@ -13,7 +13,8 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
-  passive?: { trigger: PassiveTrigger; effect: AutomaticEffect };
+  passive?: { trigger: Exclude<PassiveTrigger, 'discard'>; effect: AutomaticEffect }
+    | { trigger: 'discard'; effect: PowerEffect };
 }
 
 export interface CardTargetFilter {
@@ -31,15 +32,18 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload';
-type PowerEffect = { type: 'gain-power'; amount: number };
-type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly'; adjacent?: boolean };
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard';
+type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
+type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
+type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly' | 'all-other'; adjacent?: boolean };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
 type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
-export type ReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean } };
-type ImmediateEffect = PowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect;
-export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | ImmediateEffect;
+type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
+type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
+export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
+type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect;
+export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CastEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 
 export interface CombatCatalog {
@@ -133,7 +137,7 @@ export interface PendingDestroy extends PendingSelection {
   destroyed: number;
 }
 
-export type PendingTarget = PendingDestroy | (PendingSelection & { kind: 'return'; effect: ReturnEffect });
+export type PendingTarget = PendingDestroy | (PendingSelection & { kind: 'return'; effect: ManualReturnEffect });
 
 export type MatchResult =
   | { reason: 'health'; winner: MatchSeat | null }

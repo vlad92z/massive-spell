@@ -126,4 +126,4 @@ export function CombatLogControl({ match, catalog, disabled }: CombatLogProps & 
 }
 
 const actionLabels = { 'start-turn': 'Start Turn', 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target', 'draw-card': 'Draw' };
-const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload' };
+const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload', discard: 'a discard passive' };

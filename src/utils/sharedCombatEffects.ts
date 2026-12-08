@@ -107,17 +107,42 @@ function replaceCell(match: SharedMatch, position: BoardPosition, card: PlacedCa
 function changeSourcePower(
   match: SharedMatch, { sourceId, origin }: EffectSource, amount: number, resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
-  const cell = match.board[origin.row]?.[origin.column];
-  if (!cell || cell.cardId !== sourceId || amount === 0) return match;
+  if (match.board[origin.row]?.[origin.column]?.cardId !== sourceId) return match;
+  return changeRunePower(match, origin, amount, resolution, parentEventId);
+}
+
+function changeRunePower(
+  match: SharedMatch, position: BoardPosition, amount: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  if (amount === 0) return match;
+  const cell = match.board[position.row][position.column]!;
   const power = Math.max(0, cell.power + amount);
-  recordCombatEvent(resolution, { type: 'power-changed', cardId: sourceId, amount: power - cell.power, power, parentEventId });
-  return replaceCell(match, origin, { ...cell, power });
+  recordCombatEvent(resolution, { type: 'power-changed', cardId: cell.cardId, amount: power - cell.power, power, parentEventId });
+  return replaceCell(match, position, { ...cell, power });
+}
+
+function grantRuneShield(
+  match: SharedMatch, position: BoardPosition, amount: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  const cell = match.board[position.row][position.column]!;
+  const shield = cell.shield + amount;
+  recordCombatEvent(resolution, { type: 'shield-granted', cardId: cell.cardId, position, amount, shield, parentEventId });
+  return replaceCell(match, position, { ...cell, shield });
 }
 
 function grantShield(
-  match: SharedMatch, { seat, sourceId, origin }: EffectSource, effect: Extract<CastEffect, { type: 'grant-shield' }>,
+  match: SharedMatch, source: EffectSource, effect: Extract<CastEffect, { type: 'grant-shield' }>,
   resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
+  if (effect.target === 'all-other') {
+    const targets = getEffectTargets(match, source, effect, resolution.catalog);
+    if (targets.length > 0) return targets.reduce(
+      (current, position) => grantRuneShield(current, position, effect.amount, resolution, parentEventId), match,
+    );
+    recordCombatEvent(resolution, { type: 'no-effect-targets', cardId: source.sourceId, effect: 'grant-shield', parentEventId });
+    return match;
+  }
+  const { seat, sourceId, origin } = source;
   const candidates = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => {
     if (!cell || match.cards[cell.cardId].owner !== seat) return [];
     if (effect.target === 'self' && cell.cardId !== sourceId) return [];
@@ -132,12 +157,7 @@ function grantShield(
     return match;
   }
 
-  const { position, cell } = target;
-  const shield = cell.shield + effect.amount;
-  recordCombatEvent(resolution, {
-    type: 'shield-granted', cardId: cell.cardId, position, amount: effect.amount, shield, parentEventId,
-  });
-  return replaceCell(match, position, { ...cell, shield });
+  return grantRuneShield(match, target.position, effect.amount, resolution, parentEventId);
 }
 
 function applyDestroyBonus(match: SharedMatch, pending: PendingDestroy, resolution: EffectResolution): SharedMatch {
@@ -159,8 +179,9 @@ function discardRandom(match: SharedMatch, seat: MatchSeat, amount: number, reso
   const discardPile = [...side.discardPile];
   const count = Math.min(amount, hand.length);
   for (let i = 0; i < count; i += 1) discardPile.push(hand.splice(randomIndex(hand.length, resolution.random), 1)[0]);
-  recordCombatEvent(resolution, { type: 'cards-discarded', seat, amount: count, parentEventId });
-  return { ...match, sides: { ...match.sides, [seat]: { ...side, hand, discardPile } } };
+  const discardEventId = recordCombatEvent(resolution, { type: 'cards-discarded', seat, amount: count, parentEventId });
+  const discarded = { ...match, sides: { ...match.sides, [seat]: { ...side, hand, discardPile } } };
+  return resolveDiscardPassives(discarded, count, resolution, discardEventId);
 }
 
 function healSide(match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string): SharedMatch {
@@ -182,7 +203,7 @@ function returnToHand(match: SharedMatch, position: BoardPosition, resolution: E
   cells[column] = null;
   board[row] = cells;
   recordCombatEvent(resolution, { type: 'card-returned', cardId, owner, position, destination, parentEventId });
-  return { ...match, pendingTarget: null, board, sides: { ...match.sides, [owner]: { ...side, [zone]: [...side[zone], cardId] } } };
+  return { ...match, board, sides: { ...match.sides, [owner]: { ...side, [zone]: [...side[zone], cardId] } } };
 }
 
 function resolveEffect(
@@ -191,7 +212,15 @@ function resolveEffect(
   const { seat, sourceId } = source;
   const opponent = seat === 'player' ? 'opponent' : 'player';
   switch (effect.type) {
-    case 'gain-power': return changeSourcePower(match, source, effect.amount, resolution, parentEventId);
+    case 'gain-power': {
+      const count = effect.per === 'allied-rune'
+        ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length
+        : 1;
+      return changeSourcePower(match, source, effect.amount * count, resolution, parentEventId);
+    }
+    case 'grant-power': return getEffectTargets(match, source, effect.filter, resolution.catalog).reduce(
+      (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
+    );
     case 'grant-shield': return grantShield(match, source, effect, resolution, parentEventId);
     case 'heal': return healSide(match, seat, effect.amount, resolution, parentEventId);
     case 'self-damage': {
@@ -205,7 +234,12 @@ function resolveEffect(
     }
     case 'discard-random': return discardRandom(match, effect.target === 'self' ? seat : opponent, effect.amount, resolution, parentEventId);
     case 'return': {
-      if (getEffectTargets(match, source, effect.filter, resolution.catalog).length > 0) {
+      const candidates = getEffectTargets(match, source, effect.filter, resolution.catalog);
+      if (candidates.length > 0) {
+        if (effect.selection === 'random') {
+          const target = candidates[randomIndex(candidates.length, resolution.random)];
+          return returnToHand(match, target, resolution, parentEventId);
+        }
         return { ...match, pendingTarget: { ...source, kind: 'return', effect, parentEventId } };
       }
       recordCombatEvent(resolution, { type: 'no-effect-targets', cardId: sourceId, effect: 'return', parentEventId });
@@ -281,6 +315,24 @@ export function resolveTimedPassives(
   return current;
 }
 
+export function resolveDiscardPassives(
+  match: SharedMatch, count: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  if (count === 0) return match;
+
+  let current = match;
+  match.board.forEach((cells, row) => cells.forEach((cell, column) => {
+    if (!cell) return;
+    const { id, owner, definitionId } = match.cards[cell.cardId];
+    const passive = resolution.catalog.cards[definitionId].passive;
+    if (passive?.trigger !== 'discard') return;
+
+    current = triggerMatchEffect(current, { seat: owner, sourceId: id, origin: { row, column } },
+      { ...passive.effect, amount: passive.effect.amount * count }, 'discard', resolution, parentEventId);
+  }));
+  return current;
+}
+
 export function resolveTargetSelection(
   match: SharedMatch, seat: MatchSeat, position: BoardPosition, resolution: EffectResolution,
 ): SharedMatch {
@@ -289,7 +341,7 @@ export function resolveTargetSelection(
   if (!getPendingTargetPositions(match, resolution.catalog).some(({ row, column }) => row === position.row && column === position.column)) {
     return match;
   }
-  if (pending.kind === 'return') return returnToHand(match, position, resolution, pending.parentEventId);
+  if (pending.kind === 'return') return returnToHand({ ...match, pendingTarget: null }, position, resolution, pending.parentEventId);
 
   const batch = removeEffectTargets(match, [position], 'destroy', resolution, pending.parentEventId, pending.sourceId);
   const next = resolveOverloads(batch.match, batch.removed, resolution);
