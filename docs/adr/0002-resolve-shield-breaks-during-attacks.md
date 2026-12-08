@@ -1,5 +1,7 @@
 # Allocate shield damage before resolving Overload
 
+Superseded by the [player Shield pool](../prd-9-shared-board-combat.md#effects-and-damage).
+
 Resolve a hit in one batch. Commit its damage, spend it against the defending player's shields in row-major order, remove depleted cards together, then apply excess damage to health. Queue the broken cards' Overloads in board order and resolve them after the hit, finishing each resulting chain before the next sibling Overload. The combat log records each shield's contribution, the excess damage, and the trigger order.
 
 ## Considered options

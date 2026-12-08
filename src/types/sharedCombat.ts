@@ -35,7 +35,7 @@ export type DestroyEffect = {
 export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard';
 type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
-type ShieldEffect = { type: 'grant-shield'; amount: number; target: 'self' | 'lowest-shield-friendly' | 'all-other'; adjacent?: boolean };
+type ShieldEffect = { type: 'grant-shield'; amount: number };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
 type HealthEffect = { type: 'heal' | 'self-damage'; amount: number };
@@ -74,6 +74,7 @@ export interface MatchRules {
   rows: number;
   columns: number;
   firstSeat: MatchSeat;
+  firstTurnFocus?: number;
   openingHandSize: number;
   handLimit: number;
   skipOpeningAttack: boolean;
@@ -93,6 +94,7 @@ export interface MatchSide {
   health: number;
   maxHealth: number;
   focus: number;
+  shield: number;
   draftedDisciplines: readonly string[];
   drawPile: readonly string[];
   hand: readonly string[];
@@ -102,7 +104,6 @@ export interface MatchSide {
 export interface PlacedCard {
   cardId: string;
   power: number;
-  shield: number;
 }
 
 export interface BoardPosition {
@@ -170,11 +171,13 @@ export type CombatLogEvent = (
   | { type: 'card-played'; cardId: string; position: BoardPosition }
   | { type: 'attack-skipped' }
   | { type: 'attack-committed'; defender: MatchSeat; power: number; contributors?: readonly Pick<PlacedCard, 'cardId' | 'power'>[] }
+  | { type: 'shield-absorbed'; defender: MatchSeat; amount: number; shieldLeft: number }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
   | ({ type: 'card-removed'; sourceId?: string } & RemovedCard)
   | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger }
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
   | { type: 'focus-changed'; seat: MatchSeat; amount: number; focus: number }
+  | { type: 'shield-granted'; seat: MatchSeat; amount: number; shield: number }
   | { type: 'shield-granted'; cardId: string; position: BoardPosition; amount: number; shield: number }
   | { type: 'no-destroy-targets'; cardId: string }
   | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' | 'return' }

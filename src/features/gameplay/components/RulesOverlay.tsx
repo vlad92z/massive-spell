@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { BASE_FOCUS, DEFAULT_MATCH_RULES } from '../../../utils/sharedCombat';
 
 export function RulesOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -21,19 +22,19 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Take a Turn</h3>
-            <p>Start with five runes and 5 Focus. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a rune. Keep unplayed runes between turns. If you draw with six runes in hand, the new rune goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
+            <p>Both sides start with five runes. The first player gets {DEFAULT_MATCH_RULES.firstTurnFocus} Focus on the opening turn. Both sides get {BASE_FOCUS} Focus on all later turns. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a rune. Keep unplayed runes between turns. If you draw with six runes in hand, the new rune goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Play Runes</h3>
-            <p>Play a rune on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power. Cast resolves on play. Choose mandatory targets when prompted. Destroy, Consume, and shield breaks send runes to discard and trigger Overload.</p>
+            <p>Play a rune on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power. You immediately gain any Shield shown on the rune. Cast resolves on play. Choose mandatory targets when prompted. Destroy and Consume send runes to discard and trigger Overload.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">End Your Turn</h3>
-            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy. Shields absorb damage from left to right, top to bottom, and a rune breaks when its Shield reaches zero. Excess damage hits health. After your attack, your own Focus resets to 5. This reset also happens when the opening attack is skipped.</p>
+            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy, starting on the opening turn. Damage spends the defender's Shield first and hits Health with any excess. Damage leaves runes on the board. After your attack, your own Focus resets to {BASE_FOCUS}.</p>
           </section>
           <section>
             <h3 className="text-sm text-[#f2c14e]">Win and Upgrade</h3>
-            <p>Reduce the enemy to zero health before the 40-round limit. After a win, you can swap one reward for a rune of the same Discipline. Keep exploring Greenwood to find Golem Lord.</p>
+            <p>Reduce the enemy to zero health before the 40-round limit. When an encounter offers a reward, you can swap it for a rune of the same Discipline. Keep exploring Greenwood to find Golem Lord.</p>
           </section>
           <button ref={closeRef} type="button" onClick={onClose} className="pixel-button pixel-button--primary">Close Rules</button>
         </div>

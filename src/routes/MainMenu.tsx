@@ -7,14 +7,14 @@ import { useShowSettingsOverlay } from '../hooks/useUIState'
 import { SettingsOverlay } from '../components/SettingsOverlay'
 import { BREAKPOINTS } from '../styles/tokens'
 
-type MenuAction = 'solo' | 'arena' | 'settings'
+type MenuAction = 'quick-play' | 'arena' | 'settings'
 
 const menuItems: ReadonlyArray<{
   id: MenuAction
   title: string
   className: string
 }> = [
-  { id: 'solo', title: 'Adventure', className: 'pixel-button pixel-button--primary' },
+  { id: 'quick-play', title: 'Quick Play', className: 'pixel-button pixel-button--primary' },
   { id: 'arena', title: 'Arena', className: 'pixel-button pixel-button--primary' },
   { id: 'settings', title: 'Settings', className: 'pixel-button pixel-button--utility' },
 ]
@@ -32,7 +32,7 @@ export function MainMenu() {
   })
   const [activeElement, setActiveElement] = useState<MenuAction | null>(null)
   const buttonRefs = useRef<Record<MenuAction, HTMLButtonElement | null>>({
-    solo: null,
+    'quick-play': null,
     arena: null,
     settings: null,
   })
@@ -50,9 +50,9 @@ export function MainMenu() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  const handleSolo = useCallback(() => {
+  const handleQuickPlay = useCallback(() => {
     closeSettingsOverlay()
-    navigate('/solo')
+    navigate('/quick-play')
   }, [closeSettingsOverlay, navigate])
 
   const handleArena = useCallback(() => {
@@ -71,11 +71,11 @@ export function MainMenu() {
 
   const menuActions = useMemo<Record<MenuAction, () => void>>(
     () => ({
-      solo: handleSolo,
+      'quick-play': handleQuickPlay,
       arena: handleArena,
       settings: handleSettings,
     }),
-    [handleArena, handleSettings, handleSolo],
+    [handleArena, handleQuickPlay, handleSettings],
   )
 
   useEffect(() => {

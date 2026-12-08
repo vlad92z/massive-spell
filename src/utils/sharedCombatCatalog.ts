@@ -1,4 +1,3 @@
-import iceboundArt from '../assets/runes/cards/icebound.jpg';
 import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
 import { balanceFingerprint } from './balanceMetrics';
 import { CARD_DEFINITIONS } from './cardCatalog';
@@ -12,96 +11,63 @@ export const STARTER_DISCIPLINES: readonly Discipline[] = [
   { id: 'lightning', name: 'Lightning' },
 ];
 
+const shatter = {
+  name: 'Shatter', power: 0, shield: 0,
+  cast: { type: 'destroy', selection: 'manual', count: 1 },
+} as const;
+
 export const STARTER_COMBAT_CATALOG = {
   disciplines: STARTER_DISCIPLINES,
   cards: {
     cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 4, shield: 0 },
-    furnace: { id: 'furnace', name: 'Furnace', disciplineId: 'fire', power: 0, shield: 0,
-      consume: {}, cast: { type: 'self-damage', amount: 'consumed-power' } },
-    scorch: { id: 'scorch', name: 'Scorch', disciplineId: 'fire', power: 5, shield: 0,
-      passive: { trigger: 'end-turn', effect: { type: 'self-damage', amount: 3 } } },
-    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 4, shield: 8 },
-    icebound: { id: 'icebound', name: 'Icebound', disciplineId: 'frost', power: 4, shield: 8,
-      consume: { owner: 'friendly' } },
-    thaw: { id: 'thaw', name: 'Thaw', disciplineId: 'frost', power: 6, shield: 4,
-      passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 2, target: 'self' } } },
-    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
-    tailwind: { id: 'tailwind', name: 'Tailwind', disciplineId: 'wind', power: 2, shield: 0,
-      consume: { owner: 'friendly' }, cast: { type: 'change-focus', amount: 2, target: 'both' } },
-    crosswind: { id: 'crosswind', name: 'Crosswind', disciplineId: 'wind', power: 2, shield: 0, cast: {
-      type: 'return', filter: { owner: 'enemy' },
-    } },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 3, shield: 4 },
+    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 4, shield: 0 },
     'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 4, shield: 0 },
-    'hollow-grasp': { id: 'hollow-grasp', name: 'Hollow Grasp', disciplineId: 'void', power: 0, shield: 0,
-      consume: {}, cast: { type: 'discard-random', amount: 1, target: 'self' },
-      passive: { trigger: 'end-turn', effect: { type: 'destroy-self' } } },
-    unmake: { id: 'unmake', name: 'Unmake', disciplineId: 'void', power: 1, shield: 0,
-      passive: { trigger: 'discard', effect: { type: 'gain-power', amount: 1 } } },
-    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 0,
-      cast: { type: 'heal', amount: 2 } },
-    regrowth: { id: 'regrowth', name: 'Regrowth', disciplineId: 'life', power: 3, shield: 0,
-      consume: { owner: 'friendly' }, passive: { trigger: 'start-turn', effect: { type: 'heal', amount: 2 } } },
-    'bark-ward': { id: 'bark-ward', name: 'Bark Ward', disciplineId: 'life', power: 2, shield: 2,
-      passive: { trigger: 'overload', effect: { type: 'heal', amount: 5 } } },
-    spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 3, shield: 0, passive: {
-      trigger: 'overload', effect: { type: 'return', selection: 'random', filter: { adjacent: true, owner: 'enemy' } },
-    } },
-    arcflash: { id: 'arcflash', name: 'Arcflash', disciplineId: 'lightning', power: 4, shield: 0,
-      consume: { owner: 'friendly' } },
-    thunderclap: { id: 'thunderclap', name: 'Thunderclap', disciplineId: 'lightning', power: 4, shield: 0, passive: {
-      trigger: 'overload', effect: { type: 'grant-power', amount: 1, filter: { adjacent: true, owner: 'friendly' } },
-    } },
-
+    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 4 },
+    spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 4, shield: 0 },
+    'fire-shatter': { ...shatter, id: 'fire-shatter', disciplineId: 'fire' },
+    'frost-shatter': { ...shatter, id: 'frost-shatter', disciplineId: 'frost' },
+    'wind-shatter': { ...shatter, id: 'wind-shatter', disciplineId: 'wind' },
+    'void-shatter': { ...shatter, id: 'void-shatter', disciplineId: 'void' },
+    'life-shatter': { ...shatter, id: 'life-shatter', disciplineId: 'life' },
+    'lightning-shatter': { ...shatter, id: 'lightning-shatter', disciplineId: 'lightning' },
   },
 } satisfies CombatCatalog;
 
-const adventureRewardCards = {
-  wildfire: { id: 'wildfire', name: 'Wildfire', disciplineId: 'fire', power: 0, shield: 0,
-    cast: { type: 'gain-power', amount: 1, per: 'allied-rune' } },
-  'glacial-ward': { id: 'glacial-ward', name: 'Glacial Ward', disciplineId: 'frost', power: 0, shield: 10,
-    passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1, target: 'all-other' } } },
-  squall: { id: 'squall', name: 'Squall', disciplineId: 'wind', power: 2, shield: 0,
-    passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 2, target: 'self' } } },
-  'void-rend': { id: 'void-rend', name: 'Void Rend', disciplineId: 'void', power: 0, shield: 0, consume: { owner: 'enemy' } },
-  'heartwood-ward': { id: 'heartwood-ward', name: 'Heartwood Ward', disciplineId: 'life', power: 2, shield: 10 },
-  'storm-spark': { id: 'storm-spark', name: 'Storm Spark', disciplineId: 'lightning', power: 3, shield: 0, passive: {
-    trigger: 'overload', effect: { type: 'change-focus', amount: 1, target: 'self' },
-  } },
-} satisfies CombatCatalog['cards'];
+export const SHARED_COMBAT_CATALOG = STARTER_COMBAT_CATALOG;
 
-export const SHARED_COMBAT_CATALOG = {
-  ...STARTER_COMBAT_CATALOG,
-  cards: { ...STARTER_COMBAT_CATALOG.cards, ...adventureRewardCards },
-} satisfies CombatCatalog;
+type CardId = keyof typeof SHARED_COMBAT_CATALOG.cards;
 
 export const STARTER_CARD_MEDIA = {
-  cinder: CARD_DEFINITIONS.Firebolt, furnace: CARD_DEFINITIONS.Firebolt, scorch: CARD_DEFINITIONS.Scorch,
+  cinder: CARD_DEFINITIONS.Firebolt,
   rimeguard: CARD_DEFINITIONS.FrostShield,
-  icebound: { ...CARD_DEFINITIONS.FrostShield, cardImageSrc: iceboundArt },
-  thaw: CARD_DEFINITIONS.AmplifyMagic,
-  gust: CARD_DEFINITIONS.Headwind, tailwind: CARD_DEFINITIONS.Headwind, crosswind: CARD_DEFINITIONS.Tornado,
-  'void-shard': CARD_DEFINITIONS.ShadowBolt, 'hollow-grasp': CARD_DEFINITIONS.VoidTendrils, unmake: CARD_DEFINITIONS.ShadowBolt,
-  sprout: CARD_DEFINITIONS.Heal, regrowth: CARD_DEFINITIONS.Heal, 'bark-ward': CARD_DEFINITIONS.Barricade,
-  spark: CARD_DEFINITIONS.LightningBolt, arcflash: CARD_DEFINITIONS.LightningBolt, thunderclap: CARD_DEFINITIONS.LightningBolt,
-  wildfire: CARD_DEFINITIONS.Scorch, 'glacial-ward': CARD_DEFINITIONS.FrostShield, squall: CARD_DEFINITIONS.Tornado,
-  'void-rend': CARD_DEFINITIONS.VoidTendrils, 'heartwood-ward': CARD_DEFINITIONS.Barricade, 'storm-spark': CARD_DEFINITIONS.LightningBolt,
-} satisfies Record<keyof typeof SHARED_COMBAT_CATALOG.cards, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]>;
+  gust: CARD_DEFINITIONS.Headwind,
+  'void-shard': CARD_DEFINITIONS.ShadowBolt,
+  sprout: CARD_DEFINITIONS.Heal,
+  spark: CARD_DEFINITIONS.LightningBolt,
+  'fire-shatter': CARD_DEFINITIONS.Scorch,
+  'frost-shatter': CARD_DEFINITIONS.Avalanche,
+  'wind-shatter': CARD_DEFINITIONS.Tornado,
+  'void-shatter': CARD_DEFINITIONS.VoidTendrils,
+  'life-shatter': CARD_DEFINITIONS.ThrowRock,
+  'lightning-shatter': CARD_DEFINITIONS.LightningBolt,
+} satisfies Record<CardId, (typeof CARD_DEFINITIONS)[keyof typeof CARD_DEFINITIONS]>;
 
-export const ADVENTURE_REWARD_CARD_IDS = Object.keys(adventureRewardCards);
+export const ADVENTURE_REWARD_CARD_IDS: readonly CardId[] = [];
 
-const starterRosterCards: Record<string, readonly (keyof typeof STARTER_COMBAT_CATALOG.cards)[]> = {
-  fire: ['cinder', 'cinder', 'cinder', 'furnace', 'scorch'],
-  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'icebound', 'thaw'],
-  wind: ['gust', 'gust', 'gust', 'tailwind', 'crosswind'],
-  void: ['void-shard', 'void-shard', 'void-shard', 'hollow-grasp', 'unmake'],
-  life: ['sprout', 'sprout', 'sprout', 'regrowth', 'bark-ward'],
-  lightning: ['spark', 'spark', 'spark', 'arcflash', 'thunderclap'],
+const starterRosterCards: Readonly<Record<string, readonly CardId[]>> = {
+  fire: ['cinder', 'cinder', 'cinder', 'cinder', 'fire-shatter'],
+  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'rimeguard', 'frost-shatter'],
+  wind: ['gust', 'gust', 'gust', 'gust', 'wind-shatter'],
+  void: ['void-shard', 'void-shard', 'void-shard', 'void-shard', 'void-shatter'],
+  life: ['sprout', 'sprout', 'sprout', 'sprout', 'life-shatter'],
+  lightning: ['spark', 'spark', 'spark', 'spark', 'lightning-shatter'],
 };
 
 export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);
 
 export function createStarterRoster(
-  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof SHARED_COMBAT_CATALOG.cards)[]>> = {},
+  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly CardId[]>> = {},
 ): CharacterRoster {
   return {
     name,

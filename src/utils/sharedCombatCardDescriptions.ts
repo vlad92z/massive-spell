@@ -14,23 +14,23 @@ function describeTarget(filter: CardTargetFilter & { adjacent?: boolean }, noun:
   return [filter.adjacent && 'adj.', ...target, bounds].filter(Boolean).join(' ');
 }
 
-export type CombatEffectDescription = string | { action: string; focus: number };
+export type CombatEffectDescription = string | { action: string; stat: 'focus' | 'shield'; amount: number };
+
+function describeShieldGain(amount: number): CombatEffectDescription {
+  return { action: 'Gain', stat: 'shield', amount };
+}
 
 function describeEffect(effect: CastEffect): CombatEffectDescription {
   switch (effect.type) {
     case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power${effect.per === 'allied-rune' ? ' per allied rune' : ''}`;
     case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
-    case 'grant-shield': {
-      if (effect.target === 'self') return `Gain ${effect.amount} Shield`;
-      if (effect.target === 'all-other') return `Give all other runes ${effect.amount} Shield`;
-      return `${effect.adjacent ? 'Adjacent ally' : 'Ally'} with least Shield gains ${effect.amount}`;
-    }
+    case 'grant-shield': return describeShieldGain(effect.amount);
     case 'change-focus': {
       const loses = effect.amount < 0;
       const action = effect.target === 'both' ? `Both sides ${loses ? 'lose' : 'gain'}`
         : effect.target === 'opponent' ? `Opponent ${loses ? 'loses' : 'gains'}`
           : loses ? 'Lose' : 'Gain';
-      return { action, focus: Math.abs(effect.amount) };
+      return { action, stat: 'focus', amount: Math.abs(effect.amount) };
     }
     case 'discard-random':
       return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
@@ -39,6 +39,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'destroy-self': return 'Destroy this rune';
     case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {
+      if (effect.selection === 'manual' && effect.count === 1 && !effect.filter) return 'Destroy any rune';
       const plural = effect.selection === 'all' || effect.count !== 1;
       const count = effect.selection === 'all' ? 'all'
         : effect.selection === 'random' && effect.count === 1 ? 'random'
@@ -51,26 +52,30 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
 
 const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard' };
 
-export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
+export function describeSharedCombatEffects({ consume, shield, cast, passive }: CombatCardDefinition) {
+  const castEffects: CombatEffectDescription[] = [];
+  if (shield > 0) castEffects.push(describeShieldGain(shield));
+  if (cast) castEffects.push(describeEffect(cast));
+
   return {
     consume: consume && (Object.keys(consume).length === 0 ? 'any rune'
       : describeTarget(consume, consume.disciplineId || consume.owner === 'enemy' ? '' : 'rune')),
-    cast: cast && describeEffect(cast),
+    castEffects,
     passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
   };
 }
 
 function formatEffect(effect: CombatEffectDescription) {
-  return typeof effect === 'string' ? effect : `${effect.action} ${effect.focus} Focus`;
+  if (typeof effect === 'string') return effect;
+  const stat = effect.stat === 'focus' ? 'Focus' : 'Shield';
+  return `${effect.action} ${effect.amount} ${stat}`;
 }
 
 export function describeSharedCombatCard(card: CombatCardDefinition): string {
-  const { power, shield } = card;
-  const { consume, cast, passive } = describeSharedCombatEffects(card);
-  const stats = `${power} Power${shield ? ` · ${shield} Shield` : ''}`;
-  const lines = [stats];
+  const { consume, castEffects, passive } = describeSharedCombatEffects(card);
+  const lines = [`${card.power} Power`];
   if (consume) lines.push(`Consume: ${consume}`);
-  if (cast) lines.push(formatEffect(cast));
+  lines.push(...castEffects.map(formatEffect));
   if (passive) lines.push(`${passive.trigger}: ${formatEffect(passive.text)}`);
   return lines.join('\n');
 }

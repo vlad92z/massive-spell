@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
-import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
+import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
 import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
@@ -57,7 +57,6 @@ function BoardRune({ card, cell, isPlayerCard, animation, decorative = false }: 
       <img src={cardArt[card.id].cardImageSrc} alt={decorative ? '' : card.name} className="block size-full object-cover [image-rendering:pixelated]" />
       <div aria-hidden="true" className="combat-board__rune-stats">
         <CombatStatBadge stat="power" value={cell.power} />
-        {cell.shield > 0 && <CombatStatBadge stat="shield" value={cell.shield} />}
       </div>
     </div>
   );
@@ -202,13 +201,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
         if (event.type === 'card-played') {
           playRuneSound(cardArt[match.cards[event.cardId].definitionId].spellSound);
         }
-        if (event.type === 'shield-absorbed' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          const { row, column } = event.position;
-          boardRef.current?.rows[row]?.cells[column]?.animate?.(
-            [{ filter: 'brightness(1.8)', outline: '3px solid #9ed9f5' }, { filter: 'brightness(1)', outline: '3px solid transparent' }],
-            380,
-          );
-        }
       }
     }
   }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
@@ -229,7 +221,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
           <CombatantPanel label="Player" name={player.name} counterMotion={counterMotion('player')} stats={{
-            health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
+            health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: player.shield,
           }} />
           {!match.result && (
             <div className="combat-actions">
@@ -269,7 +261,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                   const isPlayerCard = instance?.owner === 'player';
                   const removed = boardMotion?.removed.filter(({ position }) => position.row === row && position.column === column);
                   const label = card && cell
-                    ? `${isPlayerCard ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power${cell.shield > 0 ? `, ${cell.shield} Shield` : ''}`
+                    ? `${isPlayerCard ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power`
                     : 'Empty square';
                   const position = { row, column };
                   return (
@@ -319,7 +311,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
         </table>
         <div className="combat-sidebar combat-opponent">
           <CombatantPanel label="Opponent" name={opponent.name} monster={monster} counterMotion={counterMotion('opponent')} stats={{
-            health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
+            health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: opponent.shield,
           }}>
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
             {previewCard && (

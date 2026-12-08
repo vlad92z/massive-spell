@@ -20,7 +20,8 @@ function isStringList(value: unknown, length: number) {
 
 function isBalanceSide(value: unknown): value is BalanceSide {
   return isObject(value) && isStringList(value.disciplines, 3) && isStringList(value.deck, 15)
-    && isInteger(value.maxHealth, 1) && isInteger(value.attackHealthDamage) && Array.isArray(value.runes)
+    && isInteger(value.maxHealth, 1) && isInteger(value.attackHealthDamage)
+    && (value.shieldAbsorbed === undefined || isInteger(value.shieldAbsorbed)) && Array.isArray(value.runes)
     && value.runes.length <= 15 && value.runes.every((rune: unknown) => isObject(rune)
       && typeof rune.definitionId === 'string' && typeof rune.name === 'string' && typeof rune.disciplineId === 'string'
       && Object.keys(BALANCE_RUNE_TOTALS).every((key) => isInteger(rune[key], key === 'attackPower' ? Number.MIN_SAFE_INTEGER : 0)));
@@ -37,6 +38,7 @@ export function isBalanceMatch(value: unknown): value is BalanceMatch {
 
   const { rules, result, sides } = value;
   return (rules.firstSeat === 'player' || rules.firstSeat === 'opponent') && typeof rules.skipOpeningAttack === 'boolean'
+    && (rules.firstTurnFocus === undefined || isInteger(rules.firstTurnFocus))
     && isInteger(rules.rows, 1) && isInteger(rules.columns, 1) && isInteger(rules.handLimit, 1)
     && isInteger(rules.openingHandSize) && isInteger(rules.roundLimit, 1)
     && (rules.timeoutOutcome === 'draw' || rules.timeoutOutcome === 'defeat')

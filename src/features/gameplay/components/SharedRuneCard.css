@@ -3,14 +3,11 @@
   --card-height: 18rem;
   --card-width: calc(var(--card-height) * 5 / 7);
   --card-inset: 6px;
-  --stat-size: clamp(1rem, var(--card-height) / 11.25, 1.625rem);
-  --stat-box-extension: 2px;
-  --stat-box-size: calc(var(--stat-size) + var(--stat-box-extension));
+  --power-size: clamp(1rem, var(--card-height) / 11.25, 1.625rem);
   --title-size: 0.6875rem;
   --effect-line-height: 1rem;
   --effect-padding: 4.5px;
-  --effect-gap: 2px;
-  --effect-row-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px + var(--effect-gap));
+  --effect-row-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
   --effect-row-size: var(--effect-row-height);
   --diamond-size: 0.625rem;
   --metal: #727883;
@@ -22,10 +19,11 @@
   position: relative;
   display: grid;
   flex: none;
-  grid-template-rows: max(var(--stat-box-size), 2 * var(--title-size)) minmax(0, 1fr) repeat(2, var(--effect-row-size));
+  grid-template-rows: auto minmax(0, 1fr) repeat(2, var(--effect-row-size));
+  row-gap: 2px;
   width: var(--card-width);
   height: var(--card-height);
-  padding: 0 var(--card-inset) 4px;
+  padding: var(--card-inset);
   border: var(--frame-width) solid var(--metal);
   border-bottom-color: var(--frame-bottom);
   border-radius: var(--frame-radius) var(--frame-radius-alt);
@@ -71,51 +69,40 @@
 .shared-rune-card::before { top: 0; }
 .shared-rune-card::after { top: 100%; }
 
-.shared-rune-card__header {
-  --badge-size: var(--stat-box-size);
-  display: grid;
-  grid-template-columns: var(--stat-size) minmax(0, 1fr) var(--stat-size);
-  align-content: start;
-  align-items: start;
-  column-gap: var(--stat-box-extension);
-  margin-inline: calc(-1 * var(--card-inset));
+.shared-rune-card__box {
+  --box-border: #626874;
+  border: 1px solid var(--box-border);
+  background: #222b36;
 }
 
-.shared-rune-card__header > * { grid-row: 1; }
-
-.shared-rune-card__header .combat-stat-badge {
-  padding: var(--frame-width) var(--stat-box-extension) var(--stat-box-extension);
-  border-width: 0 0 var(--frame-width);
-  border-color: var(--metal);
-  border-bottom-color: var(--frame-bottom);
-  border-radius: 0;
-  box-shadow: none;
-  font-size: calc(var(--stat-size) * 0.71);
+.shared-rune-card__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px 2px 2px;
+  text-align: left;
 }
 
 .shared-rune-card__header .combat-stat-badge--power {
-  grid-column: 1;
-  padding-left: var(--frame-width);
-  border-right-width: var(--frame-width);
-  border-top-left-radius: max(0px, var(--frame-radius) - var(--frame-width));
-}
-
-.shared-rune-card__header .combat-stat-badge--shield {
-  grid-column: 3;
-  justify-self: end;
-  padding-right: var(--frame-width);
-  border-left-width: var(--frame-width);
-  border-top-right-radius: max(0px, var(--frame-radius-alt) - var(--frame-width));
+  --badge-size: var(--power-size);
+  --badge-border-width: 1px;
+  margin: -2px 0 -2px -2px;
+  box-sizing: border-box;
+  height: var(--badge-size);
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 1px solid transparent;
+  border-right-color: var(--box-border);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 4px #100c1580;
+  font-size: calc(var(--power-size) * 0.71);
 }
 
 .shared-rune-card__title {
-  grid-column: 2;
-  min-height: var(--stat-size);
-  align-content: center;
   font-size: var(--title-size);
   line-height: 1;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 
 .shared-rune-card__artwork {
@@ -137,12 +124,10 @@
   display: grid;
   align-content: safe center;
   overflow: auto;
-  margin-top: var(--effect-gap);
-  padding: var(--effect-padding) 2px;
-  border: 1px solid #626874;
-  background: #222b36;
+  padding: var(--effect-padding) 4px;
   font-family: system-ui, sans-serif;
   line-height: var(--effect-line-height);
+  text-align: left;
 }
 
 .shared-rune-card__effects--passive { background: #161c27; }
@@ -150,15 +135,15 @@
 
 .shared-rune-card--compact .shared-rune-card__effects { font-size: 0.65625rem; }
 
-.shared-rune-card__focus-effect {
+.shared-rune-card__stat-effect {
   display: inline-flex;
   max-width: 100%;
   align-items: center;
   gap: 0.3em;
 }
 
-.shared-rune-card__focus-effect .combat-stat-badge {
-  --badge-size: 0.9375rem;
+.shared-rune-card__stat-effect .combat-stat-badge {
+  --badge-size: min(0.9375rem, var(--effect-line-height));
   --badge-border-width: 1px;
 }
 
@@ -175,7 +160,7 @@ button.shared-rune-card:focus-visible {
 .shared-rune-card--hand {
   --card-height: var(--hand-card-height);
   --card-inset: clamp(4px, 0.42vw, 7px);
-  --stat-size: clamp(1rem, var(--card-height) / 12.6, 1.625rem);
+  --power-size: clamp(1rem, var(--card-height) / 12.6, 1.625rem);
   --title-size: clamp(0.6875rem, var(--card-height) * 0.055, 1.2rem);
   --effect-line-height: clamp(0.82rem, 1.6dvh, 1.02rem);
   --effect-padding: clamp(3.5px, 0.4dvh + 1.5px, 5.5px);
@@ -184,7 +169,6 @@ button.shared-rune-card:focus-visible {
   --frame-radius: 8px;
   --frame-radius-alt: 4px;
   --frame-bottom: color-mix(in srgb, var(--metal), black 34%);
-  padding: 0 var(--card-inset) var(--card-inset);
   border-top-color: color-mix(in srgb, var(--metal), white 22%);
   background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 5px),
     linear-gradient(160deg, color-mix(in srgb, var(--discipline-accent), #151b20 64%),
@@ -229,14 +213,17 @@ button.shared-rune-card:focus-visible {
   border-color: #a9aaab66;
 }
 
-.shared-rune-card--hand .shared-rune-card__effects {
-  border: 1px solid color-mix(in srgb, var(--metal), #211d1d 42%);
+.shared-rune-card--hand .shared-rune-card__box {
+  --box-border: color-mix(in srgb, var(--metal), #211d1d 42%);
   border-radius: 3px 1px;
   background: linear-gradient(140deg,
     color-mix(in srgb, var(--discipline-accent), #2a2928 82%),
     color-mix(in srgb, var(--discipline-accent), #1c1f23 91%)), var(--combat-grain);
   background-blend-mode: soft-light;
   box-shadow: inset 0 0 0 1px #131012a9;
+}
+
+.shared-rune-card--hand .shared-rune-card__effects {
   font-family: inherit;
   scrollbar-width: thin;
 }

@@ -87,8 +87,6 @@ export const MONSTER_CATALOG = {
     maxHealth: 28,
     sharedCombat: {
       difficulty: 'advanced', maxHealth: 34, preferredDisciplines: ['void', 'fire', 'wind'],
-      rosterOverrides: { void: ['void-shard', 'void-shard', 'hollow-grasp', 'unmake', 'unmake'] },
-      lootCardIds: ['void-rend', 'hollow-grasp', 'unmake'],
     },
     arcaneDustRewardRange: [4, 7],
     rewardCardNames: ['ShadowBolt', 'VoidTendrils', 'Heal'],
@@ -105,7 +103,6 @@ export const MONSTER_CATALOG = {
     maxHealth: 50,
     sharedCombat: {
       difficulty: 'boss', preferredDisciplines: ['frost', 'life', 'lightning'],
-      rosterOverrides: { frost: ['rimeguard', 'rimeguard', 'icebound', 'icebound', 'thaw'] },
       draftOverrides: { forced: { opponent: ['frost'] }, blocked: { player: ['life'] } },
       lootCardIds: [],
     },

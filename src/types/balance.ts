@@ -23,6 +23,7 @@ export interface BalanceSide {
   deck: string[];
   maxHealth: number;
   attackHealthDamage: number;
+  shieldAbsorbed?: number;
   runes: BalanceRune[];
 }
 

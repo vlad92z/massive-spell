@@ -4,7 +4,7 @@ import type {
 } from '../types/sharedCombat';
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  getHealthResult, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
+  getHealthResult, grantPlayerShield, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
   resolveSharedMatchDamage, resolveTimedPassives, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
@@ -12,17 +12,18 @@ export const BASE_FOCUS = 5;
 export const DRAW_FOCUS_COST = 1;
 export const PLAY_FOCUS_COST = 2;
 
-export const DEFAULT_MATCH_RULES: Readonly<MatchRules> = {
+export const DEFAULT_MATCH_RULES = {
   rows: 4,
   columns: 4,
   firstSeat: 'player',
+  firstTurnFocus: 3,
   openingHandSize: 5,
   handLimit: 6,
-  skipOpeningAttack: true,
+  skipOpeningAttack: false,
   roundLimit: 40,
   timeoutOutcome: 'defeat',
   simultaneousDefeatOutcome: 'defeat',
-};
+} as const satisfies MatchRules;
 
 function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: MatchEntry, catalog: CombatCatalog) {
   const knownDisciplines = new Set(catalog.disciplines.map(({ id }) => id));
@@ -77,12 +78,13 @@ function validateEffect(effect: CastEffect, passive = false, consumes = false) {
   }
 }
 
-function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize: number): MatchSide {
+function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize: number, focus: number): MatchSide {
   return {
     name: entry.roster.name,
     health: entry.roster.maxHealth,
     maxHealth: entry.roster.maxHealth,
-    focus: BASE_FOCUS,
+    focus,
+    shield: 0,
     draftedDisciplines: [...entry.draftedDisciplines],
     hand: shuffledCards.slice(0, openingHandSize),
     drawPile: shuffledCards.slice(openingHandSize),
@@ -100,9 +102,10 @@ export function createSharedMatch(
   if (![rules.rows, rules.columns, rules.roundLimit, rules.handLimit,
     entries.player.roster.maxHealth, entries.opponent.roster.maxHealth,
   ].every((number) => Number.isSafeInteger(number) && number > 0)
+    || !Number.isSafeInteger(rules.firstTurnFocus) || rules.firstTurnFocus < 0
     || !Number.isSafeInteger(rules.openingHandSize) || rules.openingHandSize < 0
     || rules.openingHandSize > rules.handLimit) {
-    throw new Error('Invalid match dimensions, health, or limits');
+    throw new Error('Invalid match dimensions, Focus, health, or limits');
   }
 
   if (entries.player.draftedDisciplines.some((id) => entries.opponent.draftedDisciplines.includes(id))) {
@@ -110,9 +113,10 @@ export function createSharedMatch(
   }
   const playerCards = createMatchCards('player', entries.player, catalog);
   const opponentCards = createMatchCards('opponent', entries.opponent, catalog);
+  const startingFocus = (seat: MatchSeat) => seat === rules.firstSeat ? rules.firstTurnFocus : BASE_FOCUS;
   const sides = {
-    player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize),
-    opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize),
+    player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize, startingFocus('player')),
+    opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize, startingFocus('opponent')),
   };
   return {
     rules,
@@ -151,18 +155,10 @@ export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, 
   }));
 }
 
-function sumBoardStat(match: SharedMatch, seat: MatchSeat, stat: 'power' | 'shield'): number {
-  return match.board.flat().reduce((total, cell) => (
-    cell && match.cards[cell.cardId]?.owner === seat ? total + cell[stat] : total
-  ), 0);
-}
-
 export function getBoardPower(match: SharedMatch, seat: MatchSeat): number {
-  return sumBoardStat(match, seat, 'power');
-}
-
-export function getBoardShield(match: SharedMatch, seat: MatchSeat): number {
-  return sumBoardStat(match, seat, 'shield');
+  return match.board.flat().reduce((total, cell) => (
+    cell && match.cards[cell.cardId]?.owner === seat ? total + cell.power : total
+  ), 0);
 }
 
 export function placeMatchCard(
@@ -183,7 +179,7 @@ export function placeMatchCard(
   const cells = [...board[row]];
   const absorbedPower = target?.power ?? 0;
   const power = definition.power + absorbedPower;
-  cells[column] = { cardId, power, shield: definition.shield };
+  cells[column] = { cardId, power };
   board[row] = cells;
   if (absorbedPower > 0) recordCombatEvent(resolution, {
     type: 'power-changed', cardId, amount: absorbedPower, power, parentEventId: playEventId,
@@ -197,7 +193,8 @@ export function placeMatchCard(
       ...side, focus: side.focus - PLAY_FOCUS_COST, hand: side.hand.filter((id) => id !== cardId),
     } },
   };
-  const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
+  const withShield = grantPlayerShield(placed, seat, definition.shield, resolution, playEventId);
+  const afterOverloads = batch ? resolveOverloads(withShield, batch.removed, resolution) : withShield;
   const cast = definition.cast?.type === 'self-damage' && definition.cast.amount === 'consumed-power'
     ? { ...definition.cast, amount: Math.max(0, absorbedPower) }
     : definition.cast;

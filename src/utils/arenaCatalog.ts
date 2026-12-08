@@ -3,7 +3,7 @@ import type { MonsterId } from '../types/game';
 import type { CombatCardDefinition, CombatCatalog } from '../types/sharedCombat';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { createStarterRoster, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { ADVENTURE_REWARD_CARD_IDS, createStarterRoster, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 export function getArenaLibrary() {
   const { cards }: CombatCatalog = SHARED_COMBAT_CATALOG;
@@ -35,6 +35,6 @@ export function getArenaMonsterDetails(monsterId: MonsterId): ArenaMonsterDetail
       discipline: disciplines.find(({ id }) => id === group.disciplineId)!.name,
       cards: group.cards.map(({ definitionId }) => cards[definitionId as keyof typeof cards]),
     })),
-    loot: lootCardIds ? lootCardIds.map((id) => cards[id]) : null,
+    loot: lootCardIds ? lootCardIds.map((id) => cards[id]) : ADVENTURE_REWARD_CARD_IDS.length > 0 ? null : [],
   };
 }

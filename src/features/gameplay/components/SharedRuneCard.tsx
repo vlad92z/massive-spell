@@ -10,8 +10,8 @@ const cardArt: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD
 function renderEffect(effect: CombatEffectDescription) {
   if (typeof effect === 'string') return effect;
   return (
-    <span className="shared-rune-card__focus-effect">
-      {effect.action} <CombatStatBadge stat="focus" value={effect.focus} />
+    <span className="shared-rune-card__stat-effect">
+      {effect.action} <CombatStatBadge stat={effect.stat} value={effect.amount} />
     </span>
   );
 }
@@ -25,26 +25,25 @@ interface SharedRuneCardProps {
 }
 
 export function SharedRuneCard({ card, size, isSelected = false, disabled, onClick }: SharedRuneCardProps) {
-  const { consume, cast, passive } = describeSharedCombatEffects(card);
+  const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const frame = {
     className: `shared-rune-card shared-rune-card--${size}`,
     'data-discipline': card.disciplineId,
   };
   const content = (
     <>
-      <span className="shared-rune-card__header">
-        <span className="shared-rune-card__title font-pixel">{card.name}</span>
+      <span className="shared-rune-card__box shared-rune-card__header">
         <CombatStatBadge stat="power" value={card.power} />
-        {card.shield > 0 && <CombatStatBadge stat="shield" value={card.shield} />}
+        <span className="shared-rune-card__title font-pixel">{card.name}</span>
       </span>
       <span className="shared-rune-card__artwork">
         <img className="shared-rune-card__art" src={cardArt[card.id].cardImageSrc} alt="" />
       </span>
-      <span className="shared-rune-card__effects">
+      <span className="shared-rune-card__box shared-rune-card__effects">
         {consume && <span><strong>Consume:</strong> {consume}</span>}
-        {cast && <span>{renderEffect(cast)}</span>}
+        {castEffects.map((effect, index) => <span key={index}>{renderEffect(effect)}</span>)}
       </span>
-      <span className="shared-rune-card__effects shared-rune-card__effects--passive">
+      <span className="shared-rune-card__box shared-rune-card__effects shared-rune-card__effects--passive">
         {passive && <span><strong>{passive.trigger}:</strong> {renderEffect(passive.text)}</span>}
       </span>
     </>

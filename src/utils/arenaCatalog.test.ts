@@ -4,21 +4,29 @@ import { MONSTER_CATALOG } from './monsterCatalog';
 import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 describe('arenaCatalog', () => {
-  it('lists every shared-combat rune with the five starter slots first in each Discipline', () => {
+  it('lists four plain runes and one unrestricted Destroy rune per Discipline', () => {
     const library = getArenaLibrary();
     expect(library.map(({ discipline }) => discipline)).toEqual(SHARED_COMBAT_CATALOG.disciplines);
 
     const listedIds = new Set<string>();
     for (const { discipline, starterCards, rewardCards } of library) {
-      const [base, second, third, fourth, fifth] = starterCards.map(({ id }) => id);
       expect(starterCards).toHaveLength(5);
-      expect([second, third]).toEqual([base, base]);
-      expect(new Set([base, fourth, fifth]).size).toBe(3);
-      for (const card of [...starterCards, ...rewardCards]) {
+      expect(rewardCards).toEqual([]);
+      const plain = starterCards.slice(0, 4);
+      const shatter = starterCards[4];
+      const shielded = discipline.id === 'frost' || discipline.id === 'life';
+      expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
+      for (const card of plain) {
         expect(card.disciplineId).toBe(discipline.id);
+        expect(card.power).toBe(shielded ? 3 : 4);
+        expect(card.shield).toBe(shielded ? 4 : 0);
+        expect(card.consume ?? card.cast ?? card.passive).toBeUndefined();
         listedIds.add(card.id);
       }
-      expect(rewardCards.some(({ id }) => starterCards.some((card) => card.id === id))).toBe(false);
+      expect(shatter).toMatchObject({ disciplineId: discipline.id, power: 0, shield: 0 });
+      expect(shatter.cast).toEqual({ type: 'destroy', selection: 'manual', count: 1 });
+      expect(shatter.consume ?? shatter.passive).toBeUndefined();
+      listedIds.add(shatter.id);
     }
     expect(listedIds).toEqual(new Set(Object.keys(SHARED_COMBAT_CATALOG.cards)));
   });
@@ -31,14 +39,14 @@ describe('arenaCatalog', () => {
       expect(details.roster.every(({ cards }) => cards.length === 5)).toBe(true);
       expect(details.monster.sharedCombat.preferredDisciplines).toHaveLength(3);
     }
-    expect(getArenaMonsterDetails('goblin').loot).toBeNull();
-    expect(getArenaMonsterDetails('shade').loot?.map(({ name }) => name)).toEqual(['Void Rend', 'Hollow Grasp', 'Unmake']);
+    expect(getArenaMonsterDetails('goblin').loot).toEqual([]);
+    expect(getArenaMonsterDetails('shade').loot).toEqual([]);
   });
 
-  it('shows Golem Lord’s roster override, encounter restrictions and empty loot pool', () => {
+  it('shows Golem Lord’s baseline roster, encounter restrictions and empty loot pool', () => {
     const details = getArenaMonsterDetails('golem-lord');
     expect(details.roster.find(({ discipline }) => discipline === 'Frost')?.cards.map(({ name }) => name)).toEqual([
-      'Rimeguard', 'Rimeguard', 'Icebound', 'Icebound', 'Thaw',
+      'Rimeguard', 'Rimeguard', 'Rimeguard', 'Rimeguard', 'Shatter',
     ]);
     expect(details.monster.sharedCombat.draftOverrides).toEqual({ forced: { opponent: ['frost'] }, blocked: { player: ['life'] } });
     expect(details.loot).toEqual([]);

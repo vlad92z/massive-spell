@@ -22,7 +22,7 @@ function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) 
           <thead className="border-b border-[#507265] text-[#f2c14e]">
             <tr>
               <th scope="col" className="px-3 py-2">Discipline</th>
-              {['Played', 'Wins', 'Losses', 'Draws', 'Win rate', 'Avg. turns to win', 'Median turns to win', 'Avg. attack HP damage'].map((label) =>
+              {['Played', 'Wins', 'Losses', 'Draws', 'Win rate', 'Avg. turns to win', 'Median turns to win', 'Avg. attack HP damage', 'Avg. Shield absorbed'].map((label) =>
                 <th scope="col" className={cellStyle} key={label}>{label}</th>)}
             </tr>
           </thead>
@@ -40,6 +40,7 @@ function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) 
                 <td className={cellStyle}>{format(row.averageTurns)}</td>
                 <td className={cellStyle}>{format(row.medianTurns)}</td>
                 <td className={cellStyle}>{format(row.attackHealthDamage / row.matches)}</td>
+                <td className={cellStyle}>{format(row.shieldAbsorbed / row.matches)}</td>
               </tr>
             ))}
           </tbody>
@@ -73,7 +74,10 @@ export function ArenaBalance() {
   if (!localBalanceAvailable()) return <Navigate to="/arena" replace />;
 
   const sourceMatches = matches?.filter((match) => match.source === source
-    && (source === 'adventure' || match.rules.skipOpeningAttack === DEFAULT_MATCH_RULES.skipOpeningAttack)) ?? [];
+    && (source === 'adventure' || (
+      match.rules.firstTurnFocus === DEFAULT_MATCH_RULES.firstTurnFocus
+      && match.rules.skipOpeningAttack === DEFAULT_MATCH_RULES.skipOpeningAttack
+    ))) ?? [];
   const catalogs = [...new Set(sourceMatches.map((match) => match.catalogVersion))];
   const selectedCatalog = catalogs.includes(catalog) ? catalog : catalogs.at(-1) ?? catalog;
   const selected = sourceMatches.filter((match) => match.catalogVersion === selectedCatalog);
@@ -81,6 +85,7 @@ export function ArenaBalance() {
   const firstSeatWins = selected.filter((match) => match.result.winner === match.rules.firstSeat).length;
   const timeouts = selected.filter((match) => match.result.reason === 'timeout').length;
   const incomplete = selected.filter((match) => !match.completeAttackData).length;
+  const hasRuneShieldData = summary.runes.some((rune) => rune.shieldAbsorbed > 0 || rune.shieldBroken > 0);
 
   return (
     <main className="pixel-screen min-h-screen px-6 py-8 font-pixel md:px-10">
@@ -135,7 +140,7 @@ export function ArenaBalance() {
             <section className="pixel-game-panel p-4">
               <h2 className="pixel-section-title mb-3 text-base">Runes</h2>
               <p className="mb-3 text-[11px] leading-relaxed text-[#b5d3bd]">
-                Attack Power counts each rune’s contribution before Shield. All other values are totals. Shield absorbed includes self-damage.
+                Attack Power counts each rune’s contribution before Shield. Other rune values are totals.
                 {incomplete > 0 && ` Average attack Power excludes ${incomplete} matches with partial attack data.`}
               </p>
               <div className="overflow-x-auto">
@@ -143,7 +148,8 @@ export function ArenaBalance() {
                   <thead className="border-b border-[#507265] text-[#f2c14e]">
                     <tr>
                       <th scope="col" className="px-3 py-2">Rune</th>
-                      {['Plays', 'Avg. attack Power per play', 'Shield absorbed', 'From self-damage', 'Friendly destroyed', 'Enemy destroyed', 'Times destroyed', 'Consumed', 'Shield breaks'].map((label) =>
+                      {['Plays', 'Avg. attack Power per play', 'Friendly destroyed', 'Enemy destroyed', 'Times destroyed', 'Consumed',
+                        ...(hasRuneShieldData ? ['Shield absorbed', 'From self-damage', 'Shield breaks'] : [])].map((label) =>
                         <th scope="col" className={cellStyle} key={label}>{label}</th>)}
                     </tr>
                   </thead>
@@ -155,13 +161,15 @@ export function ArenaBalance() {
                         </th>
                         <td className={cellStyle}>{rune.plays}</td>
                         <td className={cellStyle}>{format(rune.attackSamples ? rune.attackPower / rune.attackSamples : null)}</td>
-                        <td className={cellStyle}>{rune.shieldAbsorbed}</td>
-                        <td className={cellStyle}>{rune.selfDamageAbsorbed}</td>
                         <td className={cellStyle}>{rune.friendlyDestroyed}</td>
                         <td className={cellStyle}>{rune.enemyDestroyed}</td>
                         <td className={cellStyle}>{rune.destroyed}</td>
                         <td className={cellStyle}>{rune.consumed}</td>
-                        <td className={cellStyle}>{rune.shieldBroken}</td>
+                        {hasRuneShieldData && <>
+                          <td className={cellStyle}>{rune.shieldAbsorbed}</td>
+                          <td className={cellStyle}>{rune.selfDamageAbsorbed}</td>
+                          <td className={cellStyle}>{rune.shieldBroken}</td>
+                        </>}
                       </tr>
                     ))}
                   </tbody>

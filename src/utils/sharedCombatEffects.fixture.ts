@@ -1,0 +1,96 @@
+// Retired rune definitions exercise the shared combat effects in tests.
+import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
+
+const STARTER_DISCIPLINES: readonly Discipline[] = [
+  { id: 'fire', name: 'Fire' },
+  { id: 'frost', name: 'Frost' },
+  { id: 'wind', name: 'Wind' },
+  { id: 'void', name: 'Void' },
+  { id: 'life', name: 'Life' },
+  { id: 'lightning', name: 'Lightning' },
+];
+
+export const BASE_EFFECT_TEST_CATALOG = {
+  disciplines: STARTER_DISCIPLINES,
+  cards: {
+    cinder: { id: 'cinder', name: 'Cinder', disciplineId: 'fire', power: 4, shield: 0 },
+    furnace: { id: 'furnace', name: 'Furnace', disciplineId: 'fire', power: 0, shield: 0,
+      consume: {}, cast: { type: 'self-damage', amount: 'consumed-power' } },
+    scorch: { id: 'scorch', name: 'Scorch', disciplineId: 'fire', power: 5, shield: 0,
+      passive: { trigger: 'end-turn', effect: { type: 'self-damage', amount: 3 } } },
+    rimeguard: { id: 'rimeguard', name: 'Rimeguard', disciplineId: 'frost', power: 4, shield: 8 },
+    icebound: { id: 'icebound', name: 'Icebound', disciplineId: 'frost', power: 4, shield: 8,
+      consume: { owner: 'friendly' } },
+    thaw: { id: 'thaw', name: 'Thaw', disciplineId: 'frost', power: 6, shield: 4,
+      passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 2, target: 'self' } } },
+    gust: { id: 'gust', name: 'Gust', disciplineId: 'wind', power: 2, shield: 0, cast: { type: 'change-focus', amount: 1, target: 'self' } },
+    tailwind: { id: 'tailwind', name: 'Tailwind', disciplineId: 'wind', power: 2, shield: 0,
+      consume: { owner: 'friendly' }, cast: { type: 'change-focus', amount: 2, target: 'both' } },
+    crosswind: { id: 'crosswind', name: 'Crosswind', disciplineId: 'wind', power: 2, shield: 0, cast: {
+      type: 'return', filter: { owner: 'enemy' },
+    } },
+    'void-shard': { id: 'void-shard', name: 'Void Shard', disciplineId: 'void', power: 4, shield: 0 },
+    'hollow-grasp': { id: 'hollow-grasp', name: 'Hollow Grasp', disciplineId: 'void', power: 0, shield: 0,
+      consume: {}, cast: { type: 'discard-random', amount: 1, target: 'self' },
+      passive: { trigger: 'end-turn', effect: { type: 'destroy-self' } } },
+    unmake: { id: 'unmake', name: 'Unmake', disciplineId: 'void', power: 1, shield: 0,
+      passive: { trigger: 'discard', effect: { type: 'gain-power', amount: 1 } } },
+    sprout: { id: 'sprout', name: 'Sprout', disciplineId: 'life', power: 3, shield: 0,
+      cast: { type: 'heal', amount: 2 } },
+    regrowth: { id: 'regrowth', name: 'Regrowth', disciplineId: 'life', power: 3, shield: 0,
+      consume: { owner: 'friendly' }, passive: { trigger: 'start-turn', effect: { type: 'heal', amount: 2 } } },
+    'bark-ward': { id: 'bark-ward', name: 'Bark Ward', disciplineId: 'life', power: 2, shield: 2,
+      passive: { trigger: 'overload', effect: { type: 'heal', amount: 5 } } },
+    spark: { id: 'spark', name: 'Spark', disciplineId: 'lightning', power: 3, shield: 0, passive: {
+      trigger: 'overload', effect: { type: 'return', selection: 'random', filter: { adjacent: true, owner: 'enemy' } },
+    } },
+    arcflash: { id: 'arcflash', name: 'Arcflash', disciplineId: 'lightning', power: 4, shield: 0,
+      consume: { owner: 'friendly' } },
+    thunderclap: { id: 'thunderclap', name: 'Thunderclap', disciplineId: 'lightning', power: 4, shield: 0, passive: {
+      trigger: 'overload', effect: { type: 'grant-power', amount: 1, filter: { adjacent: true, owner: 'friendly' } },
+    } },
+
+  },
+} satisfies CombatCatalog;
+
+const adventureRewardCards = {
+  wildfire: { id: 'wildfire', name: 'Wildfire', disciplineId: 'fire', power: 0, shield: 0,
+    cast: { type: 'gain-power', amount: 1, per: 'allied-rune' } },
+  'glacial-ward': { id: 'glacial-ward', name: 'Glacial Ward', disciplineId: 'frost', power: 0, shield: 10,
+    passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1 } } },
+  squall: { id: 'squall', name: 'Squall', disciplineId: 'wind', power: 2, shield: 0,
+    passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 2, target: 'self' } } },
+  'void-rend': { id: 'void-rend', name: 'Void Rend', disciplineId: 'void', power: 0, shield: 0, consume: { owner: 'enemy' } },
+  'heartwood-ward': { id: 'heartwood-ward', name: 'Heartwood Ward', disciplineId: 'life', power: 2, shield: 10 },
+  'storm-spark': { id: 'storm-spark', name: 'Storm Spark', disciplineId: 'lightning', power: 3, shield: 0, passive: {
+    trigger: 'overload', effect: { type: 'change-focus', amount: 1, target: 'self' },
+  } },
+} satisfies CombatCatalog['cards'];
+
+export const EFFECT_TEST_CATALOG = {
+  ...BASE_EFFECT_TEST_CATALOG,
+  cards: { ...BASE_EFFECT_TEST_CATALOG.cards, ...adventureRewardCards },
+} satisfies CombatCatalog;
+
+const starterRosterCards: Record<string, readonly (keyof typeof BASE_EFFECT_TEST_CATALOG.cards)[]> = {
+  fire: ['cinder', 'cinder', 'cinder', 'furnace', 'scorch'],
+  frost: ['rimeguard', 'rimeguard', 'rimeguard', 'icebound', 'thaw'],
+  wind: ['gust', 'gust', 'gust', 'tailwind', 'crosswind'],
+  void: ['void-shard', 'void-shard', 'void-shard', 'hollow-grasp', 'unmake'],
+  life: ['sprout', 'sprout', 'sprout', 'regrowth', 'bark-ward'],
+  lightning: ['spark', 'spark', 'spark', 'arcflash', 'thunderclap'],
+};
+
+
+export function createEffectTestRoster(
+  name: string, maxHealth: number, overrides: Readonly<Record<string, readonly (keyof typeof EFFECT_TEST_CATALOG.cards)[]>> = {},
+): CharacterRoster {
+  return {
+    name,
+    maxHealth,
+    disciplines: STARTER_DISCIPLINES.map(({ id }) => ({
+      disciplineId: id,
+      cards: (overrides[id] ?? starterRosterCards[id]).map((definitionId, index) => ({ id: `${id}-${index + 1}`, definitionId })),
+    })),
+  };
+}

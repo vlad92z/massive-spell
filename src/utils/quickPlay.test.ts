@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getDraftOptions } from './disciplineDraft';
+import { advanceQuickPlay, createQuickPlayMatch, createQuickPlaySession } from './quickPlay';
+import type { QuickPlaySession } from './quickPlay';
+import { loadQuickPlayState, saveQuickPlayState } from './quickPlayPersistence';
+import { applyMatchCommand } from './sharedCombat';
+import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { getPendingTargetPositions } from './sharedCombatEffects';
+import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
+
+function finishDraft(session: QuickPlaySession) {
+  let ready = session;
+  while (ready.draft?.activeSeat) {
+    const [disciplineId] = getDraftOptions(ready.draft, 'player');
+    ready = advanceQuickPlay(ready, { type: 'pick', disciplineId });
+  }
+  return advanceQuickPlay(ready, { type: 'start-match' });
+}
+
+function useStorage() {
+  const values = new Map<string, string>();
+  vi.stubGlobal('window', { localStorage: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  } });
+  return values;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Quick Play', () => {
+  it('resumes alternating draft picks and deals the selected decks deterministically', () => {
+    useStorage();
+    const initial = createQuickPlaySession(42);
+    expect(advanceQuickPlay(initial, { type: 'start-match' })).toBe(initial);
+    const picked = advanceQuickPlay(initial, { type: 'pick', disciplineId: 'fire' });
+    expect(picked.draft?.picked.player).toEqual(['fire']);
+    expect(picked.draft?.picked.opponent).toHaveLength(1);
+    const locked = picked.draft!.picked.opponent[0];
+    expect(advanceQuickPlay(picked, { type: 'pick', disciplineId: locked })).toBe(picked);
+    saveQuickPlayState(picked);
+    const restored = loadQuickPlayState();
+    expect(restored).toEqual(picked);
+
+    const session = finishDraft(restored!);
+    expect(session).toEqual(finishDraft(picked));
+    const match = session.match!;
+    const { player, opponent } = match.sides;
+    expect(match.combatLog).toEqual([]);
+    expect(player.health).toBe(75);
+    expect(opponent.health).toBe(75);
+    expect(player.draftedDisciplines).toContain('fire');
+    expect(opponent.draftedDisciplines).toContain(locked);
+    expect(new Set([...player.draftedDisciplines, ...opponent.draftedDisciplines]).size).toBe(6);
+    for (const seat of ['player', 'opponent'] as const) {
+      expect(match.sides[seat].hand).toHaveLength(5);
+      expect(match.sides[seat].drawPile).toHaveLength(10);
+    }
+    expect(advanceQuickPlay(session, { type: 'start-match' })).toBe(session);
+  });
+
+  it('runs a full match one command at a time and clears its save on completion', () => {
+    const values = useStorage();
+    values.set('necromancer-solo-state', 'separate Adventure save');
+    let session = finishDraft(createQuickPlaySession(42));
+    saveQuickPlayState(session);
+    expect(loadQuickPlayState()).toEqual(session);
+    expect(advanceQuickPlay(session, { type: 'end-turn', seat: 'opponent' })).toBe(session);
+    for (let step = 0; step < 500 && !session.match!.result; step++) {
+      const match = session.match!;
+      if (match.activeSeat === 'player') {
+        expect(advanceQuickPlay(session, { type: 'opponent-step' })).toBe(session);
+        session = advanceQuickPlay(session, chooseSharedOpponentCommand(match, SHARED_COMBAT_CATALOG, 1, 'player'));
+      } else {
+        session = advanceQuickPlay(session, { type: 'opponent-step' });
+        expect(session.match?.combatLog.at(-1)?.seat).toBe('opponent');
+      }
+      expect(session.match).not.toBe(match);
+    }
+    expect(session.match?.result).not.toBeNull();
+    expect(advanceQuickPlay(session, { type: 'opponent-step' })).toBe(session);
+    saveQuickPlayState(session);
+    expect(loadQuickPlayState()).toBeNull();
+    expect(values.get('necromancer-solo-state')).toBe('separate Adventure save');
+  });
+
+  it('lets Shatter target either side and preserves Shield already granted by the destroyed rune', () => {
+    useStorage();
+    const catalog = SHARED_COMBAT_CATALOG;
+    const random = () => 0.99;
+    const ally = { row: 0, column: 0 };
+    const enemy = { row: 3, column: 3 };
+    const origin = { row: 0, column: 1 };
+    let match = createQuickPlayMatch(['fire', 'life', 'void'], 'player', random);
+    const cinder = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'cinder')!;
+    const rimeguard = match.sides.opponent.hand.find((id) => match.cards[id].definitionId === 'rimeguard')!;
+    const shatter = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'fire-shatter')!;
+    expect(match.sides.player.focus).toBe(3);
+    match = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position: ally }, catalog, random);
+    expect(match.sides.player.focus).toBe(1);
+    match = applyMatchCommand(match, { type: 'end-turn', seat: 'player' }, catalog, random);
+    expect(match.sides.opponent.health).toBe(71);
+    expect(match.sides.opponent.focus).toBe(5);
+    match = applyMatchCommand(match, { type: 'place-card', seat: 'opponent', cardId: rimeguard, position: enemy }, catalog, random);
+    match = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, random);
+
+    const cast = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: shatter, position: origin }, catalog, random);
+    expect(cast.board[0][1]).toEqual({ cardId: shatter, power: 0 });
+    expect(cast.sides.player.focus).toBe(3);
+    expect(getPendingTargetPositions(cast, catalog)).toEqual([ally, enemy]);
+    const session = { draft: null, match: cast, seed: 42, randomState: 42 };
+    saveQuickPlayState(session);
+    const restored = loadQuickPlayState();
+    expect(restored).toEqual(session);
+    const resolved = advanceQuickPlay(restored!, { type: 'select-target', seat: 'player', position: enemy }).match!;
+    expect(resolved.pendingTarget).toBeNull();
+    expect(resolved.board[3][3]).toBeNull();
+    expect(resolved.sides.opponent.discardPile).toContain(rimeguard);
+    expect(resolved.sides.opponent.shield).toBe(4);
+    expect(resolved.board[0][0]?.cardId).toBe(cinder);
+  });
+});

@@ -27,46 +27,33 @@ function firstEncounter() {
 }
 
 describe('shared-board Greenwood Adventure', () => {
-  it('swaps an offered reward into its own Discipline and deals it only when that Discipline is drafted', () => {
+  it('advances to the next encounter without an upgrade offer', () => {
     const first = firstEncounter();
     const firstMatch = startMatch(first);
     expect(first.map.activeEncounter?.monsterId).toBe('goblin');
     expect(Object.values(first.map.tiles).flatMap(({ events }) => Object.values(events)).every((event) => event?.kind === 'combat')).toBe(true);
     expect(firstMatch.sides.opponent.health).toBe(18);
-    const reward = won(first, firstMatch);
-    expect(reward.phase).toBe('reward');
-    expect(reward.offers).toHaveLength(3);
-    expect(reward.offers).toContain('wildfire');
-    expect(reward.map.tiles['1,0'].events.A?.cleared).toBe(true);
-    expect(finishAdventureReward(reward, { offerId: 'wildfire', replacementId: 'wind-1' })).toBe(reward);
-    expect(finishAdventureReward(reward, { offerId: 'void-rend', replacementId: 'fire-1' })).toBe(reward);
-    expect(finishAdventureReward(reward).roster).toBe(first.roster);
+    const afterWin = won(first, firstMatch);
+    expect(afterWin.phase).toBe('map');
+    expect(afterWin.offers).toEqual([]);
+    expect(afterWin.roster).toBe(first.roster);
+    expect(afterWin.map.tiles['1,0'].events.A?.cleared).toBe(true);
 
-    const swapped = finishAdventureReward(reward, { offerId: 'wildfire', replacementId: 'fire-1' });
-    expect(swapped.roster.disciplines.every(({ cards }) => cards.length === 5)).toBe(true);
-    expect(finishAdventureReward(swapped, { offerId: 'wildfire', replacementId: 'fire-2' })).toBe(swapped);
-    const second = travelInSharedAdventure(swapped, { kind: 'location', tileKey: '1,0', locationId: 'B' });
+    const second = travelInSharedAdventure(afterWin, { kind: 'location', tileKey: '1,0', locationId: 'B' });
     expect(second.map.activeEncounter?.monsterId).toBe('witch');
     const secondMatch = startMatch(second);
     expect(secondMatch.sides.player.health).toBe(75);
     expect(secondMatch.sides.opponent.health).toBe(24);
-    expect(secondMatch.cards['player:fire-1'].definitionId).toBe('wildfire');
-    const frostDraft = createCombatPreviewDraft('witch', undefined, second.roster);
-    let other = pickCombatPreviewDiscipline(frostDraft, 'frost');
-    other = pickCombatPreviewDiscipline(other, 'void');
-    other = pickCombatPreviewDiscipline(other, 'life');
-    const skippedFire = createDraftedCombatPreviewStore(other).getState().match;
-    expect(skippedFire.sides.player.draftedDisciplines).not.toContain('fire');
-    expect(Object.values(skippedFire.cards).some(({ definitionId }) => definitionId === 'wildfire')).toBe(false);
+    expect(secondMatch.cards['player:fire-1'].definitionId).toBe('cinder');
   });
 
-  it('offers Life-only loot without a Life pick and falls back when the roster lacks Life', () => {
-    const run = createSharedAdventure();
-    const lifeLoot = ['sprout', 'regrowth', 'heartwood-ward'];
+  it('only offers a rune with an explicit eligible loot override when the default pool is empty', () => {
+    const { roster } = createSharedAdventure();
     const draft = ['fire', 'wind', 'void'];
-    expect(createAdventureRewardOffers(run.roster, draft, lifeLoot, () => 0).sort()).toEqual([...lifeLoot].sort());
-    const roster = { ...run.roster, disciplines: run.roster.disciplines.filter(({ disciplineId }) => disciplineId !== 'life') };
-    expect(createAdventureRewardOffers(roster, draft, lifeLoot, () => 0)).toEqual(['wildfire', 'squall', 'void-rend']);
+    expect(createAdventureRewardOffers(roster, draft, undefined, () => 0)).toEqual([]);
+    expect(createAdventureRewardOffers(roster, draft, ['sprout', 'sprout'], () => 0)).toEqual(['sprout']);
+    const noLife = { ...roster, disciplines: roster.disciplines.filter(({ disciplineId }) => disciplineId !== 'life') };
+    expect(createAdventureRewardOffers(noLife, draft, ['sprout'], () => 0)).toEqual([]);
   });
 
   it('reveals the final boss after three wins and bypasses rewards on its defeat', () => {

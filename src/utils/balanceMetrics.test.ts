@@ -9,8 +9,8 @@ const catalog = {
   cards: {
     ...SHARED_COMBAT_CATALOG.cards,
     rimeguard: { ...SHARED_COMBAT_CATALOG.cards.rimeguard, power: 4, shield: 4 },
-    'bark-ward': {
-      ...SHARED_COMBAT_CATALOG.cards['bark-ward'], power: 4, shield: 0,
+    sprout: {
+      ...SHARED_COMBAT_CATALOG.cards.sprout, power: 4, shield: 0,
       passive: { trigger: 'end-turn', effect: { type: 'gain-power', amount: 2 } },
     },
   },
@@ -35,7 +35,7 @@ function decisiveTurn() {
   }, catalog, () => 0.5, { firstSeat: 'opponent' });
   const shieldPlaced = place(initial, 'opponent', 'rimeguard', 0);
   const playerTurn = applyMatchCommand(shieldPlaced, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0.5);
-  const attackerPlaced = place(playerTurn, 'player', 'bark-ward', 1);
+  const attackerPlaced = place(playerTurn, 'player', 'sprout', 1);
   return applyMatchCommand(attackerPlaced, { type: 'end-turn', seat: 'player' }, catalog, () => 0.5);
 }
 
@@ -46,8 +46,9 @@ describe('balance metrics', () => {
     const record = createBalanceMatch(decisiveTurn(), catalog, identity);
     expect(record).toMatchObject({ completeAttackData: true, turns: 2, result: { winner: 'player' } });
     expect(record?.sides.player.attackHealthDamage).toBe(2);
-    expect(record?.sides.player.runes).toMatchObject([{ definitionId: 'bark-ward', plays: 1, attackPower: 6 }]);
-    expect(record?.sides.opponent.runes).toMatchObject([{ definitionId: 'rimeguard', plays: 1, shieldAbsorbed: 4, shieldBroken: 1, destroyed: 0 }]);
+    expect(record?.sides.player.runes).toMatchObject([{ definitionId: 'sprout', plays: 1, attackPower: 6 }]);
+    expect(record?.sides.opponent.shieldAbsorbed).toBe(4);
+    expect(record?.sides.opponent.runes).toMatchObject([{ definitionId: 'rimeguard', plays: 1, shieldAbsorbed: 0, shieldBroken: 0, destroyed: 0 }]);
   });
 
   it('includes older saves in match counts without diluting attack Power per play', () => {

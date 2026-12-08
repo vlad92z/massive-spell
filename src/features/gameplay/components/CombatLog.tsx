@@ -13,8 +13,10 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       return 'Opening attack skipped.';
     case 'attack-committed':
       return `Attacked ${match.sides[event.defender].name} with ${event.power} Power.`;
-    case 'shield-absorbed':
-      return `${cardName} (${square}) absorbed ${event.amount} damage · ${event.shieldLeft} Shield left.`;
+    case 'shield-absorbed': {
+      const recipient = 'defender' in event ? match.sides[event.defender].name : `${cardName} (${square})`;
+      return `${recipient} absorbed ${event.amount} damage · ${event.shieldLeft} Shield left.`;
+    }
     case 'card-removed':
       if (event.reason === 'shield-break') return `${cardName} (${square}) went to discard when its Shield broke.`;
       if (event.reason === 'destroy' && event.sourceId === event.cardId) return `${cardName} (${square}) destroyed itself.`;
@@ -27,8 +29,10 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
     case 'focus-changed':
       return event.amount === 0 ? `${match.sides[event.seat].name} stayed at ${event.focus} Focus.`
         : `${match.sides[event.seat].name} ${event.amount < 0 ? 'lost' : 'gained'} ${Math.abs(event.amount)} Focus · ${event.focus} Focus now.`;
-    case 'shield-granted':
-      return `${cardName} (${square}) gained ${event.amount} Shield · ${event.shield} Shield now.`;
+    case 'shield-granted': {
+      const recipient = 'seat' in event ? match.sides[event.seat].name : `${cardName} (${square})`;
+      return `${recipient} gained ${event.amount} Shield · ${event.shield} Shield now.`;
+    }
     case 'no-destroy-targets':
       return `${cardName} had no eligible Destroy targets.`;
     case 'no-effect-targets':

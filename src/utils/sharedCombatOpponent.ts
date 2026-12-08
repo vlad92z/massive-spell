@@ -4,7 +4,7 @@ import { getPendingTargetPositions, matchesCardTarget } from './sharedCombatEffe
 
 function targetValue(match: SharedMatch, { row, column }: BoardPosition): number {
   const cell = match.board[row][column];
-  return cell ? cell.power * 2 + cell.shield : 0;
+  return cell ? cell.power * 2 : 0;
 }
 
 function placementValue(match: SharedMatch, cardId: string, position: BoardPosition, catalog: CombatCatalog, tactics: number): number {
@@ -31,7 +31,10 @@ function placementValue(match: SharedMatch, cardId: string, position: BoardPosit
     const benefit = targetValue(match, target);
     return [match.cards[cell.cardId].owner !== seat ? benefit : -benefit];
   }));
-  if (effect.type === 'return' || effect.selection === 'manual') return value + Math.max(0, ...candidates) * tactics;
+  if (effect.type === 'return' || effect.selection === 'manual') {
+    const bestTarget = candidates.length > 0 ? Math.max(...candidates) : 0;
+    return value + bestTarget * tactics;
+  }
   const total = candidates.reduce((sum, benefit) => sum + benefit, 0);
   return value + (effect.selection === 'all' ? total : total / Math.max(1, candidates.length)) * tactics;
 }

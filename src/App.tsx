@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
+import { QuickPlayScreen } from './routes/QuickPlayScreen'
 import { SoloStartScreen } from './routes/SoloStartScreen'
 import { ArenaScreen } from './routes/ArenaScreen'
 import { ArenaLibrary } from './features/arena/components/ArenaLibrary'
@@ -48,6 +49,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<MainMenu />} />
+        <Route path="/quick-play" element={<QuickPlayScreen />} />
         <Route path="/solo" element={<SoloStartScreen />} />
         <Route path="/arena" element={<ArenaScreen />} />
         <Route path="/arena/library" element={<ArenaLibrary />} />

@@ -1,13 +1,13 @@
 import type { BalanceMatch } from '../types/balance';
 import { createRandomStream } from './adventureSession';
 import { BALANCE_SEATS, balanceFingerprint, createBalanceMatch, summarizeBalance } from './balanceMetrics';
-import { applyMatchCommand, createSharedMatch } from './sharedCombat';
-import { BALANCE_CATALOG_VERSION, createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
+import { createQuickPlayMatch } from './quickPlay';
+import { applyMatchCommand } from './sharedCombat';
+import { BALANCE_CATALOG_VERSION, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
 
 export function runBalancePlaytest() {
   const pairsPerSplit = 20;
-  const roster = createStarterRoster('Arcane Apprentice', 75);
   const ids = STARTER_DISCIPLINES.map(({ id }) => id);
   const [anchor, ...others] = ids;
   const splits = others.flatMap((second, index) => others.slice(index + 1).map((third) => {
@@ -22,14 +22,7 @@ export function runBalancePlaytest() {
       const seed = Math.floor(seeds.next() * 2 ** 32);
       for (const firstSeat of BALANCE_SEATS) {
         const random = createRandomStream(seed);
-        let match = createSharedMatch({
-          player: { roster, draftedDisciplines: split.player },
-          opponent: { roster, draftedDisciplines: split.opponent },
-        }, SHARED_COMBAT_CATALOG, random.next, {
-          firstSeat,
-          timeoutOutcome: 'draw',
-          simultaneousDefeatOutcome: 'draw',
-        });
+        let match = createQuickPlayMatch(split.player, firstSeat, random.next);
         const id = `playtest-${BALANCE_CATALOG_VERSION}-${seed}-${balanceFingerprint([split, match.rules, 1])}`;
 
         let commands = 0;

@@ -21,19 +21,14 @@ function getAttackMotion(before: SharedMatch, events: SharedMatch['combatLog'][n
 
   const { defender, power } = attack;
   const attacker: MatchSeat = defender === 'player' ? 'opponent' : 'player';
-  const shields = new Map(before.board.flat().flatMap((cell) =>
-    cell && before.cards[cell.cardId].owner === defender ? [[cell.cardId, cell.shield] as const] : [],
-  ));
-  let health = before.sides[defender].health;
+  let { health, shield } = before.sides[defender];
   for (const event of events.slice(0, attackIndex)) {
     if (event.type === 'health-healed' && event.seat === defender) health = event.healthLeft;
     if (event.type === 'health-damaged' && event.defender === defender) health = event.healthLeft;
-    if (event.type === 'card-removed' || event.type === 'card-returned') shields.delete(event.cardId);
-    if (event.type === 'shield-granted' && shields.has(event.cardId)) shields.set(event.cardId, event.shield);
-    if (event.type === 'shield-absorbed' && shields.has(event.cardId)) shields.set(event.cardId, event.shieldLeft);
+    if (event.type === 'shield-granted' && 'seat' in event && event.seat === defender) shield = event.shield;
+    if (event.type === 'shield-absorbed' && 'defender' in event && event.defender === defender) shield = event.shieldLeft;
   }
 
-  const shield = [...shields.values()].reduce((total, value) => total + value, 0);
   let shieldDamage = 0;
   let healthAfterHit = health;
   for (const event of events.slice(attackIndex + 1)) {

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { CharacterRoster, CombatCatalog, MatchEntry, MatchSeat, PlaceCardCommand, PlacedCard, SharedMatch } from '../types/sharedCombat';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { applyMatchCommand, createSharedMatch, getBoardPower, getLegalPlacementPositions, placeMatchCard as applyPlacement } from './sharedCombat';
-import { createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { createEffectTestRoster, EFFECT_TEST_CATALOG, BASE_EFFECT_TEST_CATALOG } from './sharedCombatEffects.fixture';
 import { getPendingTargetPositions } from './sharedCombatEffects';
 
-const catalog = STARTER_COMBAT_CATALOG;
+const catalog = BASE_EFFECT_TEST_CATALOG;
 const seats: readonly MatchSeat[] = ['player', 'opponent'];
 const roster: CharacterRoster = {
   name: 'Test character',
@@ -43,14 +44,14 @@ describe('shared combat', () => {
     expect(match.board.map((row) => row.length)).toEqual([4, 4, 4, 4]);
     expect(match.board.flat().every((cell) => cell === null)).toBe(true);
     expect(match.activeSeat).toBe('player');
-    expect(match.rules).toMatchObject({ roundLimit: 40, skipOpeningAttack: true, handLimit: 6 });
+    expect(match.rules).toMatchObject({ roundLimit: 40, firstTurnFocus: 3, skipOpeningAttack: false, handLimit: 6 });
     for (const seat of seats) {
       const { hand, drawPile, discardPile, health, maxHealth, focus } = match.sides[seat];
       expect(hand).toHaveLength(5);
       expect(drawPile).toHaveLength(10);
       expect(discardPile).toEqual([]);
       expect(health).toBe(maxHealth);
-      expect(focus).toBe(5);
+      expect(focus).toBe(seat === match.rules.firstSeat ? 3 : 5);
       for (const disciplineId of entries[seat].draftedDisciplines) {
         expect([...hand, ...drawPile].filter((id) => (
           Object.values(catalog.cards).some((card) => card.id === match.cards[id].definitionId && card.disciplineId === disciplineId)
@@ -86,16 +87,19 @@ describe('shared combat', () => {
     const [cardId] = match.sides.opponent.hand;
     const position = { row: 2, column: 4 };
     expect(match.board.map((row) => row.length)).toEqual([5, 5, 5]);
+    expect(match.sides.opponent.focus).toBe(3);
+    expect(match.sides.player.focus).toBe(5);
     expect(getLegalPlacementPositions(match, 'opponent', cardId, catalog)).toHaveLength(15);
 
     const placed = placeMatchCard(match, { seat: 'opponent', cardId, position }, catalog);
 
-    expect(placed.board[2][4]).toEqual({ cardId, power: 4, shield: 8 });
+    expect(placed.board[2][4]).toEqual({ cardId, power: 4 });
+    expect(placed.sides.opponent.shield).toBe(8);
     expect(placed.sides.opponent.hand).not.toContain(cardId);
     expect(placed.sides.opponent.drawPile).toEqual(match.sides.opponent.drawPile);
     expect(getBoardPower(placed, 'opponent')).toBe(4);
     expect(getBoardPower(placed, 'player')).toBe(0);
-    expect(getLegalPlacementPositions(placed, 'opponent', placed.sides.opponent.hand[0], catalog)).toHaveLength(14);
+    expect(getLegalPlacementPositions(placed, 'opponent', placed.sides.opponent.hand[0], catalog)).toEqual([]);
     expect(getLegalPlacementPositions(placed, 'opponent', cardId, catalog)).toEqual([]);
     expect(match.board[2][4]).toBeNull();
     expect(match.sides.opponent.hand).toContain(cardId);
@@ -141,29 +145,29 @@ describe('plain match turns', () => {
     const { dispatch, match: initial } = store.getState();
     expect(initial.sides.player.hand).toHaveLength(5);
     expect(initial.sides.opponent.hand).toHaveLength(5);
-    expect(endTurn(initial, 'opponent')).toBe(initial);
+    expect(applyMatchCommand(initial, { type: 'end-turn', seat: 'opponent' }, SHARED_COMBAT_CATALOG, () => 0.99)).toBe(initial);
 
     function playAllPlayerCards() {
       for (const cardId of store.getState().match.sides.player.hand) {
-        const [position] = getLegalPlacementPositions(store.getState().match, 'player', cardId, catalog);
+        const [position] = getLegalPlacementPositions(store.getState().match, 'player', cardId, SHARED_COMBAT_CATALOG);
         if (position) dispatch({ type: 'place-card', seat: 'player', cardId, position });
         while (store.getState().match.pendingTarget) {
-          const [target] = getPendingTargetPositions(store.getState().match, catalog);
+          const [target] = getPendingTargetPositions(store.getState().match, SHARED_COMBAT_CATALOG);
           dispatch({ type: 'select-target', seat: 'player', position: target });
         }
       }
     }
 
     playAllPlayerCards();
-    expect(getBoardPower(store.getState().match, 'player')).toBe(8);
+    expect(getBoardPower(store.getState().match, 'player')).toBe(4);
     expect(store.getState().match.sides.player.focus).toBe(1);
     dispatch({ type: 'end-turn', seat: 'player' });
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
-    expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health);
-    expect(getBoardPower(secondRound, 'opponent')).toBe(8);
-    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 8);
-    expect(secondRound.sides.player.hand).toHaveLength(3);
+    expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health - 4);
+    expect(getBoardPower(secondRound, 'opponent')).toBe(6);
+    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 6);
+    expect(secondRound.sides.player.hand).toHaveLength(4);
     expect(secondRound.sides.opponent.drawPile).toHaveLength(9);
     expect(secondRound.sides.player.focus).toBe(5);
     expectOneZonePerCard(secondRound);
@@ -193,7 +197,7 @@ describe('plain match turns', () => {
     match = drawCard(match);
     expect(match.sides.player.hand).toEqual(fullHand);
     expect(match.sides.player.discardPile).toEqual([overflow]);
-    expect(match.sides.player.focus).toBe(3);
+    expect(match.sides.player.focus).toBe(1);
     expect(match.combatLog.at(-1)).toMatchObject({ action: 'draw-card', events: [{ type: 'cards-drawn', amount: 1, overflow: 1 }] });
     expect(JSON.stringify(match.combatLog)).not.toContain(overflow);
     expectOneZonePerCard(match);
@@ -223,7 +227,7 @@ describe('plain match turns', () => {
     const player = match.sides.player;
     const noFocus = { ...match, sides: { ...match.sides, player: { ...player, focus: 0 } } };
     const emptyPiles = withBoard(match, player.drawPile.map((cardId, index) => ({
-      row: Math.floor(index / 4), column: index % 4, cardId, power: 1, shield: 0,
+      row: Math.floor(index / 4), column: index % 4, cardId, power: 1,
     })));
     expect(drawCard(noFocus)).toBe(noFocus);
     expect(drawCard(emptyPiles)).toBe(emptyPiles);
@@ -277,7 +281,7 @@ function withBoard(match: SharedMatch, cells: readonly ({ row: number; column: n
 describe('placement and Cast effects', () => {
   const origin = { row: 0, column: 0 };
 
-  it('consumes the only legal target on a full board and absorbs its current Power with its own Shield', () => {
+  it('consumes the only legal target on a full board and grants its own Shield to the player', () => {
     const cards: CombatCatalog = { ...catalog, cards: { ...catalog.cards, cinder: {
       ...catalog.cards.cinder, power: 2, shield: 1, consume: {
         owner: 'friendly', disciplineId: 'fire', minPower: { value: 5, inclusive: true }, maxPower: { value: 6, inclusive: false },
@@ -289,14 +293,15 @@ describe('placement and Cast effects', () => {
     const otherDiscipline = initial.sides.player.drawPile.find((id) => initial.cards[id].definitionId === 'sprout')!;
     expect(getLegalPlacementPositions(initial, 'player', cardId, cards)).toEqual([]);
     const match = withBoard(initial, [
-      { ...origin, cardId: eligible, power: 5, shield: 3 },
-      { row: 0, column: 1, cardId: tooStrong, power: 6, shield: 0 },
-      { row: 1, column: 0, cardId: enemy, power: 5, shield: 0 },
-      { row: 1, column: 1, cardId: otherDiscipline, power: 5, shield: 0 },
+      { ...origin, cardId: eligible, power: 5 },
+      { row: 0, column: 1, cardId: tooStrong, power: 6 },
+      { row: 1, column: 0, cardId: enemy, power: 5 },
+      { row: 1, column: 1, cardId: otherDiscipline, power: 5 },
     ]);
     expect(getLegalPlacementPositions(match, 'player', cardId, cards)).toEqual([origin]);
     const consumed = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
-    expect(consumed.board[0][0]).toEqual({ cardId, power: 7, shield: 1 });
+    expect(consumed.board[0][0]).toEqual({ cardId, power: 7 });
+    expect(consumed.sides.player.shield).toBe(1);
     expect(consumed.sides.player.discardPile).toEqual([eligible]);
     expect(consumed.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({
       type: 'card-removed', cardId: eligible, position: origin, reason: 'consume', sourceId: cardId,
@@ -314,8 +319,8 @@ describe('placement and Cast effects', () => {
     const firstPosition = { row: 0, column: 1 };
     const secondPosition = { row: 1, column: 1 };
     const match = withBoard(initial, [
-      { ...firstPosition, cardId: first, power: 1, shield: 2 },
-      { ...secondPosition, cardId: second, power: 1, shield: 2 },
+      { ...firstPosition, cardId: first, power: 1 },
+      { ...secondPosition, cardId: second, power: 1 },
     ]);
     const played = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
     expect(played.pendingTarget).toMatchObject({ kind: 'destroy', remaining: 5 });
@@ -346,12 +351,12 @@ describe('placement and Cast effects', () => {
     const [cardId, friendly, far] = initial.sides.player.hand;
     const [enemy] = initial.sides.opponent.hand;
     const match = withBoard(initial, [
-      { row: 0, column: 1, cardId: friendly, power: 10, shield: 1 },
-      { row: 1, column: 1, cardId: enemy, power: 1, shield: 2 },
-      { row: 0, column: 2, cardId: far, power: 3, shield: 0 },
+      { row: 0, column: 1, cardId: friendly, power: 10 },
+      { row: 1, column: 1, cardId: enemy, power: 1 },
+      { row: 0, column: 2, cardId: far, power: 3 },
     ]);
     const done = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
-    expect(done.board[0][0]).toEqual({ cardId, power: 6, shield: 0 });
+    expect(done.board[0][0]).toEqual({ cardId, power: 6 });
     expect(done.board[0][2]?.cardId).toBe(far);
     expect(done.sides.player.discardPile).toEqual([friendly]);
     expect(done.sides.opponent.discardPile).toEqual([enemy]);
@@ -370,8 +375,8 @@ describe('placement and Cast effects', () => {
     expect(noTarget.pendingTarget).toBeNull();
     expect(noTarget.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'no-destroy-targets', cardId }));
     const match = withBoard(initial, [
-      { row: 0, column: 1, cardId: first, power: 1, shield: 2 },
-      { row: 1, column: 1, cardId: second, power: 1, shield: 2 },
+      { row: 0, column: 1, cardId: first, power: 1 },
+      { row: 1, column: 1, cardId: second, power: 1 },
     ]);
     expect(placeMatchCard(match, play, cards, () => 0).sides.opponent.discardPile).toEqual([first]);
     expect(placeMatchCard(match, play, cards, () => 0.99).sides.opponent.discardPile).toEqual([second]);
@@ -391,36 +396,32 @@ describe('placement and Cast effects', () => {
 
 describe('shared combat shield damage and log', () => {
   it.each([
-    { power: 4, damage: 0, lastShield: 1, removed: 1 },
-    { power: 6, damage: 1, lastShield: 0, removed: 2 },
-  ])('allocates $power damage in board order before hitting health', ({ power, damage, lastShield, removed }) => {
+    { power: 4, damage: 0, shieldLeft: 1 },
+    { power: 6, damage: 1, shieldLeft: 0 },
+  ])('spends pooled Shield before Health and leaves the board intact at $power Power', ({ power, damage, shieldLeft }) => {
     const initial = createSharedMatch(entries, catalog, () => 0.99);
-    const attackerPosition = { row: 0, column: 1 };
     const [attacker] = initial.sides.player.hand;
     const [first, last] = initial.sides.opponent.hand;
-    const firstPosition = { row: 0, column: 0 };
-    const lastPosition = { row: 1, column: 0 };
-    const next = withBoard(endTurn(endTurn(initial)), [
-      { ...attackerPosition, cardId: attacker, power, shield: 7 },
-      { ...firstPosition, cardId: first, power: 1, shield: 2 },
-      { ...lastPosition, cardId: last, power: 1, shield: 3 },
+    const staged = withBoard(endTurn(endTurn(initial)), [
+      { row: 0, column: 1, cardId: attacker, power },
+      { row: 0, column: 0, cardId: first, power: 1 },
+      { row: 1, column: 0, cardId: last, power: 1 },
     ]);
+    const next = { ...staged, sides: { ...staged.sides,
+      player: { ...staged.sides.player, shield: 7 }, opponent: { ...staged.sides.opponent, shield: 5 },
+    } };
     const attacked = endTurn(next);
     expect(attacked.sides.opponent.health).toBe(initial.sides.opponent.health - damage);
-    expect(attacked.board[0][0]).toBeNull();
-    expect(attacked.board[0][1]).toEqual({ cardId: attacker, power, shield: 7 });
-    expect(attacked.board[1][0]).toEqual(lastShield ? { cardId: last, power: 1, shield: lastShield } : null);
-    expect(attacked.sides.opponent.discardPile).toEqual([first, last].slice(0, removed));
-    expect(next.board[0][0]?.shield).toBe(2);
-    expect(next.board[1][0]?.shield).toBe(3);
+    expect(attacked.sides.opponent.shield).toBe(shieldLeft);
+    expect(attacked.sides.player.shield).toBe(7);
+    expect(attacked.board).toBe(next.board);
+    expect(attacked.sides.opponent.discardPile).toEqual([]);
+    expect(next.sides.opponent.shield).toBe(5);
     expectOneZonePerCard(attacked);
     expect(attacked.combatLog.at(-1)).toEqual({
       turn: 3, seat: 'player', action: 'end-turn', events: [
         { type: 'attack-committed', defender: 'opponent', power },
-        { type: 'shield-absorbed', cardId: first, position: firstPosition, amount: 2, shieldLeft: 0 },
-        { type: 'shield-absorbed', cardId: last, position: lastPosition, amount: 3 - lastShield, shieldLeft: lastShield },
-        { type: 'card-removed', cardId: first, position: firstPosition, reason: 'shield-break' },
-        ...(removed === 2 ? [{ type: 'card-removed', cardId: last, position: lastPosition, reason: 'shield-break' }] : []),
+        { type: 'shield-absorbed', defender: 'opponent', amount: Math.min(power, 5), shieldLeft },
         ...(damage ? [{ type: 'health-damaged', defender: 'opponent', amount: damage, healthLeft: 9 }] : []),
       ].map((event) => expect.objectContaining(event)),
     });
@@ -432,7 +433,7 @@ describe('passives and Overload', () => {
     match, { type: 'end-turn', seat: match.activeSeat }, cards, () => 0,
   );
 
-  it('applies Focus losses and attack Overloads before resetting only the outgoing side', () => {
+  it('resets the outgoing Focus and leaves Overload dormant when a Shield pool depletes', () => {
     const cards: CombatCatalog = { ...catalog, cards: {
       ...catalog.cards,
       cinder: { ...catalog.cards.cinder, passive: { trigger: 'end-turn', effect: {
@@ -450,19 +451,21 @@ describe('passives and Overload', () => {
     const [shield] = initial.sides.opponent.hand;
     const start = initial.sides.opponent.drawPile.find((id) => initial.cards[id].definitionId === 'void-shard')!;
     const match = withBoard(initial, [
-      { row: 0, column: 0, cardId: source, power: 3, shield: 0 },
-      { row: 0, column: 1, cardId: shield, power: 1, shield: 2 },
-      { row: 0, column: 2, cardId: start, power: 2, shield: 0 },
+      { row: 0, column: 0, cardId: source, power: 3 },
+      { row: 0, column: 1, cardId: shield, power: 1 },
+      { row: 0, column: 2, cardId: start, power: 2 },
     ]);
 
-    const next = end(match, cards);
+    const next = end({ ...match, sides: { ...match.sides,
+      player: { ...match.sides.player, focus: 1 }, opponent: { ...match.sides.opponent, shield: 2 },
+    } }, cards);
     expect(next.sides.player.focus).toBe(5);
-    expect(next.sides.opponent.focus).toBe(3);
+    expect(next.sides.opponent.focus).toBe(1);
+    expect(next.sides.opponent.shield).toBe(0);
+    expect(next.board[0][1]?.cardId).toBe(shield);
     expect(next.combatLog.flatMap(({ events }) => events.filter((event) => event.type === 'focus-changed'))).toEqual([
       expect.objectContaining({ seat: 'opponent', amount: -5, focus: 0 }),
-      expect.objectContaining({ seat: 'opponent', amount: 2, focus: 2 }),
-      expect.objectContaining({ seat: 'player', amount: 2, focus: 7 }),
-      expect.objectContaining({ seat: 'opponent', amount: 1, focus: 3 }),
+      expect.objectContaining({ seat: 'opponent', amount: 1, focus: 1 }),
     ]);
   });
 
@@ -480,9 +483,9 @@ describe('passives and Overload', () => {
     const removed = initial.sides.player.drawPile.find((id) => initial.cards[id].definitionId === 'sprout')!;
     const [incoming] = initial.sides.opponent.hand;
     const match = withBoard(initial, [
-      { row: 0, column: 0, cardId: source, power: 3, shield: 0 },
-      { row: 0, column: 1, cardId: removed, power: 2, shield: 0 },
-      { row: 2, column: 0, cardId: incoming, power: 1, shield: 0 },
+      { row: 0, column: 0, cardId: source, power: 3 },
+      { row: 0, column: 1, cardId: removed, power: 2 },
+      { row: 2, column: 0, cardId: incoming, power: 1 },
     ]);
 
     const next = end(match, cards);
@@ -505,7 +508,7 @@ describe('passives and Overload', () => {
         type: 'destroy', selection: 'random', count: 1, filter: { minPower: { value: 4, inclusive: true } },
       } } },
       sprout: { ...catalog.cards.sprout, passive: { trigger: 'overload', effect: {
-        type: 'grant-shield', amount: 1, target: 'lowest-shield-friendly',
+        type: 'grant-shield', amount: 1,
       } } },
     } };
     const initial = createSharedMatch(entries, cards, () => 0.99);
@@ -513,9 +516,9 @@ describe('passives and Overload', () => {
     const [a, b] = initial.sides.opponent.hand;
     const c = initial.sides.player.drawPile.find((id) => initial.cards[id].definitionId === 'sprout')!;
     const match = withBoard(initial, [
-      { row: 0, column: 0, cardId: a, power: 4, shield: 0 },
-      { row: 0, column: 1, cardId: b, power: 4, shield: 0 },
-      { row: 0, column: 3, cardId: c, power: 5, shield: 0 },
+      { row: 0, column: 0, cardId: a, power: 4 },
+      { row: 0, column: 1, cardId: b, power: 4 },
+      { row: 0, column: 3, cardId: c, power: 5 },
     ]);
     const resolved = placeMatchCard(match, { seat: 'player', cardId: source, position: { row: 1, column: 1 } }, cards, () => 0);
     const events = resolved.combatLog.at(-1)!.events;
@@ -531,7 +534,7 @@ describe('passives and Overload', () => {
     expect(nestedOverload.parentEventId).toBe(removeC.id);
     expect(lastOverload.parentEventId).toBe(removeB.id);
     expect(events.at(-1)).toMatchObject({ type: 'no-destroy-targets', cardId: b, parentEventId: lastOverload.id });
-    expect(resolved.board[1][1]?.shield).toBe(1);
+    expect(resolved.sides.player.shield).toBe(1);
     expectOneZonePerCard(resolved);
   });
 
@@ -547,7 +550,7 @@ describe('passives and Overload', () => {
     const [source] = initial.sides.player.hand;
     const [target] = initial.sides.opponent.hand;
     const position = { row: 0, column: 0 };
-    const match = withBoard(initial, [{ ...position, cardId: target, power: 5, shield: 2 }]);
+    const match = withBoard(initial, [{ ...position, cardId: target, power: 5 }]);
     const resolved = placeMatchCard(match, { seat: 'player', cardId: source, position }, cards);
     const events = resolved.combatLog.at(-1)!.events;
 
@@ -573,8 +576,8 @@ describe('passives and Overload', () => {
     const [source] = initial.sides.player.hand;
     const [first, second] = initial.sides.opponent.hand;
     const match = withBoard(initial, [
-      { row: 0, column: 1, cardId: first, power: 1, shield: 2 },
-      { row: 0, column: 2, cardId: second, power: 1, shield: 2 },
+      { row: 0, column: 1, cardId: first, power: 1 },
+      { row: 0, column: 2, cardId: second, power: 1 },
     ]);
     const played = placeMatchCard(match, { seat: 'player', cardId: source, position: { row: 0, column: 0 } }, cards);
     const select = (state: SharedMatch, column: number) => applyMatchCommand(state, {
@@ -590,54 +593,45 @@ describe('passives and Overload', () => {
     expect(finished.combatLog.at(-1)?.events.some((event) => event.type === 'power-changed')).toBe(false);
   });
 
-  it('logs both shield breaks and HP spillover before Overload and uses granted Shield on the next hit', () => {
+  it('keeps existing pooled Shield when its source rune is destroyed and adds its Overload grant', () => {
     const cards: CombatCatalog = { ...catalog, cards: {
-      ...catalog.cards, rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: {
-        type: 'grant-shield', amount: 1, target: 'lowest-shield-friendly',
-      } } },
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, power: 6, cast: { type: 'destroy', selection: 'all', filter: { owner: 'enemy' } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: { type: 'grant-shield', amount: 1 } } },
     } };
-    const initial = createSharedMatch(entries, cards, () => 0.99, { skipOpeningAttack: false });
+    const initial = createSharedMatch(entries, cards, () => 0.99, { firstSeat: 'opponent' });
+    const [guard] = initial.sides.opponent.hand;
     const [source] = initial.sides.player.hand;
-    const [a, b] = initial.sides.opponent.hand;
-    const surviving = initial.sides.opponent.drawPile.find((id) => initial.cards[id].definitionId === 'void-shard')!;
-    const match = withBoard(initial, [
-      { row: 0, column: 0, cardId: a, power: 1, shield: 2 },
-      { row: 0, column: 1, cardId: b, power: 1, shield: 3 },
-      { row: 1, column: 1, cardId: source, power: 6, shield: 0 },
-      { row: 2, column: 2, cardId: surviving, power: 2, shield: 0 },
-    ]);
-    const afterFirst = end(match, cards);
-    expect(afterFirst.sides.opponent.health).toBe(9);
-    expect(afterFirst.board[2][2]?.shield).toBe(2);
-    expect(afterFirst.combatLog.at(-1)?.events.map(({ type }) => type)).toEqual([
-      'attack-committed', 'shield-absorbed', 'shield-absorbed', 'card-removed', 'card-removed', 'health-damaged',
-      'effect-triggered', 'shield-granted', 'effect-triggered', 'shield-granted',
-    ]);
-    const afterSecond = end(end(afterFirst, cards), cards);
-    expect(afterSecond.sides.opponent.health).toBe(5);
-    expect(afterSecond.sides.opponent.discardPile).toEqual([a, b, surviving]);
-    expectOneZonePerCard(afterSecond);
+    const defended = placeMatchCard(initial, { seat: 'opponent', cardId: guard, position: { row: 0, column: 0 } }, cards);
+    const cast = placeMatchCard(end(defended, cards), { seat: 'player', cardId: source, position: { row: 1, column: 1 } }, cards);
+    expect(cast.sides.opponent.shield).toBe(9);
+    expect(cast.sides.opponent.discardPile).toEqual([guard]);
+    expect(cast.board[0][0]).toBeNull();
+    const attacked = end(cast, cards);
+    expect(attacked.sides.opponent.health).toBe(10);
+    expect(attacked.sides.opponent.shield).toBe(3);
+    expectOneZonePerCard(attacked);
   });
 });
 
-describe('starter cards and their effects', () => {
-  function starterMatch(player: readonly string[], opponent: readonly string[], overrides?: Parameters<typeof createStarterRoster>[2]) {
+describe('shared combat effects on retired rune fixtures', () => {
+  function starterMatch(player: readonly string[], opponent: readonly string[], overrides?: Parameters<typeof createEffectTestRoster>[2]) {
     function entry(name: string, picks: readonly string[]): MatchEntry {
-      const roster = createStarterRoster(name, 10, overrides);
+      const roster = createEffectTestRoster(name, 10, overrides);
       const disciplines = [...roster.disciplines].sort((a, b) => Number(b.disciplineId === picks[0]) - Number(a.disciplineId === picks[0]));
       return { roster: { ...roster, disciplines }, draftedDisciplines: picks };
     }
-    return createSharedMatch({ player: entry('Apprentice', player), opponent: entry('Opponent', opponent) }, SHARED_COMBAT_CATALOG, () => 0.99, { openingHandSize: 6 });
+    return createSharedMatch({ player: entry('Apprentice', player), opponent: entry('Opponent', opponent) }, EFFECT_TEST_CATALOG, () => 0.99, { openingHandSize: 6 });
   }
 
   const origin = { row: 0, column: 0 };
   const adjacent = { row: 1, column: 1 };
-  const play = (match: SharedMatch, cardId: string, position = origin) => placeMatchCard(match, { seat: 'player', cardId, position }, SHARED_COMBAT_CATALOG);
+  const play = (match: SharedMatch, cardId: string, position = origin) => placeMatchCard(match, { seat: 'player', cardId, position }, EFFECT_TEST_CATALOG);
   const select = (match: SharedMatch, position: typeof origin) => applyMatchCommand(match, { type: 'select-target', seat: 'player', position }, catalog, () => 0.99);
   const cardInHand = (match: SharedMatch, definitionId: string) => match.sides.player.hand.find((id) => match.cards[id].definitionId === definitionId)!;
 
   it('seeds 30 unique instances across six Disciplines with the documented copy counts', () => {
-    const starter = createStarterRoster('Apprentice', 10);
+    const starter = createEffectTestRoster('Apprentice', 10);
     expect(Object.keys(catalog.cards)).toHaveLength(18);
     expect(starter.disciplines).toHaveLength(6);
     expect(new Set(starter.disciplines.flatMap(({ cards }) => cards.map(({ id }) => id))).size).toBe(30);
@@ -659,8 +653,11 @@ describe('starter cards and their effects', () => {
 
   it('spends Focus before Wind Casts and carries the opponent’s Tailwind bonus into their turn', () => {
     const initial = starterMatch(['wind', 'fire', 'life'], ['frost', 'void', 'lightning']);
-    const cinder = cardInHand(initial, 'cinder');
-    const match = withBoard(initial, [{ ...origin, cardId: cinder, power: 4, shield: 0 }]);
+    const ready = endTurn(endTurn(initial));
+    const cinder = cardInHand(ready, 'cinder');
+    const match = withBoard({
+      ...ready, sides: { ...ready.sides, opponent: { ...ready.sides.opponent, shield: 4 } },
+    }, [{ ...origin, cardId: cinder, power: 4 }]);
     let result = match;
     for (let column = 1; column <= 3; column += 1) {
       result = play(result, cardInHand(result, 'gust'), { row: 0, column });
@@ -668,7 +665,7 @@ describe('starter cards and their effects', () => {
     }
     const tailwind = cardInHand(result, 'tailwind');
     result = play(result, tailwind);
-    expect(result.board[0][0]).toEqual({ cardId: tailwind, power: 6, shield: 0 });
+    expect(result.board[0][0]).toEqual({ cardId: tailwind, power: 6 });
     expect(result.sides.player.focus).toBe(2);
     expect(result.sides.opponent).toEqual({ ...match.sides.opponent, focus: 7 });
     const opponentTurn = endTurn(result);
@@ -683,7 +680,7 @@ describe('starter cards and their effects', () => {
     const target = initial.sides.opponent.hand[0];
     const unmake = cardInHand(initial, 'unmake');
     let match = withBoard({ ...initial, completedTurns: 2 }, [
-      { ...origin, cardId: target, power: 6, shield: 0 }, { ...adjacent, cardId: unmake, power: 1, shield: 0 },
+      { ...origin, cardId: target, power: 6 }, { ...adjacent, cardId: unmake, power: 1 },
     ]);
     const { player, opponent } = match.sides;
     const grasp = cardInHand(match, 'hollow-grasp');
@@ -694,7 +691,7 @@ describe('starter cards and their effects', () => {
     };
     expect(getLegalPlacementPositions(match, 'player', grasp, catalog)).toEqual([origin, adjacent]);
     const result = play(match, grasp);
-    expect(result.board[origin.row][origin.column]).toEqual({ cardId: grasp, power: 6, shield: 0 });
+    expect(result.board[origin.row][origin.column]).toEqual({ cardId: grasp, power: 6 });
     expect(result.sides.opponent.discardPile).toEqual([target]);
     expect(result.sides.opponent.hand).toEqual(opponent.hand);
     expect(result.sides.player.discardPile).toEqual(hasHand ? [discarded] : []);
@@ -717,7 +714,7 @@ describe('starter cards and their effects', () => {
     const initial = starterMatch(['wind', 'fire', 'life'], ['lightning', 'frost', 'void']);
     const cardId = initial.sides.opponent.hand[0];
     const distant = { row: 3, column: 3 };
-    let match = withBoard(initial, [{ ...distant, cardId, power: 8, shield: 3 }]);
+    let match = withBoard(initial, [{ ...distant, cardId, power: 8 }]);
     if (fullHand) {
       const opponent = match.sides.opponent;
       const [drawn, ...drawPile] = opponent.drawPile;
@@ -739,14 +736,14 @@ describe('starter cards and their effects', () => {
     } else {
       const opponentTurn = endTurn(result);
       const replay = placeMatchCard(opponentTurn, { seat: 'opponent', cardId, position: distant }, catalog);
-      expect(replay.board[distant.row][distant.column]).toEqual({ cardId, power: 3, shield: 0 });
+      expect(replay.board[distant.row][distant.column]).toEqual({ cardId, power: 3 });
     }
   });
 
   it.each(seats)('grows a board Unmake on a full-hand draw by %s', (seat) => {
     const initial = starterMatch(['void', 'fire', 'life'], ['frost', 'wind', 'lightning']);
     const unmake = cardInHand(initial, 'unmake');
-    const staged = withBoard(initial, [{ ...origin, cardId: unmake, power: 1, shield: 0 }]);
+    const staged = withBoard(initial, [{ ...origin, cardId: unmake, power: 1 }]);
     let match = { ...staged, activeSeat: seat };
     if (seat === 'player') {
       match = drawCard(match);
@@ -768,31 +765,32 @@ describe('starter cards and their effects', () => {
     const ally = cardInHand(initial, 'cinder');
     const enemy = initial.sides.opponent.hand[0];
     const match = withBoard(initial, [
-      { ...origin, cardId: ally, power: 4, shield: 0 }, { ...adjacent, cardId: enemy, power: 4, shield: 8 },
+      { ...origin, cardId: ally, power: 4 }, { ...adjacent, cardId: enemy, power: 4 },
     ]);
     const wildfire = cardInHand(match, 'wildfire');
     const cast = play(match, wildfire, { row: 0, column: 1 });
-    expect(cast.board[0][1]).toEqual({ cardId: wildfire, power: 2, shield: 0 });
+    expect(cast.board[0][1]).toEqual({ cardId: wildfire, power: 2 });
     const changed = play(cast, cardInHand(cast, 'cinder'), { row: 0, column: 2 });
     expect(changed.board[0][1]?.power).toBe(2);
     expectOneZonePerCard(changed);
   });
 
-  it('Glacial Ward shields every other rune on both sides at End Turn', () => {
+  it('Glacial Ward grants its base Shield on play and adds to its owner’s pool at End Turn', () => {
     const initial = starterMatch(['frost', 'fire', 'life'], ['wind', 'void', 'lightning'], {
       frost: ['glacial-ward', 'rimeguard', 'rimeguard', 'icebound', 'thaw'],
     });
     const ally = cardInHand(initial, 'rimeguard');
     const enemy = initial.sides.opponent.hand[0];
     const match = withBoard(initial, [
-      { ...adjacent, cardId: ally, power: 4, shield: 8 }, { row: 3, column: 3, cardId: enemy, power: 2, shield: 0 },
+      { ...adjacent, cardId: ally, power: 4 }, { row: 3, column: 3, cardId: enemy, power: 2 },
     ]);
     const ward = cardInHand(match, 'glacial-ward');
     const cast = play(match, ward);
-    const result = applyMatchCommand(cast, { type: 'end-turn', seat: 'player' }, SHARED_COMBAT_CATALOG, () => 0.99);
-    expect(result.board[0][0]).toEqual({ cardId: ward, power: 0, shield: 10 });
-    expect(result.board[1][1]?.shield).toBe(9);
-    expect(result.board[3][3]?.shield).toBe(1);
+    const result = applyMatchCommand(cast, { type: 'end-turn', seat: 'player' }, EFFECT_TEST_CATALOG, () => 0.99);
+    expect(result.board[0][0]).toEqual({ cardId: ward, power: 0 });
+    expect(cast.sides.player.shield).toBe(10);
+    expect(result.sides.player.shield).toBe(11);
+    expect(result.sides.opponent.shield).toBe(0);
   });
 
   it('Void Rend consumes a high-Power foe and Spark returns one seeded random adjacent enemy', () => {
@@ -802,16 +800,16 @@ describe('starter cards and their effects', () => {
     const [diagonalCard, adjacentCard, distantCard] = initial.sides.player.hand;
     const [spark, allyToSpark] = initial.sides.opponent.hand;
     const match = withBoard(initial, [
-      { ...origin, cardId: spark, power: 8, shield: 3 },
-      { row: 0, column: 1, cardId: adjacentCard, power: 4, shield: 0 },
-      { row: 1, column: 0, cardId: allyToSpark, power: 2, shield: 0 },
-      { row: 1, column: 1, cardId: diagonalCard, power: 4, shield: 0 },
-      { row: 3, column: 3, cardId: distantCard, power: 4, shield: 0 },
+      { ...origin, cardId: spark, power: 8 },
+      { row: 0, column: 1, cardId: adjacentCard, power: 4 },
+      { row: 1, column: 0, cardId: allyToSpark, power: 2 },
+      { row: 1, column: 1, cardId: diagonalCard, power: 4 },
+      { row: 3, column: 3, cardId: distantCard, power: 4 },
     ]);
     const rend = cardInHand(match, 'void-rend');
     const result = play(match, rend);
     expect(result.pendingTarget).toBeNull();
-    expect(result.board[0][0]).toEqual({ cardId: rend, power: 8, shield: 0 });
+    expect(result.board[0][0]).toEqual({ cardId: rend, power: 8 });
     expect(result.board[0][1]?.cardId).toBe(adjacentCard);
     expect(result.board[1][0]?.cardId).toBe(allyToSpark);
     expect(result.board[1][1]).toBeNull();
@@ -826,11 +824,11 @@ describe('starter cards and their effects', () => {
     const [first, second, distant] = initial.sides.player.hand;
     const [enemy] = initial.sides.opponent.hand;
     const match = withBoard(initial, [
-      { ...origin, cardId: thunderclap, power: 4, shield: 0 },
-      { row: 0, column: 1, cardId: first, power: 2, shield: 0 },
-      { row: 1, column: 1, cardId: second, power: 2, shield: 0 },
-      { row: 3, column: 3, cardId: distant, power: 2, shield: 0 },
-      { row: 1, column: 0, cardId: enemy, power: 4, shield: 8 },
+      { ...origin, cardId: thunderclap, power: 4 },
+      { row: 0, column: 1, cardId: first, power: 2 },
+      { row: 1, column: 1, cardId: second, power: 2 },
+      { row: 3, column: 3, cardId: distant, power: 2 },
+      { row: 1, column: 0, cardId: enemy, power: 4 },
     ]);
     const result = play(match, cardInHand(match, 'arcflash'));
     expect(result.board.map((row) => row.map((cell) => cell?.power ?? null))).toEqual([
@@ -851,15 +849,15 @@ describe('starter cards and their effects', () => {
     });
     const target = initial.sides.opponent.hand[0];
     expect(initial.cards[target].definitionId).toBe(id);
-    const match = withBoard(initial, [{ ...origin, cardId: target, power: 4, shield: 4 }]);
+    const match = withBoard(initial, [{ ...origin, cardId: target, power: 4 }]);
     const consumed = play(match, cardInHand(match, 'void-rend'));
-    expect(consumed.sides.player.focus).toBe(3);
+    expect(consumed.sides.player.focus).toBe(1);
     expect(consumed.sides.opponent.focus).toBe(5 + focus);
   });
 
   it('caps Regrowth healing at max HP', () => {
     const initial = starterMatch(['life', 'fire', 'wind'], ['frost', 'void', 'lightning']);
-    const board = withBoard(initial, [{ ...origin, cardId: cardInHand(initial, 'regrowth'), power: 2, shield: 0 }]);
+    const board = withBoard(initial, [{ ...origin, cardId: cardInHand(initial, 'regrowth'), power: 2 }]);
     const match = { ...board, activeSeat: 'opponent' as const };
     const result = endTurn(match);
     expect(result.sides.player.health).toBe(10);
@@ -871,28 +869,30 @@ describe('starter cards and their effects', () => {
     const [shielded] = initial.sides.player.hand;
     const consumed = initial.sides[owner].hand.find((id) => id !== shielded)!;
     const board = withBoard(initial, [
-      { ...origin, cardId: shielded, power: 3, shield: 1 },
-      { ...adjacent, cardId: consumed, power: 5, shield: 8 },
+      { ...origin, cardId: shielded, power: 3 },
+      { ...adjacent, cardId: consumed, power: 5 },
     ]);
-    const match = { ...board, sides: { ...board.sides, player: { ...board.sides.player, health: 4 } } };
+    const match = { ...board, sides: { ...board.sides, player: { ...board.sides.player, health: 4, shield: 1 } } };
     const furnace = cardInHand(match, 'furnace');
     const result = play(match, furnace, adjacent);
-    expect(result.board[adjacent.row][adjacent.column]).toEqual({ cardId: furnace, power: 5, shield: 0 });
+    expect(result.board[adjacent.row][adjacent.column]).toEqual({ cardId: furnace, power: 5 });
     expect(result.sides.player.health).toBe(0);
     expect(result.sides.opponent.health).toBe(10);
     expect(result.sides[owner].discardPile).toContain(consumed);
-    expect(result.sides.player.discardPile).toContain(shielded);
+    expect(result.board[origin.row][origin.column]?.cardId).toBe(shielded);
+    expect(result.sides.player.shield).toBe(0);
     expect(result.result).toEqual({ reason: 'health', winner: 'opponent' });
     expect(result.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'self-damage-committed', amount: 5 }));
     expect(result.combatLog.at(-1)?.events.map(({ type }) => type)).toEqual([
       'card-played', 'card-removed', 'power-changed', 'effect-triggered', 'self-damage-committed',
-      'shield-absorbed', 'card-removed', 'health-damaged', 'match-ended',
+      'shield-absorbed', 'health-damaged', 'match-ended',
     ]);
     expectOneZonePerCard(result);
   });
 
   it.each(['fire-lightning', 'frost-wind'] as const)('plays the %s preview matchup to a result', (matchup) => {
     const store = createCombatPreviewStore(matchup);
+    const previewCatalog = SHARED_COMBAT_CATALOG;
     const first = store.getState().match;
     const [playerDiscipline, opponentDiscipline] = matchup.split('-');
     expect(first.sides.player.draftedDisciplines[0]).toBe(playerDiscipline);
@@ -900,13 +900,13 @@ describe('starter cards and their effects', () => {
     for (let action = 0; action < 500 && !store.getState().match.result; action += 1) {
       const { match, dispatch } = store.getState();
       if (match.pendingTarget) {
-        const [position] = getPendingTargetPositions(match, catalog);
+        const [position] = getPendingTargetPositions(match, previewCatalog);
         dispatch({ type: 'select-target', seat: 'player', position });
         continue;
       }
-      const cardId = match.sides.player.hand.find((id) => getLegalPlacementPositions(match, 'player', id, catalog).length > 0);
+      const cardId = match.sides.player.hand.find((id) => getLegalPlacementPositions(match, 'player', id, previewCatalog).length > 0);
       if (cardId) {
-        const [position] = getLegalPlacementPositions(match, 'player', cardId, catalog);
+        const [position] = getLegalPlacementPositions(match, 'player', cardId, previewCatalog);
         dispatch({ type: 'place-card', seat: 'player', cardId, position });
       } else dispatch({ type: 'end-turn', seat: 'player' });
     }

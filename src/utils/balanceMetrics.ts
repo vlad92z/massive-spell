@@ -24,6 +24,7 @@ export function createBalanceMatch(
   const deck: Record<MatchSeat, string[]> = { player: [], opponent: [] };
   const runes = { player: new Map<string, BalanceRune>(), opponent: new Map<string, BalanceRune>() };
   const attackHealthDamage = { player: 0, opponent: 0 };
+  const shieldAbsorbed = { player: 0, opponent: 0 };
   const damageSources = new Map<string, 'attack' | 'self-damage'>();
   for (const { owner, definitionId } of Object.values(match.cards)) {
     deck[owner].push(definitionId);
@@ -52,8 +53,13 @@ export function createBalanceMatch(
           damageSources.set(event.id, 'self-damage');
           break;
         case 'shield-absorbed':
-          runeFor(event.cardId).shieldAbsorbed += event.amount;
-          if (damageSource === 'self-damage') runeFor(event.cardId).selfDamageAbsorbed += event.amount;
+          if ('defender' in event) {
+            shieldAbsorbed[event.defender] += event.amount;
+          } else {
+            shieldAbsorbed[match.cards[event.cardId].owner] += event.amount;
+            runeFor(event.cardId).shieldAbsorbed += event.amount;
+            if (damageSource === 'self-damage') runeFor(event.cardId).selfDamageAbsorbed += event.amount;
+          }
           break;
         case 'health-damaged':
           if (damageSource === 'attack') attackHealthDamage[entry.seat] += event.amount;
@@ -81,6 +87,7 @@ export function createBalanceMatch(
     deck: deck[seat].sort(),
     maxHealth: match.sides[seat].maxHealth,
     attackHealthDamage: attackHealthDamage[seat],
+    shieldAbsorbed: shieldAbsorbed[seat],
     runes: [...runes[seat].values()].filter(({ plays }) => plays > 0),
   });
   return {
@@ -101,6 +108,7 @@ interface BalanceResults {
   losses: number;
   draws: number;
   attackHealthDamage: number;
+  shieldAbsorbed: number;
   winningTurns: number[];
 }
 
@@ -112,12 +120,14 @@ export function summarizeBalance(matches: readonly BalanceMatch[], seats: readon
   for (const match of matches) {
     for (const seat of seats) {
       const side = match.sides[seat];
+      const absorbed = side.shieldAbsorbed ?? side.runes.reduce((sum, rune) => sum + rune.shieldAbsorbed, 0);
       const won = match.result.winner === seat;
       const addResult = (group: Map<string, BalanceResults>, ids: string[]) => {
         const key = ids.join('+');
-        const row = group.get(key) ?? { disciplines: ids, matches: 0, wins: 0, losses: 0, draws: 0, attackHealthDamage: 0, winningTurns: [] };
+        const row = group.get(key) ?? { disciplines: ids, matches: 0, wins: 0, losses: 0, draws: 0, attackHealthDamage: 0, shieldAbsorbed: 0, winningTurns: [] };
         row.matches += 1;
         row.attackHealthDamage += side.attackHealthDamage;
+        row.shieldAbsorbed += absorbed;
         if (won) {
           row.wins += 1;
           row.winningTurns.push(match.turns);

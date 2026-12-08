@@ -3,7 +3,6 @@ import type {
   PendingDestroy, PlacedCard, RemovalReason, RemovedCard, SharedMatch,
 } from '../types/sharedCombat';
 
-import { allocateSharedBoardShields } from './shield';
 import { randomIndex } from './sharedCombatCards';
 
 export interface EffectResolution {
@@ -63,7 +62,7 @@ export function getHealthResult(match: SharedMatch): MatchResult | null {
 }
 
 export function removeEffectTargets(
-  match: SharedMatch, targets: readonly BoardPosition[], reason: RemovalReason,
+  match: SharedMatch, targets: readonly BoardPosition[], reason: Exclude<RemovalReason, 'shield-break'>,
   resolution: EffectResolution, parentEventId: string, sourceId?: string,
 ) {
   const board = match.board.map((row) => [...row]);
@@ -121,43 +120,14 @@ function changeRunePower(
   return replaceCell(match, position, { ...cell, power });
 }
 
-function grantRuneShield(
-  match: SharedMatch, position: BoardPosition, amount: number, resolution: EffectResolution, parentEventId: string,
+export function grantPlayerShield(
+  match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
-  const cell = match.board[position.row][position.column]!;
-  const shield = cell.shield + amount;
-  recordCombatEvent(resolution, { type: 'shield-granted', cardId: cell.cardId, position, amount, shield, parentEventId });
-  return replaceCell(match, position, { ...cell, shield });
-}
-
-function grantShield(
-  match: SharedMatch, source: EffectSource, effect: Extract<CombatEffect, { type: 'grant-shield' }>,
-  resolution: EffectResolution, parentEventId: string,
-): SharedMatch {
-  if (effect.target === 'all-other') {
-    const targets = getEffectTargets(match, source, effect, resolution.catalog);
-    if (targets.length > 0) return targets.reduce(
-      (current, position) => grantRuneShield(current, position, effect.amount, resolution, parentEventId), match,
-    );
-    recordCombatEvent(resolution, { type: 'no-effect-targets', cardId: source.sourceId, effect: 'grant-shield', parentEventId });
-    return match;
-  }
-  const { seat, sourceId, origin } = source;
-  const candidates = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => {
-    if (!cell || match.cards[cell.cardId].owner !== seat) return [];
-    if (effect.target === 'self' && cell.cardId !== sourceId) return [];
-    if (effect.adjacent && Math.max(Math.abs(row - origin.row), Math.abs(column - origin.column)) !== 1) return [];
-    return [{ position: { row, column }, cell }];
-  }));
-  const target = candidates.reduce<(typeof candidates)[number] | undefined>(
-    (lowest, next) => !lowest || next.cell.shield < lowest.cell.shield ? next : lowest, undefined,
-  );
-  if (!target) {
-    recordCombatEvent(resolution, { type: 'no-effect-targets', cardId: sourceId, effect: 'grant-shield', parentEventId });
-    return match;
-  }
-
-  return grantRuneShield(match, target.position, effect.amount, resolution, parentEventId);
+  if (amount === 0) return match;
+  const side = match.sides[seat];
+  const shield = side.shield + amount;
+  recordCombatEvent(resolution, { type: 'shield-granted', seat, amount, shield, parentEventId });
+  return { ...match, sides: { ...match.sides, [seat]: { ...side, shield } } };
 }
 
 function applyDestroyBonus(match: SharedMatch, pending: PendingDestroy, resolution: EffectResolution): SharedMatch {
@@ -221,7 +191,7 @@ function resolveEffect(
     case 'grant-power': return getEffectTargets(match, source, effect.filter, resolution.catalog).reduce(
       (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
     );
-    case 'grant-shield': return grantShield(match, source, effect, resolution, parentEventId);
+    case 'grant-shield': return grantPlayerShield(match, seat, effect.amount, resolution, parentEventId);
     case 'heal': return healSide(match, seat, effect.amount, resolution, parentEventId);
     case 'self-damage': {
       if (effect.amount === 0) return match;
@@ -361,29 +331,18 @@ export function resolveTargetSelection(
 export function resolveSharedMatchDamage(
   match: SharedMatch, defender: MatchSeat, power: number, resolution: EffectResolution, attackEventId: string,
 ): SharedMatch {
-  const { absorptions, remainingDamage } = allocateSharedBoardShields(match, defender, power);
-  for (const absorption of absorptions) recordCombatEvent(resolution, { ...absorption, parentEventId: attackEventId });
+  const side = match.sides[defender];
+  const damage = Math.max(0, power);
+  const absorbed = Math.min(side.shield, damage);
+  const shield = side.shield - absorbed;
+  if (absorbed > 0) recordCombatEvent(resolution, {
+    type: 'shield-absorbed', defender, amount: absorbed, shieldLeft: shield, parentEventId: attackEventId,
+  });
 
-  const broken = absorptions.filter(({ shieldLeft }) => shieldLeft === 0).map(({ position }) => position);
-  const batch = broken.length ? removeEffectTargets(match, broken, 'shield-break', resolution, attackEventId) : null;
-  const afterBreak = batch?.match ?? match;
-  let board = afterBreak.board;
-  const partial = absorptions.find(({ shieldLeft }) => shieldLeft > 0);
-  if (partial) {
-    const { row, column } = partial.position;
-    const nextBoard = [...board];
-    const cells = [...board[row]];
-    cells[column] = { ...cells[column]!, shield: partial.shieldLeft };
-    nextBoard[row] = cells;
-    board = nextBoard;
-  }
-
-  const defenderSide = afterBreak.sides[defender];
-  const amount = Math.min(defenderSide.health, remainingDamage);
-  const health = defenderSide.health - amount;
+  const amount = Math.min(side.health, damage - absorbed);
+  const health = side.health - amount;
   if (amount > 0) recordCombatEvent(resolution, {
     type: 'health-damaged', defender, amount, healthLeft: health, parentEventId: attackEventId,
   });
-  const damaged = { ...afterBreak, board, sides: { ...afterBreak.sides, [defender]: { ...defenderSide, health } } };
-  return batch ? resolveOverloads(damaged, batch.removed, resolution) : damaged;
+  return { ...match, sides: { ...match.sides, [defender]: { ...side, health, shield } } };
 }

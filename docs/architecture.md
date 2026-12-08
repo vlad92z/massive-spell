@@ -1,12 +1,15 @@
-# Adventure architecture
+# Shared-board game architecture
 
 [Shared-board combat](prd-9-shared-board-combat.md) defines the game rules. [Greenwood navigation](prd-7-solo-map-navigation.md) defines the map. This guide identifies the code that implements them.
+
+The main menu opens [Quick Play](../src/routes/QuickPlayScreen.tsx), where New Game starts a draft and Continue loads an unfinished game. [Quick Play setup](../src/utils/quickPlay.ts) alternates Discipline picks against the AI and uses the same match rules and roster as the controlled playtest. Adventure remains available at `/solo`.
 
 ## State ownership
 
 | State | Owner | Persistence |
 | --- | --- | --- |
-| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 44 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
+| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 46 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
+| Quick Play draft or match and random position | [`QuickPlaySession`](../src/utils/quickPlay.ts), held by [`QuickPlayScreen`](../src/routes/QuickPlayScreen.tsx) | Separate versioned save through [`quickPlayPersistence.ts`](../src/utils/quickPlayPersistence.ts), cleared when the match ends |
 | Audio preferences and shared menu UI | [`uiStore.ts`](../src/state/stores/uiStore.ts), read through [`useUIState.ts`](../src/hooks/useUIState.ts) | Volume and mute preference have their own keys |
 | DOM focus, hand selection, map animation, rules visibility, and log playback position | The component displaying them | Component-local |
 
@@ -16,14 +19,14 @@ View handlers call `advanceAdventure` or `discoverAdventureRoad`. The view commi
 
 Changing serialized combat data can invalidate saves. Check the schema guards and the resume tests when changing card IDs, roster shape, pending targets, map phases, or the structure of combat events.
 
-Schema 43 active and completed matches load with 5 Focus for each side. The migration preserves card zones, logs, pending targets, rewards, and the random position. The next save writes schema 44.
+Schema 43 active and completed matches load with 5 Focus for each side. Schemas 43 and 44 map retired runes to their Discipline's remaining definition. Schemas 43 through 45 sum the remaining Shield on the board into each owner's Shield pool. The migration preserves instance IDs, card zones, board Power, logs, pending targets, reward selections and the random position. The next save writes schema 46. A resumed match uses its saved opening rules and Focus balances. Newly created matches give the first seat 3 Focus and attack on the opening turn.
 
 ## Code entry points
 
 | Change | Start here |
 | --- | --- |
 | Match setup, legal plays, turn order, and terminal results | [`sharedCombat.ts`](../src/utils/sharedCombat.ts) and [`types/sharedCombat.ts`](../src/types/sharedCombat.ts) |
-| Card zones, target filters, effect order, and shield allocation | [`sharedCombatCards.ts`](../src/utils/sharedCombatCards.ts), [`sharedCombatEffects.ts`](../src/utils/sharedCombatEffects.ts), and [`shield.ts`](../src/utils/shield.ts) |
+| Card zones, target filters, effect order, and damage | [`sharedCombatCards.ts`](../src/utils/sharedCombatCards.ts) and [`sharedCombatEffects.ts`](../src/utils/sharedCombatEffects.ts) |
 | Draft schedule, encounter restrictions, and AI decisions | [`disciplineDraft.ts`](../src/utils/disciplineDraft.ts), [`encounterDraft.ts`](../src/utils/encounterDraft.ts), and [`sharedCombatOpponent.ts`](../src/utils/sharedCombatOpponent.ts) |
 | Roster contents, card stats, effects, art, and reward cards | [`sharedCombatCatalog.ts`](../src/utils/sharedCombatCatalog.ts) and [`sharedCombatCardDescriptions.ts`](../src/utils/sharedCombatCardDescriptions.ts) |
 | Enemy configurations and Arena | [`monsterCatalog.ts`](../src/utils/monsterCatalog.ts) under `sharedCombat`, [`monsterFactory.ts`](../src/utils/monsterFactory.ts), and [`arenaCatalog.ts`](../src/utils/arenaCatalog.ts) |
