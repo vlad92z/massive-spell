@@ -35,7 +35,7 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
       <span className="shared-rune-card__header">
         <span className="shared-rune-card__title font-pixel">{card.name}</span>
         <CombatStatBadge stat="power" value={card.power} />
-        {(size === 'hand' || card.shield > 0) && <CombatStatBadge stat="shield" value={card.shield} />}
+        {card.shield > 0 && <CombatStatBadge stat="shield" value={card.shield} />}
       </span>
       <span className="shared-rune-card__artwork">
         <img className="shared-rune-card__art" src={cardArt[card.id].cardImageSrc} alt="" />

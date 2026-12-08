@@ -1,0 +1,29 @@
+.combat-hand {
+  --hand-card-width: clamp(9rem, 34vw, 11rem);
+  --hand-card-height: calc(var(--hand-card-width) * 1.68);
+  --hand-padding-top: 1.25rem;
+  --hand-padding-bottom: 0.85rem;
+  display: flex;
+  min-width: 0;
+  isolation: isolate;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: var(--hand-padding-top) 0.85rem var(--hand-padding-bottom);
+  scrollbar-color: #706659 #191d22;
+  scrollbar-width: thin;
+}
+
+.combat-hand > li {
+  position: relative;
+  flex: 0 0 var(--hand-card-width);
+}
+
+.combat-hand > li + li { margin-inline-start: -0.3rem; }
+.combat-hand > li[data-selected='true'] { z-index: 1; }
+.combat-hand > li:is(:hover, :focus-within) { z-index: 2; }
+
+@media (min-width: 56rem) {
+  .combat-hand { --hand-card-width: clamp(7.5rem, min(11.3vw, 20dvh), 12.5rem); }
+  .combat-hand > li { flex-shrink: 1; min-width: 0; }
+  .combat-hand > li:last-child { min-width: var(--hand-card-width); }
+}

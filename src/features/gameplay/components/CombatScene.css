@@ -21,6 +21,22 @@
   padding-bottom: 0.3rem;
 }
 
+.combat-footer {
+  display: grid;
+  align-items: end;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+@media (min-width: 56rem) {
+  .combat-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3.7fr) minmax(0, 1fr);
+    column-gap: clamp(0.45rem, 1.2vw, 1.25rem);
+  }
+
+  .combat-footer > .combat-hand { grid-column: 2; }
+}
+
 .combat-metal-frame,
 .combat-toolbar > button,
 .combat-button {

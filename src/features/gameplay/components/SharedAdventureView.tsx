@@ -149,7 +149,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
           actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
-            draft={draft} playerName={run.roster.name} monster={MONSTER_CATALOG[encounter.monsterId]}
+            draft={draft} roster={run.roster} monster={MONSTER_CATALOG[encounter.monsterId]}
             actions={encounterActions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (

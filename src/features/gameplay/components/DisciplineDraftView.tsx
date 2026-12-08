@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import fireArt from '../../../assets/combat/disciplines/fire.jpg';
 import frostArt from '../../../assets/combat/disciplines/frost.jpg';
@@ -6,11 +6,14 @@ import windArt from '../../../assets/combat/disciplines/wind.jpg';
 import voidArt from '../../../assets/combat/disciplines/void.jpg';
 import lifeArt from '../../../assets/combat/disciplines/life.jpg';
 import lightningArt from '../../../assets/combat/disciplines/lightning.jpg';
+import type { CharacterRoster, CombatCatalog } from '../../../types/sharedCombat';
 import type { DisciplineDraft } from '../../../utils/disciplineDraft';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
 import { disciplineName } from '../../../utils/draftDescriptions';
+import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { CombatantPanel } from './CombatantPanel';
+import { CombatHand } from './CombatHand';
 import './CombatScene.css';
 import './DisciplineDraftView.css';
 
@@ -18,6 +21,7 @@ const disciplineArt: Record<string, string | undefined> = {
   fire: fireArt, frost: frostArt, wind: windArt, void: voidArt, life: lifeArt, lightning: lightningArt,
 };
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 
 function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number }) {
   return (
@@ -37,18 +41,21 @@ function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number 
   );
 }
 
-export function DisciplineDraftView({ draft, playerName, monster, onPick, onStart, actions }: {
+export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, actions }: {
   draft: DisciplineDraft;
-  playerName: string;
+  roster: CharacterRoster;
   monster: MonsterDefinition;
   onPick: (disciplineId: string) => void;
   onStart: () => void;
   actions: ReactNode;
 }) {
+  const [hoveredDiscipline, setHoveredDiscipline] = useState<string | null>(null);
+  const [focusedDiscipline, setFocusedDiscipline] = useState<string | null>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const advanceFocus = useRef(true);
   const legal = getDraftOptions(draft, 'player');
+  const preview = roster.disciplines.find(({ disciplineId }) => disciplineId === (hoveredDiscipline ?? focusedDiscipline));
 
   useEffect(() => {
     if (!advanceFocus.current) return;
@@ -66,6 +73,7 @@ export function DisciplineDraftView({ draft, playerName, monster, onPick, onStar
     for (let target = index + offset; target >= 0 && target < buttons.length; target += offset) {
       if (Math.abs(offset) === 1 && Math.floor(target / 3) !== Math.floor(index / 3)) return;
       if (!buttons[target].disabled) {
+        setHoveredDiscipline(null);
         buttons[target].focus();
         return;
       }
@@ -77,7 +85,7 @@ export function DisciplineDraftView({ draft, playerName, monster, onPick, onStar
       <header className="combat-toolbar">{actions}</header>
 
       <div className="discipline-draft__field">
-        <CombatantPanel label="Player" name={playerName}>
+        <CombatantPanel label="Player" name={roster.name}>
           <DraftPicks picks={draft.picked.player} quota={draft.rules.quotas.player} />
         </CombatantPanel>
         <div ref={choicesRef} className="discipline-draft__choices" role="group" aria-label="Disciplines">
@@ -95,19 +103,26 @@ export function DisciplineDraftView({ draft, playerName, monster, onPick, onStar
               : enabled ? null : draft.activeSeat === 'player' ? 'Would leave no legal draft'
               : draft.activeSeat === null ? 'Draft complete' : `${monster.name}’s turn`;
             return (
-              <button key={disciplineId} type="button" disabled={!enabled}
-                className="discipline-draft__choice combat-metal-frame" data-owner={owner}
-                aria-label={status ? `${name} · ${status}` : name}
-                onKeyDown={(event) => moveFocus(event, index)}
-                onClick={() => {
-                  advanceFocus.current = true;
-                  onPick(disciplineId);
-                }}>
-                {art ? <img className="discipline-draft__art" src={art} alt="" />
-                  : <span className="discipline-draft__art combat-slate-socket" />}
-                <span className="discipline-draft__name">{name}</span>
-                {status && <span className="discipline-draft__status">{status}</span>}
-              </button>
+              <div key={disciplineId} onMouseEnter={() => setHoveredDiscipline(disciplineId)}
+                onMouseLeave={() => setHoveredDiscipline(null)}>
+                <button type="button" disabled={!enabled}
+                  className="discipline-draft__choice combat-metal-frame" data-owner={owner}
+                  aria-label={status ? `${name} · ${status}` : name}
+                  onFocus={(event) => {
+                    if (event.currentTarget.matches(':focus-visible')) setFocusedDiscipline(disciplineId);
+                  }}
+                  onBlur={() => setFocusedDiscipline(null)}
+                  onKeyDown={(event) => moveFocus(event, index)}
+                  onClick={() => {
+                    advanceFocus.current = true;
+                    onPick(disciplineId);
+                  }}>
+                  {art ? <img className="discipline-draft__art" src={art} alt="" />
+                    : <span className="discipline-draft__art combat-slate-socket" />}
+                  <span className="discipline-draft__name">{name}</span>
+                  {status && !owner && <span className="discipline-draft__status">{status}</span>}
+                </button>
+              </div>
             );
           })}
         </div>
@@ -120,10 +135,14 @@ export function DisciplineDraftView({ draft, playerName, monster, onPick, onStar
         Your picks: {draft.picked.player.map(disciplineName).join(', ') || 'None'}.
         {' '}{monster.name}’s picks: {draft.picked.opponent.map(disciplineName).join(', ') || 'None'}.
       </p>
-      {draft.activeSeat === null && (
-        <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
-          onClick={onStart}>Start Match</button>
-      )}
+      <footer className="combat-footer">
+        <CombatHand label={preview ? `${disciplineName(preview.disciplineId)} runes` : 'Discipline preview'}
+          cards={preview?.cards.map(({ id, definitionId }) => ({ id, card: cardDefinitions[definitionId] })) ?? []} />
+        {draft.activeSeat === null && (
+          <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
+            onClick={onStart}>Start Match</button>
+        )}
+      </footer>
     </main>
   );
 }

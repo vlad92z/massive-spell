@@ -6,6 +6,7 @@
   align-content: start;
   width: var(--portrait-width);
   min-width: 0;
+  container-type: inline-size;
   padding: clamp(4px, 0.5vw, 9px);
   font-family: var(--combat-type);
   text-align: center;
@@ -43,17 +44,15 @@
 }
 
 .combatant-panel__name {
-  overflow: hidden;
   margin: 2px 0 clamp(3px, 0.42vw, 7px);
   padding: 0.2em 0.1em;
   border-block: 1px solid #80776b;
   background: linear-gradient(#372f2a, #211e1c);
-  font-size: clamp(0.83rem, 1.48vw, 1.65rem);
+  font-size: clamp(0.625rem, 9cqi, 1.25rem);
   font-weight: 700;
   line-height: 1.1;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   text-shadow: 0 2px #131013;
-  white-space: nowrap;
 }
 
 .combatant-panel__counters {

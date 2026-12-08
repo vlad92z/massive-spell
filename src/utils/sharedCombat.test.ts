@@ -82,22 +82,21 @@ describe('shared combat', () => {
   });
 
   it('places a card on a rectangular board and derives Power from its owner', () => {
-    const shieldCatalog = { ...catalog, cards: { ...catalog.cards, rimeguard: { ...catalog.cards.rimeguard, shield: 2 } } };
-    const match = createSharedMatch(entries, shieldCatalog, () => 0.99, { rows: 3, columns: 5, firstSeat: 'opponent' });
+    const match = createSharedMatch(entries, catalog, () => 0.99, { rows: 3, columns: 5, firstSeat: 'opponent' });
     const [cardId] = match.sides.opponent.hand;
     const position = { row: 2, column: 4 };
     expect(match.board.map((row) => row.length)).toEqual([5, 5, 5]);
-    expect(getLegalPlacementPositions(match, 'opponent', cardId, shieldCatalog)).toHaveLength(15);
+    expect(getLegalPlacementPositions(match, 'opponent', cardId, catalog)).toHaveLength(15);
 
-    const placed = placeMatchCard(match, { seat: 'opponent', cardId, position }, shieldCatalog);
+    const placed = placeMatchCard(match, { seat: 'opponent', cardId, position }, catalog);
 
-    expect(placed.board[2][4]).toEqual({ cardId, power: 1, shield: 2 });
+    expect(placed.board[2][4]).toEqual({ cardId, power: 5, shield: 6 });
     expect(placed.sides.opponent.hand).not.toContain(cardId);
     expect(placed.sides.opponent.drawPile).toEqual(match.sides.opponent.drawPile);
-    expect(getBoardPower(placed, 'opponent')).toBe(1);
+    expect(getBoardPower(placed, 'opponent')).toBe(5);
     expect(getBoardPower(placed, 'player')).toBe(0);
-    expect(getLegalPlacementPositions(placed, 'opponent', placed.sides.opponent.hand[0], shieldCatalog)).toHaveLength(14);
-    expect(getLegalPlacementPositions(placed, 'opponent', cardId, shieldCatalog)).toEqual([]);
+    expect(getLegalPlacementPositions(placed, 'opponent', placed.sides.opponent.hand[0], catalog)).toHaveLength(14);
+    expect(getLegalPlacementPositions(placed, 'opponent', cardId, catalog)).toEqual([]);
     expect(match.board[2][4]).toBeNull();
     expect(match.sides.opponent.hand).toContain(cardId);
     expectOneZonePerCard(placed);
@@ -156,30 +155,30 @@ describe('plain match turns', () => {
     }
 
     playAllPlayerCards();
-    expect(getBoardPower(store.getState().match, 'player')).toBe(6);
+    expect(getBoardPower(store.getState().match, 'player')).toBe(8);
     expect(store.getState().match.sides.player.focus).toBe(1);
     dispatch({ type: 'end-turn', seat: 'player' });
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
     expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health);
-    expect(getBoardPower(secondRound, 'opponent')).toBe(2);
-    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 2);
+    expect(getBoardPower(secondRound, 'opponent')).toBe(10);
+    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 10);
     expect(secondRound.sides.player.hand).toHaveLength(3);
     expect(secondRound.sides.opponent.drawPile).toHaveLength(9);
     expect(secondRound.sides.player.focus).toBe(5);
     expectOneZonePerCard(secondRound);
 
-    playAllPlayerCards();
+    for (let round = 1; round < secondRound.rules.roundLimit && !store.getState().match.result; round += 1) {
+      playAllPlayerCards();
+      dispatch({ type: 'end-turn', seat: 'player' });
+    }
+    const finished = store.getState().match;
+    expect(finished.result).toMatchObject({ reason: 'health' });
+    const loser = finished.result?.winner === 'player' ? 'opponent' : 'player';
+    expect(finished.sides[loser].health).toBe(0);
     dispatch({ type: 'end-turn', seat: 'player' });
-    playAllPlayerCards();
-    dispatch({ type: 'end-turn', seat: 'player' });
-    const victory = store.getState().match;
-    expect(victory.result).toEqual({ reason: 'health', winner: 'player' });
-    expect(victory.sides.opponent.health).toBe(0);
-    expect(victory.completedTurns).toBe(5);
-    dispatch({ type: 'end-turn', seat: 'player' });
-    expect(store.getState().match).toBe(victory);
-    expectOneZonePerCard(victory);
+    expect(store.getState().match).toBe(finished);
+    expectOneZonePerCard(finished);
   });
 
   it('keeps the sixth card and discards the seventh without changing the kept hand', () => {
@@ -335,7 +334,7 @@ describe('placement and Cast effects', () => {
     const done = select(oneLeft, secondPosition);
     expect(done.pendingTarget).toBeNull();
     expect(done.sides.opponent.discardPile).toEqual([first, second]);
-    expect(done.board[0][0]?.power).toBe(5);
+    expect(done.board[0][0]?.power).toBe(6);
     expectOneZonePerCard(done);
   });
 
@@ -352,7 +351,7 @@ describe('placement and Cast effects', () => {
       { row: 0, column: 2, cardId: far, power: 3, shield: 0 },
     ]);
     const done = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
-    expect(done.board[0][0]).toEqual({ cardId, power: 5, shield: 0 });
+    expect(done.board[0][0]).toEqual({ cardId, power: 6, shield: 0 });
     expect(done.board[0][2]?.cardId).toBe(far);
     expect(done.sides.player.discardPile).toEqual([friendly]);
     expect(done.sides.opponent.discardPile).toEqual([enemy]);
@@ -385,8 +384,8 @@ describe('placement and Cast effects', () => {
     const match = createSharedMatch(entries, cards, () => 0.99);
     const [cardId] = match.sides.player.hand;
     const placed = placeMatchCard(match, { seat: 'player', cardId, position: origin }, cards);
-    expect(getBoardPower(placed, 'player')).toBe(5);
-    expect(placed.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'power-changed', cardId, amount: 2, power: 5 }));
+    expect(getBoardPower(placed, 'player')).toBe(6);
+    expect(placed.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'power-changed', cardId, amount: 2, power: 6 }));
   });
 });
 
@@ -398,26 +397,22 @@ describe('shared combat shield damage and log', () => {
     const initial = createSharedMatch(entries, catalog, () => 0.99);
     const attackerPosition = { row: 0, column: 1 };
     const [attacker] = initial.sides.player.hand;
-    const playerPlaced = placeMatchCard(initial, { seat: 'player', cardId: attacker, position: attackerPosition }, catalog);
-    let opponentTurn = endTurn(playerPlaced);
-    const [first, last] = opponentTurn.sides.opponent.hand;
+    const [first, last] = initial.sides.opponent.hand;
     const firstPosition = { row: 0, column: 0 };
     const lastPosition = { row: 1, column: 0 };
-    opponentTurn = placeMatchCard(opponentTurn, { seat: 'opponent', cardId: first, position: firstPosition }, catalog);
-    opponentTurn = placeMatchCard(opponentTurn, { seat: 'opponent', cardId: last, position: lastPosition }, catalog);
-    const next = endTurn(opponentTurn);
-    const board = next.board.map((row) => [...row]);
-    board[0][1] = { cardId: attacker, power, shield: 7 };
-    board[1][0] = { ...board[1][0]!, shield: 3 };
-
-    const attacked = endTurn({ ...next, board });
+    const next = withBoard(endTurn(endTurn(initial)), [
+      { ...attackerPosition, cardId: attacker, power, shield: 7 },
+      { ...firstPosition, cardId: first, power: 1, shield: 2 },
+      { ...lastPosition, cardId: last, power: 1, shield: 3 },
+    ]);
+    const attacked = endTurn(next);
     expect(attacked.sides.opponent.health).toBe(initial.sides.opponent.health - damage);
     expect(attacked.board[0][0]).toBeNull();
     expect(attacked.board[0][1]).toEqual({ cardId: attacker, power, shield: 7 });
     expect(attacked.board[1][0]).toEqual(lastShield ? { cardId: last, power: 1, shield: lastShield } : null);
     expect(attacked.sides.opponent.discardPile).toEqual([first, last].slice(0, removed));
-    expect(board[0][0]?.shield).toBe(2);
-    expect(board[1][0]?.shield).toBe(3);
+    expect(next.board[0][0]?.shield).toBe(2);
+    expect(next.board[1][0]?.shield).toBe(3);
     expectOneZonePerCard(attacked);
     expect(attacked.combatLog.at(-1)).toEqual({
       turn: 3, seat: 'player', action: 'end-turn', events: [
@@ -505,7 +500,7 @@ describe('passives and Overload', () => {
   it('removes a batch before resolving Overloads in A, C, B order with linked causes', () => {
     const cards: CombatCatalog = { ...catalog, cards: {
       ...catalog.cards,
-      cinder: { ...catalog.cards.cinder, cast: { type: 'destroy', selection: 'all', filter: { adjacent: true } } },
+      cinder: { ...catalog.cards.cinder, power: 3, cast: { type: 'destroy', selection: 'all', filter: { adjacent: true } } },
       rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: {
         type: 'destroy', selection: 'random', count: 1, filter: { minPower: { value: 4, inclusive: true } },
       } } },
@@ -562,7 +557,7 @@ describe('passives and Overload', () => {
     expect(events.filter((event) => event.type === 'effect-triggered')).toEqual([
       expect.objectContaining({ trigger: 'overload', cardId: target }),
     ]);
-    expect(events.find((event) => event.type === 'card-removed' && event.cardId === source)).toMatchObject({ power: 8 });
+    expect(events.find((event) => event.type === 'card-removed' && event.cardId === source)).toMatchObject({ power: 9 });
     expectOneZonePerCard(resolved);
   });
 
@@ -650,7 +645,11 @@ describe('starter cards and their effects', () => {
     for (const { disciplineId, cards } of starter.disciplines) {
       const counts = new Map<string, number>();
       for (const { definitionId } of cards) {
-        expect(definitions[definitionId].disciplineId).toBe(disciplineId);
+        const definition = definitions[definitionId];
+        expect(definition.disciplineId).toBe(disciplineId);
+        if (definition.shield === 0 && !definition.consume && !definition.cast && !definition.passive) {
+          expect(definition.power, definition.name).toBe(4);
+        }
         counts.set(definitionId, (counts.get(definitionId) ?? 0) + 1);
       }
       expect([...counts.values()].sort()).toEqual([1, 1, 3]);
@@ -726,28 +725,32 @@ describe('starter cards and their effects', () => {
   it('caps Regrowth healing at max HP', () => {
     const initial = starterMatch(['life', 'fire', 'wind'], ['frost', 'void', 'lightning']);
     const board = withBoard(initial, [{ ...origin, cardId: cardInHand(initial, 'regrowth'), power: 2, shield: 0 }]);
-    const match = { ...board, activeSeat: 'opponent' as const, sides: { ...board.sides, player: { ...board.sides.player, health: 9 } } };
+    const match = { ...board, activeSeat: 'opponent' as const };
     const result = endTurn(match);
     expect(result.sides.player.health).toBe(10);
-    expect(result.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'health-healed', amount: 1, healthLeft: 10 }));
+    expect(result.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'health-healed', amount: 0, healthLeft: 10 }));
   });
 
-  it('routes Furnace self-damage through shields and checks for defeat after the Cast', () => {
+  it('waits until End Turn to route Furnace self-damage through shields and check for defeat', () => {
     const initial = starterMatch(['fire', 'wind', 'life'], ['frost', 'void', 'lightning']);
     const [shielded, consumed] = initial.sides.player.hand;
     const board = withBoard(initial, [
       { ...origin, cardId: shielded, power: 3, shield: 1 },
       { ...adjacent, cardId: consumed, power: 3, shield: 0 },
     ]);
-    const match = { ...board, sides: { ...board.sides, player: { ...board.sides.player, health: 1 } } };
+    const match = { ...board, sides: { ...board.sides, player: { ...board.sides.player, health: 2 } } };
     const furnace = cardInHand(match, 'furnace');
-    const result = play(match, furnace, adjacent);
+    const placed = play(match, furnace, adjacent);
+    expect(placed.sides.player.health).toBe(2);
+    expect(placed.result).toBeNull();
+    expect(placed.combatLog.at(-1)?.events.map(({ type }) => type)).toEqual(['card-played', 'card-removed', 'power-changed']);
+    const result = endTurn(placed);
     expect(result.sides.player.health).toBe(0);
     expect(result.sides.opponent.health).toBe(10);
     expect(result.sides.player.discardPile).toEqual([...match.sides.player.discardPile, consumed, shielded]);
     expect(result.result).toEqual({ reason: 'health', winner: 'opponent' });
     expect(result.combatLog.at(-1)?.events.map(({ type }) => type)).toEqual([
-      'card-played', 'card-removed', 'power-changed', 'effect-triggered', 'self-damage-committed',
+      'effect-triggered', 'self-damage-committed',
       'shield-absorbed', 'card-removed', 'health-damaged', 'match-ended',
     ]);
     expectOneZonePerCard(result);

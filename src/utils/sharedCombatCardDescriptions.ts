@@ -50,7 +50,7 @@ const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Ove
 
 export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
   return {
-    consume: consume && describeTarget(consume, consume.owner || consume.disciplineId ? '' : 'rune'),
+    consume: consume && describeTarget(consume, consume.disciplineId || consume.owner === 'enemy' ? '' : 'rune'),
     cast: cast && describeEffect(cast),
     passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
   };

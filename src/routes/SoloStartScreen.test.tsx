@@ -8,8 +8,8 @@ import { getCombatBoardMotion, RUNE_FADE_MS } from '../features/gameplay/compone
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
-import { applyMatchCommand, getLegalPlacementPositions } from '../utils/sharedCombat';
-import { STARTER_COMBAT_CATALOG } from '../utils/sharedCombatCatalog';
+import { applyMatchCommand, createSharedMatch } from '../utils/sharedCombat';
+import { createStarterRoster, STARTER_COMBAT_CATALOG } from '../utils/sharedCombatCatalog';
 import { getPendingTargetPositions } from '../utils/sharedCombatEffects';
 import type { SharedMatch } from '../types/sharedCombat';
 import { SoloStartScreen } from './SoloStartScreen';
@@ -58,6 +58,7 @@ describe('Adventure route', () => {
     expect(draft).not.toContain('<h1');
     expect(draft).toMatch(/data-owner="player" aria-label="Fire · Your pick"/);
     expect(draft).toMatch(/data-owner="opponent" aria-label="Frost · Goblin’s pick"/);
+    expect(draft).not.toMatch(/discipline-draft__status">(?:Your pick|Goblin’s pick)/);
     expect(draft.match(/class="discipline-draft__slot combat-slate-socket"/g)).toHaveLength(6);
     expect(draft).not.toMatch(/Shared board|Start Match|Cinder|1 \/ 3 picked/);
     for (const disciplineId of ['wind', 'lightning']) {
@@ -80,6 +81,7 @@ describe('Adventure route', () => {
     expect(opening).not.toContain('Rimeguard');
     expect(opening).not.toContain('Round 1 / 40');
     expect(opening).not.toContain('combat-board__rune');
+    expect(opening.match(/Cinder<\/span>.*?<\/button>/)?.[0]).not.toContain('combat-stat-badge--shield');
     expect(opening).toMatch(/aria-label="Player".*aria-label="Shared board".*aria-label="Opponent"/);
     const playerPanel = opening.match(/<section aria-label="Player".*?<\/section>/)?.[0];
     const opponentPanel = opening.match(/<section aria-label="Opponent".*?<\/section>/)?.[0];
@@ -94,30 +96,33 @@ describe('Adventure route', () => {
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
     const html = renderCombat(store.getState().match);
-    const playerCell = html.match(/<td aria-label="Player rune, Cinder, 3 Power".*?<\/td>/)?.[0];
-    const opponentCell = html.match(/<td aria-label="Opponent rune, Rimeguard, 1 Power, 2 Shield".*?<\/td>/)?.[0];
+    const playerCell = html.match(/<td aria-label="Player rune, Cinder, 4 Power".*?<\/td>/)?.[0];
+    const opponentCell = html.match(/<td aria-label="Opponent rune, Rimeguard, 5 Power, 6 Shield".*?<\/td>/)?.[0];
     expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('alt="Cinder"');
-    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>3<span/);
+    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>4<span/);
     expect(playerCell).not.toContain('combat-stat-badge--shield');
     expect(opponentCell).toContain('data-owner="opponent"');
     expect(opponentCell).toContain('alt="Rimeguard"');
-    expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>1<span/);
-    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>2<span/);
-    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">3<\/span>/);
-    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
+    expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>5<span/);
+    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>6<span/);
+    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">4<\/span>/);
+    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">12<\/span>/);
 
     const attacked = renderCombat(applyMatchCommand(
       store.getState().match, { type: 'end-turn', seat: 'player' }, STARTER_COMBAT_CATALOG, () => 0,
     ));
-    expect(attacked).toContain('Attacked Goblin with 3 Power.');
-    expect(attacked).toMatch(/Rimeguard \(R1 C2\) absorbed 2 damage.*Rimeguard \(R1 C3\) absorbed 1 damage.*Rimeguard \(R1 C2\) went to discard/);
-    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">1<\/span>/);
+    expect(attacked).toContain('Attacked Goblin with 4 Power.');
+    expect(attacked).toContain('Rimeguard (R1 C2) absorbed 4 damage');
+    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">8<\/span>/);
   });
 
   it('renders the placed rune and removal layers with the appropriate fade timing', () => {
-    const { match } = createCombatPreviewStore('fire-lightning').getState();
     const catalog = STARTER_COMBAT_CATALOG;
+    const match = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'life', 'wind'] },
+      opponent: { roster: createStarterRoster('Goblin', 18), draftedDisciplines: ['lightning', 'frost', 'void'] },
+    }, catalog, () => 0.99, { openingHandSize: 15, handLimit: 15 });
     const position = { row: 0, column: 0 };
     const cinder = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'cinder')!;
     const placed = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position }, catalog, () => 0);
@@ -133,28 +138,30 @@ describe('Adventure route', () => {
     expect(consumeHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
     expect(consumeHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
 
-    const opponentTurn = applyMatchCommand(placed, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
+    const sprout = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'sprout')!;
+    const withTarget = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: sprout, position }, catalog, () => 0);
+    const opponentTurn = applyMatchCommand(withTarget, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     const thunderclap = opponentTurn.sides.opponent.hand.find((id) => match.cards[id].definitionId === 'thunderclap')!;
-    const destroyed = applyMatchCommand(opponentTurn, {
+    const pending = applyMatchCommand(opponentTurn, {
       type: 'place-card', seat: 'opponent', cardId: thunderclap, position: { row: 0, column: 1 },
     }, catalog, () => 0);
-    const destroyHtml = renderChange(opponentTurn, destroyed);
-    expect(destroyHtml).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
-    expect(destroyHtml).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease ${RUNE_FADE_MS}ms both`);
+    expect(renderChange(opponentTurn, pending)).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease both`);
+    const destroyed = applyMatchCommand(pending, { type: 'select-target', seat: 'opponent', position }, catalog, () => 0);
+    expect(renderChange(pending, destroyed)).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
   });
 
-  it('keeps both effect boxes below the art and puts Consume before the unlabelled cast text', () => {
+  it('keeps the Consume and passive effect boxes below the art', () => {
     const { match } = createCombatPreviewStore('frost-wind').getState();
     const html = renderCombat(match);
     const icebound = html.match(/Icebound<\/span>.*?<\/button>/)?.[0];
-    expect(html).toMatch(/shared-rune-card__header"><span[^>]*>Icebound<\/span><span[^>]*combat-stat-badge--power[^>]*>2.*?combat-stat-badge--shield[^>]*>2.*?shared-rune-card__artwork/);
-    expect(icebound).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__effects"><span><strong>Consume:<\/strong> allied Frost/);
+    expect(html).toMatch(/shared-rune-card__header"><span[^>]*>Icebound<\/span><span[^>]*combat-stat-badge--power[^>]*>4.*?combat-stat-badge--shield[^>]*>4.*?shared-rune-card__artwork/);
+    expect(icebound).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__effects"><span><strong>Consume:<\/strong> allied rune/);
     expect(icebound).toContain('<span class="shared-rune-card__effects shared-rune-card__effects--passive"></span>');
 
     const { match: fireMatch } = createCombatPreviewStore().getState();
     const fireHand = renderCombat(fireMatch);
     const furnace = fireHand.match(/Furnace<\/span>.*?<\/button>/)?.[0];
-    expect(furnace).toMatch(/shared-rune-card__effects"><span><strong>Consume:<\/strong> allied Fire<\/span><span>Take 2 damage<\/span>/);
+    expect(furnace).toMatch(/shared-rune-card__effects"><span><strong>Consume:<\/strong> allied rune<\/span><\/span><span class="shared-rune-card__effects shared-rune-card__effects--passive"><span><strong>End:<\/strong> Take 3 damage<\/span>/);
     expect(fireHand.match(/Cinder<\/span>.*?<\/button>/)?.[0]).toContain('<span class="shared-rune-card__effects"></span>');
   });
 
@@ -170,30 +177,38 @@ describe('Adventure route', () => {
   });
 
   it('highlights eligible Destroy targets and disables End Turn until the choice resolves', () => {
-    const store = createCombatPreviewStore();
-    const { match, dispatch } = store.getState();
     const catalog = STARTER_COMBAT_CATALOG;
-    dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
-    dispatch({ type: 'end-turn', seat: 'player' });
-    dispatch({ type: 'end-turn', seat: 'player' });
-    const current = store.getState().match;
-    const scorch = current.sides.player.hand.find((id) => current.cards[id].definitionId === 'scorch')!;
-    const [position] = getLegalPlacementPositions(current, 'player', scorch, catalog);
-    dispatch({ type: 'place-card', seat: 'player', cardId: scorch, position });
-    const pending = store.getState().match;
+    let match = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['lightning', 'void', 'wind'] },
+      opponent: { roster: createStarterRoster('Goblin', 18), draftedDisciplines: ['fire', 'frost', 'life'] },
+    }, catalog, () => 0.99, { firstSeat: 'opponent', openingHandSize: 15, handLimit: 15 });
+    const play = (definitionId: string, row: number, column: number) => {
+      const seat = match.activeSeat;
+      const cardId = match.sides[seat].hand.find((id) => match.cards[id].definitionId === definitionId)!;
+      match = applyMatchCommand(match, { type: 'place-card', seat, cardId, position: { row, column } }, catalog, () => 0);
+    };
+    play('sprout', 0, 2);
+    play('rimeguard', 1, 1);
+    match = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0);
+    play('spark', 0, 0);
+    play('thunderclap', 0, 1);
+    const pending = match;
     const targets = getPendingTargetPositions(pending, catalog);
 
     const html = renderCombat(pending);
     expect(html).toContain('Select 1 rune to destroy.');
-    expect(targets.length).toBeGreaterThan(0);
+    expect(targets).toEqual([{ row: 0, column: 0 }, { row: 0, column: 2 }]);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>DRAW /);
 
-    dispatch({ type: 'select-target', seat: 'player', position: targets[0] });
-    const resolved = renderCombat(store.getState().match);
+    const choice = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position: targets[0] }, catalog, () => 0);
+    const resolved = renderCombat(choice);
     expect(resolved).not.toContain('Select 1 rune to destroy.');
-    expect(resolved).toContain('was destroyed by Scorch.');
+    expect(resolved).toContain('Spark (R1 C1) was destroyed by Thunderclap.');
+    expect(resolved).toContain('triggered Overload.');
+    expect(choice.board[0][1]?.power).toBe(1);
+    expect(choice.board[0][2]).not.toBeNull();
     expect(resolved).toContain('title="End turn"');
   });
 

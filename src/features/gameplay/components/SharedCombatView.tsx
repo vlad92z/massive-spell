@@ -8,12 +8,11 @@ import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import { CombatantPanel } from './CombatantPanel';
+import { CombatHand } from './CombatHand';
 import { CombatLogControl } from './CombatLog';
 import { CombatStatBadge } from './CombatStatBadge';
 import { EndTurnControl } from './EndTurnControl';
-import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneTargetMessage } from './RuneTargetMessage';
-import { SharedRuneCard } from './SharedRuneCard';
 import { RUNE_FADE_MS, type CombatBoardMotion } from './combatBoardMotion';
 import './CombatScene.css';
 import './SharedCombatView.css';
@@ -238,25 +237,9 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion }: {
         </CombatantPanel>
       </div>
       <footer className="combat-footer">
-        <ul ref={handRef} aria-label="Player hand" className="combat-hand">
-          {player.hand.map((cardId, index) => {
-            const card = cardDefinitions[match.cards[cardId].definitionId];
-            const isSelected = selectedCardId === cardId;
-            return (
-              <li key={cardId}
-                data-selected={isSelected || undefined}
-                style={{ transform: `rotate(${getHandCardRotation(player.hand.length, index)}deg)` }}>
-                <SharedRuneCard
-                  card={card}
-                  size="hand"
-                  disabled={!canPlay}
-                  isSelected={isSelected}
-                  onClick={() => setSelectedCardId((current) => current === cardId ? null : cardId)}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId}
+          cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
+          onSelect={(id) => setSelectedCardId((current) => current === id ? null : id)} />
         <div className="combat-actions">
           {!match.result && (
             <>

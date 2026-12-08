@@ -181,7 +181,7 @@ button.shared-rune-card:focus-visible {
   --frame-radius: 8px;
   --frame-radius-alt: 4px;
   --frame-bottom: color-mix(in srgb, var(--metal), black 34%);
-  height: calc(var(--card-width) * 1.68);
+  height: var(--hand-card-height);
   padding: 0 var(--card-inset) var(--card-inset);
   border-top-color: color-mix(in srgb, var(--metal), white 22%);
   background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 5px),

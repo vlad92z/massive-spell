@@ -58,6 +58,7 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   aspect-ratio: 1.13;
+  width: 100%;
   min-width: 0;
   padding: 1px;
   font-family: inherit;
@@ -73,18 +74,23 @@
     color-mix(in srgb, var(--draft-owner), black 60%) color-mix(in srgb, var(--draft-owner), black 25%);
 }
 
+.discipline-draft__choice[data-owner] :is(.discipline-draft__art, .discipline-draft__name) {
+  opacity: 0.48;
+}
+
 .discipline-draft__choice:disabled:not([data-owner]) .discipline-draft__art {
   filter: brightness(0.55) saturate(0.7);
 }
 
 .discipline-draft__choice:enabled { cursor: pointer; }
+.discipline-draft__choice:disabled { pointer-events: none; }
 
 .discipline-draft__choice:enabled:is(:hover, :focus-visible) {
   z-index: 1;
-  border-color: #dba950;
-  outline: 2px solid #ffe39c;
+  border-color: var(--combat-blue);
+  outline: 2px solid var(--combat-blue);
   outline-offset: 1px;
-  box-shadow: 0 0 0.7rem #dba95085;
+  box-shadow: 0 0 0.7rem color-mix(in srgb, var(--combat-blue), transparent 48%);
 }
 
 .discipline-draft__art {
@@ -110,17 +116,20 @@
   max-width: 96%;
   margin-inline: auto;
   padding: 0.15em 0.38em;
-  border: 1px solid var(--draft-owner, #817a72);
+  border: 1px solid #817a72;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--draft-owner, #817a72), #101720 77%);
+  background: color-mix(in srgb, #817a72, #101720 77%);
   font-size: clamp(0.64rem, 1.1vw, 1.05rem);
   line-height: 1.05;
 }
 
+.discipline-draft .combat-hand {
+  min-height: calc(var(--hand-card-height) + var(--hand-padding-top) + var(--hand-padding-bottom));
+}
+
 .discipline-draft__start {
-  align-self: center;
+  justify-self: end;
   width: min(100%, 15rem);
-  margin: clamp(1rem, 3dvh, 2rem) 0;
 }
 
 @media (min-width: 56rem) {
@@ -128,7 +137,9 @@
     --portrait-width: 100%;
     grid-template-areas: 'player choices opponent';
     grid-template-columns: minmax(0, 1fr) minmax(0, 3.15fr) minmax(0, 1fr);
-    width: min(88.5vw, 92.5rem, 166dvh);
-    margin-top: clamp(1rem, 10dvh, 6rem);
+    width: min(88.5vw, 92.5rem, 140dvh);
+    margin-top: clamp(0.75rem, 4dvh, 2.5rem);
   }
+
+  .discipline-draft__start { grid-column: 3; }
 }
