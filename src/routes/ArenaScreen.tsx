@@ -102,6 +102,7 @@ export function ArenaScreen() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
+              <Link to="/arena/library" className="pixel-game-button px-5 py-4 text-xs" onClick={playClickSound}>Library</Link>
               {localBalanceAvailable() && <Link to="/arena/balance" className="pixel-game-button px-5 py-4 text-xs" onClick={playClickSound}>Balance</Link>}
               <ClickSoundButton
                 title="Back to Menu"

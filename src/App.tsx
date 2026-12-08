@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
 import { SoloStartScreen } from './routes/SoloStartScreen'
 import { ArenaScreen } from './routes/ArenaScreen'
+import { ArenaLibrary } from './features/arena/components/ArenaLibrary'
 import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 
@@ -49,6 +50,7 @@ function App() {
         <Route path="/" element={<MainMenu />} />
         <Route path="/solo" element={<SoloStartScreen />} />
         <Route path="/arena" element={<ArenaScreen />} />
+        <Route path="/arena/library" element={<ArenaLibrary />} />
         {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={null}><ArenaBalance /></Suspense>} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

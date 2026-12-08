@@ -1,9 +1,23 @@
-/** Read-only Arena presentation data derived from the shared-board opponent configuration. */
+/** Read-only Arena presentation data derived from the shared-board catalogues. */
 import type { MonsterId } from '../types/game';
-import type { CombatCardDefinition } from '../types/sharedCombat';
+import type { CombatCardDefinition, CombatCatalog } from '../types/sharedCombat';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { createStarterRoster, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+
+export function getArenaLibrary() {
+  const { cards }: CombatCatalog = SHARED_COMBAT_CATALOG;
+  const starterRoster = createStarterRoster('Arcane Apprentice', 75);
+
+  return starterRoster.disciplines.map(({ disciplineId, cards: rosterCards }) => {
+    const discipline = SHARED_COMBAT_CATALOG.disciplines.find(({ id }) => id === disciplineId)!;
+    const starterCards = rosterCards.map(({ definitionId }) => cards[definitionId]);
+    const starterIds = new Set(starterCards.map(({ id }) => id));
+    const rewardCards = Object.values(cards).filter((card) => card.disciplineId === disciplineId && !starterIds.has(card.id));
+
+    return { discipline, starterCards, rewardCards };
+  });
+}
 
 export interface ArenaMonsterDetails {
   monster: MonsterDefinition;
