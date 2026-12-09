@@ -111,14 +111,6 @@
   background: #101921;
 }
 
-.shared-rune-card__art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .shared-rune-card__effects {
   display: grid;
   align-content: safe center;

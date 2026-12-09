@@ -1,11 +1,9 @@
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
-import { STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
+import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { CombatStatBadge } from './CombatStatBadge';
 import './SharedRuneCard.css';
-
-const cardArt: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD_MEDIA;
 
 function renderText(text: string) {
   return text.split(/(\b(?:\d+\s+)?(?:Power|Shield|Health)\b)/gi).map((part, index) => {
@@ -46,7 +44,7 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
         <span className="shared-rune-card__title font-pixel">{card.name}</span>
       </span>
       <span className="shared-rune-card__artwork">
-        <img className="shared-rune-card__art" src={cardArt[card.id].cardImageSrc} alt="" />
+        <CombatRuneArtwork cardId={card.id} />
       </span>
       <span className="shared-rune-card__box shared-rune-card__effects">
         {consume && <span><strong>Consume</strong> {consume}</span>}

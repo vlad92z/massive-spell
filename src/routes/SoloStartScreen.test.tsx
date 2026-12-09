@@ -106,7 +106,7 @@ describe('Adventure route', () => {
     expect(opponentHand).not.toContain('data-discipline');
     expect(playerPanel).toMatch(/wizard\.jpg.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
     expect(opponentPanel).toMatch(/goblin\.jpg.*<h2[^>]*>Goblin<\/h2>.*<dl/);
-    expect(playerPanel).toMatch(/data-stat="health".*data-stat="power".*data-stat="focus".*data-stat="shield"/);
+    expect(playerPanel).toMatch(/data-stat="health".*data-stat="shield".*data-stat="power".*data-stat="focus"/);
     expect(playerPanel).toMatch(/<dt class="sr-only">Health<\/dt><dd><span class="sr-only">75<\/span>/);
     expect(opponentPanel).toMatch(/>Focus<\/dt><dd><span class="sr-only" aria-live="polite">5<\/span>/);
     expect(playerPanel).not.toContain('Fire · Wind · Life');
@@ -123,11 +123,11 @@ describe('Adventure route', () => {
     const opponentCell = html.match(/<td aria-label="Opponent rune, Ice Block, 3 Power".*?<\/td>/)?.[0];
     expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('tabindex="0"');
-    expect(playerCell).toContain('role="img" aria-label="Firebolt"');
+    expect(playerCell).toMatch(/combat-rune-artwork" data-owner="player" role="img" aria-label="Firebolt".*firebolt\.jpg.*combat-rune-artwork__symbol/);
     expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>4<span/);
     expect(playerCell).not.toContain('combat-stat-badge--shield');
     expect(opponentCell).toContain('data-owner="opponent"');
-    expect(opponentCell).toContain('role="img" aria-label="Ice Block"');
+    expect(opponentCell).toMatch(/combat-rune-artwork" data-owner="opponent" role="img" aria-label="Ice Block".*ice-block\.jpg.*combat-rune-artwork__symbol/);
     expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>3<span/);
     expect(opponentCell).not.toContain('combat-stat-badge--shield');
     expect(html.match(/shared-rune-card--back/g)).toHaveLength(4);
@@ -157,7 +157,7 @@ describe('Adventure route', () => {
         boardMotion={getCombatBoardMotion(before, after, getOrigin)} />,
     );
     const placement = renderChange(match, placed);
-    expect(placement).toContain('combat-board__flying-artwork');
+    expect(placement).toMatch(/combat-board__flying-artwork"[^>]*><span class="combat-rune-artwork" data-owner="player"/);
     expect(placement).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease ${RUNE_TRAVEL_MS}ms both`);
     expect(getOrigin).toHaveBeenLastCalledWith('player', match.sides.player.hand.indexOf(cinder));
 
@@ -174,7 +174,7 @@ describe('Adventure route', () => {
     const pending = applyMatchCommand(opponentTurn, {
       type: 'place-card', seat: 'opponent', cardId: spark, position: { row: 0, column: 1 },
     }, catalog, () => 0);
-    expect(renderChange(opponentTurn, pending)).toContain('combat-board__flying-artwork');
+    expect(renderChange(opponentTurn, pending)).toMatch(/combat-board__flying-artwork"[^>]*><span class="combat-rune-artwork" data-owner="opponent"/);
     expect(getOrigin).toHaveBeenLastCalledWith('opponent', opponentTurn.sides.opponent.hand.indexOf(spark));
     const destroyed = applyMatchCommand(pending, { type: 'select-target', seat: 'opponent', position }, catalog, () => 0);
     expect(renderChange(pending, destroyed)).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
@@ -223,7 +223,8 @@ describe('Adventure route', () => {
       passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1 } } } as const;
     const html = renderToStaticMarkup(<SharedRuneCard card={card} size="compact" />);
     expect(html).toMatch(/shared-rune-card__box shared-rune-card__header"><span[^>]*combat-stat-badge--power[^>]*>3<span class="sr-only"> power<\/span><\/span><span[^>]*>Ice Block<\/span><\/span><span class="shared-rune-card__artwork"/);
-    expect(html).toMatch(/shared-rune-card__artwork"><img[^>]*\/><\/span><span class="shared-rune-card__box shared-rune-card__effects"><span><strong>Consume<\/strong> a friendly rune<\/span><span><span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>6<span class="sr-only"> shield/);
+    expect(html).toMatch(/shared-rune-card__artwork"><span class="combat-rune-artwork" data-owner="player".*ice-block\.jpg.*combat-rune-artwork__symbol/);
+    expect(html).toMatch(/shared-rune-card__box shared-rune-card__effects"><span><strong>Consume<\/strong> a friendly rune<\/span><span><span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>6<span class="sr-only"> shield/);
     expect(html).toMatch(/shared-rune-card__effects--passive"><span><strong>End:<\/strong> <span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>1<span class="sr-only"> shield/);
     const plain = renderToStaticMarkup(<SharedRuneCard card={STARTER_COMBAT_CATALOG.cards.cinder} size="compact" />);
     expect(plain).toContain('<span class="shared-rune-card__box shared-rune-card__effects"></span>');

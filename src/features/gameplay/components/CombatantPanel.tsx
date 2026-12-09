@@ -83,9 +83,9 @@ export function CombatantPanel({ label, name, monster, stats, counterMotion, chi
       {stats && (
         <dl className="combatant-panel__counters">
           <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} />
+          <CombatCounter label="Shield" value={stats.shield} motion={counterMotion?.shield} />
           <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} />
           <CombatCounter label="Focus" value={stats.focus} />
-          <CombatCounter label="Shield" value={stats.shield} motion={counterMotion?.shield} />
         </dl>
       )}
       {children}
