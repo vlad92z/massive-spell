@@ -67,12 +67,12 @@ export function CombatLog({ match, catalog, inDialog = false }: CombatLogProps &
   }
   return (
     <aside aria-label={inDialog ? 'Combat log entries' : 'Combat log'} tabIndex={0}
-      className={`min-h-0 overflow-y-auto p-3 ${inDialog ? 'flex-1 overscroll-contain focus-visible:outline-offset-[-4px]' : 'pixel-panel max-h-86'}`}>
-      {!inDialog && <h2 className="font-pixel text-sm text-[#f2c14e]">Combat Log</h2>}
-      {match.combatLog.length === 0 && <p className="mt-2 text-sm text-[#b5d3bd]">No combat events yet.</p>}
+      className={`min-h-0 overflow-y-auto p-3 ${inDialog ? 'flex-1 overscroll-contain focus-visible:outline-offset-[-4px]' : 'woodland-surface max-h-86'}`}>
+      {!inDialog && <h2 className="woodland-heading text-lg">Combat Log</h2>}
+      {match.combatLog.length === 0 && <p className="woodland-muted mt-2 text-sm">No combat events yet.</p>}
       <ol className="mt-2 space-y-2 text-sm" reversed>
         {[...match.combatLog].reverse().map((entry, index) => (
-          <li key={match.combatLog.length - index} className="border-t border-[#7c735a]/50 pt-2">
+          <li key={match.combatLog.length - index} className="border-t border-(--woodland-line) pt-2">
             <p className="font-bold">Turn {entry.turn} · {match.sides[entry.seat].name} · {actionLabels[entry.action]}</p>
             <ul className="mt-0.5 space-y-0.5">
               {entry.events.map((event) => (
@@ -98,12 +98,12 @@ export function CombatLogControl({ match, catalog, disabled }: CombatLogProps & 
   return (
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" disabled={disabled}
-        className="pixel-button pixel-button--utility pixel-button--compact w-auto disabled:opacity-60"
+        className="woodland-button"
         onClick={() => dialog.current?.showModal()}>
         Combat Log
       </button>
       <dialog ref={dialog} aria-labelledby={titleId}
-        className="pixel-modal fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl p-0 backdrop:bg-[#141313]/80"
+        className="woodland-panel woodland-dialog fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-3xl overflow-hidden backdrop:bg-[#060c15bb] backdrop:backdrop-blur-xs"
         onClose={() => trigger.current?.focus()}
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
@@ -116,11 +116,11 @@ export function CombatLogControl({ match, catalog, disabled }: CombatLogProps & 
             (event.shiftKey ? entries : close.current)?.focus();
           }
         }}>
-        <div className="flex max-h-[min(46rem,calc(100dvh-3rem))] min-h-[min(28rem,calc(100dvh-3rem))] flex-col p-3 sm:p-5">
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#98b6a7] pb-3">
-            <h2 id={titleId} className="font-pixel text-lg text-[#f2c14e] sm:text-2xl">Combat Log</h2>
+        <div className="flex max-h-[min(46rem,calc(90dvh-6px))] min-h-[min(28rem,calc(90dvh-6px))] flex-col p-3 sm:p-5">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-(--woodland-line) pb-3">
+            <h2 id={titleId} className="woodland-heading text-2xl sm:text-3xl">Combat Log</h2>
             <button ref={close} type="button"
-              className="pixel-button pixel-button--utility pixel-button--compact w-auto"
+              className="woodland-button"
               onClick={() => dialog.current?.close()}>
               Close
             </button>

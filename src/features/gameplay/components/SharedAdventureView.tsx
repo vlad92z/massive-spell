@@ -130,9 +130,9 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     window.requestAnimationFrame(() => rulesButton.current?.focus());
   }
 
-  const rulesAction = <button ref={rulesButton} type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto"
+  const rulesAction = <button ref={rulesButton} type="button" className="woodland-button"
     disabled={match?.pendingTarget?.seat === 'player'} onClick={() => setShowRules(true)}>How to Play</button>;
-  const exitAction = <button type="button" className="pixel-button pixel-button--utility pixel-button--compact w-auto" onClick={onExit}>Back to Adventure</button>;
+  const exitAction = <button type="button" className="woodland-button" onClick={onExit}>Back to Adventure</button>;
   const actions = <div className="flex flex-wrap items-center justify-end gap-2">{rulesAction}{exitAction}</div>;
   const encounterActions = <>{exitAction}{rulesAction}</>;
 
@@ -154,15 +154,15 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
             actions={encounterActions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
-          <main className="grid min-h-screen place-items-center p-4 text-[#fff8d8]">
-            <section className="pixel-panel max-w-xl space-y-5 p-5 text-center sm:p-10">
-              <h1 ref={endRef} tabIndex={-1} className="pixel-section-title text-3xl">{run.phase === 'victory' ? 'Adventure Victory' : 'Adventure Defeat'}</h1>
+          <main className="woodland-screen grid place-items-center p-4">
+            <section className="woodland-panel max-w-xl space-y-5 p-5 text-center sm:p-10">
+              <h1 ref={endRef} tabIndex={-1} className="woodland-heading text-3xl">{run.phase === 'victory' ? 'Adventure Victory' : 'Adventure Defeat'}</h1>
               <p>{run.wins} encounters won</p>
               {match?.result?.reason === 'timeout' && <p>Round limit reached.</p>}
               {lastCombatLog}
-              <div className="flex gap-3">
-                <button type="button" className="pixel-button pixel-button--primary" onClick={() => commit(createAdventureSession())}>New Run</button>
-                <button type="button" className="pixel-button pixel-button--utility" onClick={onExit}>Back to Adventure</button>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button type="button" className="woodland-button woodland-button--primary" onClick={() => commit(createAdventureSession())}>New Run</button>
+                <button type="button" className="woodland-button" onClick={onExit}>Back to Adventure</button>
               </div>
             </section>
           </main>

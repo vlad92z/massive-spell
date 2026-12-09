@@ -5,6 +5,7 @@ import { useUIActions } from '../hooks/useUIState'
 import { useClickSound } from '../hooks/useClickSound'
 import { useShowSettingsOverlay } from '../hooks/useUIState'
 import { SettingsOverlay } from '../components/SettingsOverlay'
+import { DisciplineRuneArt } from '../features/gameplay/components/DisciplineRuneArt'
 import { BREAKPOINTS } from '../styles/tokens'
 
 type MenuAction = 'quick-play' | 'arena' | 'settings'
@@ -14,9 +15,9 @@ const menuItems: ReadonlyArray<{
   title: string
   className: string
 }> = [
-  { id: 'quick-play', title: 'Quick Play', className: 'pixel-button pixel-button--primary' },
-  { id: 'arena', title: 'Arena', className: 'pixel-button pixel-button--primary' },
-  { id: 'settings', title: 'Settings', className: 'pixel-button pixel-button--utility' },
+  { id: 'quick-play', title: 'Quick Play', className: 'woodland-button woodland-button--primary' },
+  { id: 'arena', title: 'Arena', className: 'woodland-button' },
+  { id: 'settings', title: 'Settings', className: 'woodland-button' },
 ]
 
 export function MainMenu() {
@@ -61,6 +62,7 @@ export function MainMenu() {
   }, [closeSettingsOverlay, navigate])
 
   const handleSettings = useCallback(() => {
+    buttonRefs.current.settings?.focus()
     openSettingsOverlay()
   }, [openSettingsOverlay])
 
@@ -174,59 +176,39 @@ export function MainMenu() {
   }, [activeElement, handleSettings, isMobileViewport, menuActions, playClickSound, selectMenuItem, showSettingsOverlay])
 
   return (
-    <main className="pixel-screen relative flex min-h-screen items-center justify-center overflow-hidden px-6 py-10">
-      <div aria-hidden="true" className="absolute left-[6%] top-[12%] h-4 w-4 bg-[#e15f4f] shadow-[16px_0_0_#e15f4f,0_16px_0_#e15f4f]" />
-      <div aria-hidden="true" className="absolute bottom-[16%] right-[8%] h-4 w-4 bg-[#5dc6b0] shadow-[-16px_0_0_#5dc6b0,0_-16px_0_#5dc6b0]" />
-
-      <div className="relative w-full max-w-140">
-        <section className="pixel-panel p-2">
-          <div className="pixel-panel-inset px-6 text-center md:px-10 md:py-10">
-            <h1 className="font-pixel text-4xl uppercase leading-[0.95] tracking-tighter text-[#fff8d8] [text-shadow:4px_4px_0_#141313] md:text-6xl">
-              Massive<br /><span className="text-[#f2c14e]">Spell</span>
-            </h1>
-            <div className="mt-7 flex items-center justify-center gap-3" aria-hidden="true">
-              <span className="h-5 w-5 bg-[#e15f4f]" />
-              <span className="h-5 w-5 bg-[#5dc6b0]" />
-              <span className="h-5 w-5 bg-[#f2c14e]" />
-              <span className="h-5 w-5 bg-[#1cb5cd]" />
-              <span className="h-5 w-5 bg-[#623ba8]" />
-              <span className="h-5 w-5 bg-[#ffffff]" />
-            </div>
-            <p className="font-pixel text-xs uppercase tracking-[0.3em] text-[#b5d3bd]">Arcane Arena</p>
+    <main className="woodland-screen woodland-menu woodland-menu--main">
+      <div className="woodland-menu__body">
+        <header>
+          <span className="woodland-menu__emblem" aria-hidden="true"><DisciplineRuneArt discipline="frost" /></span>
+          <h1 className="woodland-menu__title woodland-heading">Massive<br />{' '}Spell</h1>
+        </header>
+        {isMobileViewport ? (
+          <div className="woodland-panel px-6 py-5">
+            <h2 className="text-xl">Desktop spellbook required</h2>
+            <p className="woodland-muted mt-2 text-sm">Please use a tablet or desktop device to play Massive Spell.</p>
           </div>
-        </section>
-        <div className="mt-5">
-          {isMobileViewport ? (
-          <div className="pixel-message-panel px-6 py-5 text-center">
-            <p className="font-pixel text-sm uppercase text-[#fff8d8]">Desktop spellbook required</p>
-            <p className="font-pixel mt-3 text-[11px] leading-5 text-[#b5d3bd]">
-              Please use a tablet or desktop device to play Massive Spell: Arcane Arena.
-            </p>
-          </div>
-          ) : (
-            <div className="flex w-full flex-col gap-4">
-              {menuItems.map(({ id, title, className }) => (
-                <ClickSoundButton
-                  key={id}
-                  ref={(element) => {
-                    buttonRefs.current[id] = element
-                  }}
-                  title={title}
-                  className={className}
-                  action={menuActions[id]}
-                  isActive={activeElement === id}
-                  onFocus={(event) => {
-                    if (event.currentTarget.matches(':focus-visible')) {
-                      setActiveElement(id)
-                    }
-                  }}
-                  onPointerDown={() => setActiveElement(null)}
-                />
-              ))}
-            <p className="font-pixel mt-2 text-center text-[10px] uppercase tracking-[0.08em] text-[#b5d3bd]">↑ ↓ select </p>
-            </div>
-          )}
-        </div>
+        ) : (
+          <nav className="woodland-menu__actions" aria-label="Main menu">
+            {menuItems.map(({ id, title, className }) => (
+              <ClickSoundButton
+                key={id}
+                ref={(element) => {
+                  buttonRefs.current[id] = element
+                }}
+                title={title}
+                className={className}
+                action={menuActions[id]}
+                isActive={activeElement === id}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) {
+                    setActiveElement(id)
+                  }
+                }}
+                onPointerDown={() => setActiveElement(null)}
+              />
+            ))}
+          </nav>
+        )}
       </div>
 
       {showSettingsOverlay && (

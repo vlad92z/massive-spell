@@ -50,12 +50,12 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
   }
 
   return (
-    <div className="pixel-modal-backdrop fixed inset-0 z-90 flex items-center justify-center p-2 sm:p-8">
+    <div className="woodland-dialog-backdrop">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="adventure-reward-title" onKeyDown={trapTab}
-        className="pixel-modal max-h-full w-full max-w-6xl overflow-auto p-2">
-        <div className="pixel-modal__inner p-6">
-          <h2 id="adventure-reward-title" className="pixel-section-title text-2xl">Victory Rewards</h2>
-          <p className="mt-2 text-[#fff8d8]">Choose an upgrade, then swap out a rune from the same Discipline.</p>
+        className="woodland-panel woodland-dialog w-full max-w-6xl overflow-auto p-4 sm:p-6">
+        <div>
+          <h2 id="adventure-reward-title" className="woodland-heading text-3xl">Victory Rewards</h2>
+          <p className="woodland-muted mt-2">Choose an upgrade, then swap out a rune from the same Discipline.</p>
           <div aria-label="Reward offers" className="mt-5 flex flex-wrap gap-5">
             {offers.map((id) => (
               <SharedRuneCard key={id} card={sharedCards[id]} size="compact" isSelected={offerId === id} onClick={() => onOffer(id)} />
@@ -63,11 +63,11 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
           </div>
           {offer && (
             <div ref={replacementRef} className="mt-5">
-              <h3 className="font-pixel text-[#fff8d8]">Replace a {disciplineName(offer.disciplineId)} rune</h3>
+              <h3 className="text-xl">Replace a {disciplineName(offer.disciplineId)} rune</h3>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {replacements.map(({ id, definitionId }, index) => (
                   <button key={id} type="button" aria-pressed={replacementId === id} onClick={() => onReplacement(id)}
-                    className="pixel-button pixel-button--utility px-2 py-2" data-active={replacementId === id || undefined}>
+                    className="woodland-button" data-active={replacementId === id || undefined}>
                     {index + 1}. {sharedCards[definitionId].name}
                   </button>
                 ))}
@@ -75,9 +75,9 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
             </div>
           )}
           {children}
-          <div className="mt-6 flex justify-end gap-3">
-            <button type="button" className="pixel-button pixel-button--utility" onClick={onSkip}>Skip Reward</button>
-            <button type="button" className="pixel-button pixel-button--primary disabled:opacity-50" disabled={!offerId || !replacementId}
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button type="button" className="woodland-button" onClick={onSkip}>Skip Reward</button>
+            <button type="button" className="woodland-button woodland-button--primary" disabled={!offerId || !replacementId}
               onClick={onSwap}>Confirm Swap</button>
           </div>
         </div>

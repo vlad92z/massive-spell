@@ -13,11 +13,15 @@ import type { QuickPlaySession } from '../utils/quickPlay';
 import { loadQuickPlayState, saveQuickPlayState } from '../utils/quickPlayPersistence';
 
 const OPPONENT_ACTION_DELAY_MS = 350;
-const toolbarButtonClass = 'pixel-button pixel-button--utility pixel-button--compact w-auto';
+function loadSavedPhase() {
+  const saved = loadQuickPlayState();
+  if (!saved) return null;
+  return saved.match ? 'combat' : 'draft';
+}
 
 export function QuickPlayScreen() {
   const navigate = useNavigate();
-  const [hasSave, setHasSave] = useState(() => loadQuickPlayState() !== null);
+  const [savedPhase, setSavedPhase] = useState(loadSavedPhase);
   const [entry, setEntry] = useState<QuickPlaySession | null>(null);
 
   function enter(session: QuickPlaySession) {
@@ -26,15 +30,16 @@ export function QuickPlayScreen() {
   }
 
   if (entry) return <QuickPlayGame initialSession={entry} onExit={() => {
-    setHasSave(loadQuickPlayState() !== null);
+    setSavedPhase(loadSavedPhase());
     setEntry(null);
   }} />;
 
   return <GameStartMenu title="Quick Play" onBack={() => navigate('/')} continueLabel="Continue" newLabel="New Game"
-    onContinue={hasSave ? () => {
+    continueDescription={savedPhase === 'combat' ? 'Match in progress' : 'Draft in progress'}
+    onContinue={savedPhase ? () => {
       const saved = loadQuickPlayState();
       if (!saved) {
-        setHasSave(false);
+        setSavedPhase(null);
         return;
       }
       trackEvent('Quick Play Continued', { phase: saved.match ? 'combat' : 'draft' });
@@ -95,7 +100,7 @@ function QuickPlayGame({ initialSession, onExit }: { initialSession: QuickPlaySe
     if (finished) playAgain.current?.focus();
   }, [finished]);
 
-  const exit = <ClickSoundButton title="Back to Quick Play" className={toolbarButtonClass} action={onExit} />;
+  const exit = <ClickSoundButton title="Back to Quick Play" action={onExit} />;
 
   if (draft) return <DisciplineDraftView draft={draft} roster={QUICK_PLAY_ROSTER} monster={MONSTER_CATALOG.goblin} actions={exit}
     onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />;
@@ -104,7 +109,7 @@ function QuickPlayGame({ initialSession, onExit }: { initialSession: QuickPlaySe
     <SharedCombatView match={match} boardMotion={motion} handArtworkRef={handArtwork} dispatch={act} actions={(
       <>
         {exit}
-        {finished && <button ref={playAgain} type="button" className={toolbarButtonClass} onClick={() => {
+        {finished && <button ref={playAgain} type="button" onClick={() => {
           trackEvent('Quick Play Draft Started');
           commit(createQuickPlaySession());
         }}>Play Again</button>}

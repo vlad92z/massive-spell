@@ -100,12 +100,12 @@ describe('new starter runes', () => {
   it('Frost Blast gains one Power per owner Shield gain and persists its combat log', () => {
     let match = place(setup(), 'frost-blast', 'player', 0);
     match = place(match, 'sprout', 'opponent', 1);
-    expect(match.board[0][0]?.power).toBe(1);
+    expect(match.board[0][0]?.power).toBe(3);
     match = place(match, 'rimeguard', 'player', 2);
-    expect(match.board[0][0]?.power).toBe(2);
+    expect(match.board[0][0]?.power).toBe(4);
     match = place(match, 'ice-block', 'player', 3);
     match = endEffects(match, 'player');
-    expect(match.board[0][0]?.power).toBe(3);
+    expect(match.board[0][0]?.power).toBe(5);
     expect(isSavedMatch(match)).toBe(true);
   });
   it('Whirlwind grants both players Focus', () => {

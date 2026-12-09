@@ -2,9 +2,9 @@ import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { animate, useMotionValue, useMotionValueEvent } from 'framer-motion';
 import wizardImage from '../../../assets/combat/portraits/wizard.jpg';
-import goblinImage from '../../../assets/combat/portraits/goblin.jpg';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import type { CounterMotion } from './combatBoardMotion';
+import { monsterCombatPortraits } from './combatPortraits';
 import './CombatantPanel.css';
 
 const reelDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -65,18 +65,17 @@ function CombatCounter({ label, value, motion }: {
 export function CombatantPanel({ label, name, monster, stats, counterMotion, children }: {
   label: 'Player' | 'Opponent';
   name: string;
-  monster?: Pick<MonsterDefinition, 'id' | 'imageSrc'>;
+  monster?: Pick<MonsterDefinition, 'id'>;
   stats?: { health: number; power: number; focus: number; shield: number };
   counterMotion?: { health?: CounterMotion; power?: CounterMotion; shield?: CounterMotion };
   children?: ReactNode;
 }) {
-  const portraitFillsFrame = label === 'Player' || monster?.id === 'goblin';
-  const image = label === 'Player' ? wizardImage : monster?.id === 'goblin' ? goblinImage : monster?.imageSrc;
+  const image = label === 'Player' ? wizardImage : monster && monsterCombatPortraits[monster.id];
 
   return (
     <section aria-label={label} className="combatant-panel combat-metal-frame" data-side={label.toLowerCase()}>
       {image && (
-        <div className="combatant-panel__portrait" data-full-bleed={portraitFillsFrame || undefined}>
+        <div className="combatant-panel__portrait">
           <img src={image} alt="" />
         </div>
       )}

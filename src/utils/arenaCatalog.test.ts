@@ -4,6 +4,20 @@ import { MONSTER_CATALOG } from './monsterCatalog';
 import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 describe('arenaCatalog', () => {
+  it('uses the updated names for the renamed runes', () => {
+    const names = {
+      cinder: 'Firebolt', pyre: 'Pyroblast', 'fire-shatter': 'Enflame',
+      'ice-block': 'Frost Armor', rimeguard: 'Ice Block', 'frost-blast': 'Ice Gorge',
+      'frost-shatter': 'Crystallize', whirlwind: 'Equilibrium', 'wind-shatter': 'Tempest',
+      'void-shard': 'Shadowbolt', 'void-blast': 'Dark Matter', spark: 'Lightning Bolt',
+      'lightning-shatter': 'Thunder Strike', circuit: 'Short Circuit', shock: 'Spark',
+      charge: 'Power Source',
+    } as const;
+    for (const [id, name] of Object.entries(names)) {
+      expect(SHARED_COMBAT_CATALOG.cards[id as keyof typeof SHARED_COMBAT_CATALOG.cards].name).toBe(name);
+    }
+  });
+
   it('lists five distinct runes per Discipline', () => {
     const library = getArenaLibrary();
     expect(library.map(({ discipline }) => discipline)).toEqual(SHARED_COMBAT_CATALOG.disciplines);
@@ -50,7 +64,7 @@ describe('arenaCatalog', () => {
   it('shows Golem Lord’s baseline roster, encounter restrictions and empty loot pool', () => {
     const details = getArenaMonsterDetails('golem-lord');
     expect(details.roster.find(({ discipline }) => discipline === 'Frost')?.cards.map(({ name }) => name)).toEqual([
-      'Rimeguard', 'Frost Nova', 'Frost Blast', 'Ice Block', 'Chill',
+      'Ice Block', 'Frost Nova', 'Ice Gorge', 'Frost Armor', 'Crystallize',
     ]);
     expect(details.monster.sharedCombat.draftOverrides).toEqual({ forced: { opponent: ['frost'] }, blocked: { player: ['life'] } });
     expect(details.loot).toEqual([]);

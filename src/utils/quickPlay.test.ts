@@ -103,7 +103,7 @@ describe('Quick Play', () => {
     const second = advanceQuickPlay(first, { type: 'opponent-step' });
     expect(first.match?.combatLog.at(-1)?.events[0]).toMatchObject({ type: 'card-played', cardId: frostBlast });
     expect(second.match?.combatLog.at(-1)?.events[0]).toMatchObject({ type: 'card-played', cardId: rimeguard });
-    expect(second.match?.board.flat()).toContainEqual({ cardId: frostBlast, power: 2 });
+    expect(second.match?.board.flat()).toContainEqual({ cardId: frostBlast, power: 4 });
     expect(second.randomState).toBe(42);
   });
 

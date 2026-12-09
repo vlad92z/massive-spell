@@ -1,7 +1,7 @@
 .combat-screen {
-  --combat-type: Georgia, 'Times New Roman', serif;
-  --combat-ivory: #fff1ce;
-  --combat-blue: #65baff;
+  --combat-type: var(--woodland-type);
+  --combat-ivory: var(--woodland-ivory);
+  --combat-blue: var(--woodland-blue);
   --combat-orange: #ffa45e;
   --combat-grain: url('../../../assets/combat/slate-grain.png');
   --combat-gutter: clamp(0.55rem, 1.25vw, 1.5rem);
@@ -9,7 +9,7 @@
   min-height: 100dvh;
   flex-direction: column;
   padding: var(--combat-gutter);
-  background: #14212a url('../../../assets/combat/woodland-altar.jpg') center / cover no-repeat;
+  background: var(--woodland-scene);
   color: var(--combat-ivory);
 }
 

@@ -7,7 +7,7 @@
   --title-size: 0.6875rem;
   --effect-line-height: 1rem;
   --effect-padding: 4.5px;
-  --effect-row-height: calc(2 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
+  --effect-row-height: calc(3 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
   --effect-row-size: var(--effect-row-height);
   --diamond-size: 0.625rem;
   --metal: #727883;
@@ -116,7 +116,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
   object-fit: cover;
 }
 
@@ -231,3 +230,9 @@ button.shared-rune-card:focus-visible {
 .shared-rune-card--hand .shared-rune-card__effects strong { color: #fff0c9; }
 
 button.shared-rune-card--hand:disabled { opacity: 0.75; }
+
+.shared-rune-card__effects .combat-stat-badge {
+  --badge-size: min(0.9375rem, var(--effect-line-height));
+  --badge-border-width: 1px;
+  vertical-align: middle;
+}

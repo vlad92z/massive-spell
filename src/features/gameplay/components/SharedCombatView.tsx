@@ -57,7 +57,7 @@ function BoardRune({ card, cell, isPlayerCard, animation, decorative = false }: 
       className="combat-board__rune" data-owner={isPlayerCard ? 'player' : 'opponent'}>
       <DisciplineRuneArt discipline={card.disciplineId} label={decorative ? undefined : card.name} animated
         fallback={() => <img src={cardArt[card.id].cardImageSrc} alt={decorative ? '' : card.name}
-          className="block size-full object-cover [image-rendering:pixelated]" />} />
+          className="block size-full object-cover" />} />
       <div aria-hidden="true" className="combat-board__rune-stats">
         <CombatStatBadge stat="power" value={cell.power} />
       </div>

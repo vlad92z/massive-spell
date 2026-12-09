@@ -2,23 +2,25 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { ClickSoundButton } from '../../../components/ClickSoundButton';
 
-export function GameStartMenu({ title, onBack, onContinue, continueLabel, onNew, newLabel, aside }: {
+export function GameStartMenu({ title, onBack, onContinue, continueLabel, continueDescription, onNew, newLabel, aside }: {
   title: string;
   onBack: () => void;
   onContinue?: () => void;
   continueLabel: string;
+  continueDescription?: string;
   onNew: () => void;
   newLabel: string;
   aside?: ReactNode;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
   const canContinue = !!onContinue;
 
   useEffect(() => {
-    menuRef.current?.querySelector<HTMLButtonElement>('[data-entry] button')?.focus();
+    primaryRef.current?.focus();
   }, [canContinue]);
 
-  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  function moveFocus(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
       onBack();
       return;
@@ -32,21 +34,18 @@ export function GameStartMenu({ title, onBack, onContinue, continueLabel, onNew,
   }
 
   return (
-    <main className="pixel-screen relative flex min-h-screen items-center justify-center overflow-hidden px-6 py-10">
-      <div ref={menuRef} onKeyDown={moveFocus} className="relative w-full max-w-140">
-        <div className="flex items-center justify-between gap-4">
-          <ClickSoundButton title="← Back" action={onBack}
-            className="pixel-button pixel-button--utility pixel-button--compact w-auto" />
-          {aside}
-        </div>
-        <section className="pixel-panel mt-5 p-2">
-          <div className="pixel-panel-inset px-6 py-7 text-center md:px-10 md:py-9">
-            <h1 className="font-pixel text-4xl uppercase leading-none text-[#fff8d8] md:text-5xl">{title}</h1>
-          </div>
-        </section>
-        <div className="mt-5 flex flex-col gap-4">
-          {onContinue && <div data-entry><ClickSoundButton title={continueLabel} action={onContinue} className="pixel-button pixel-button--utility" /></div>}
-          <div data-entry><ClickSoundButton title={newLabel} action={onNew} className="pixel-button pixel-button--primary" /></div>
+    <main ref={menuRef} onKeyDown={moveFocus} className="woodland-screen woodland-menu">
+      <header className="woodland-menu__toolbar">
+        <ClickSoundButton title="← Back" action={onBack} className="woodland-button" />
+        {aside}
+      </header>
+      <div className="woodland-menu__body">
+        <h1 className="woodland-menu__title woodland-heading">{title}</h1>
+        <div className="woodland-menu__actions">
+          {onContinue && <ClickSoundButton ref={primaryRef} title={continueLabel} description={continueDescription}
+            action={onContinue} className="woodland-button woodland-button--primary" />}
+          <ClickSoundButton ref={canContinue ? undefined : primaryRef} title={newLabel} action={onNew}
+            className={canContinue ? 'woodland-button' : 'woodland-button woodland-button--primary'} />
         </div>
       </div>
     </main>

@@ -23,7 +23,7 @@ export function SoloStartScreen() {
   }} />;
 
   return <GameStartMenu title="Adventure" onBack={() => navigate('/')} continueLabel="Continue Run" newLabel="New Run"
-    aside={best > 0 && <p className="font-pixel text-xs uppercase text-[#b5d3bd]">Longest Run · {best} wins</p>}
+    aside={best > 0 && <p className="woodland-muted text-sm">Longest Run · {best} wins</p>}
     onContinue={saved ? () => {
       const next = loadSoloState();
       if (next) enter(next);

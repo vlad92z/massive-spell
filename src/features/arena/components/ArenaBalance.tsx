@@ -15,14 +15,13 @@ const disciplineColors: Record<string, string> = {
 };
 
 function DisciplineName({ id }: { id: string }) {
-  return <span style={{ color: disciplineColors[id] ?? '#b5d3bd' }}>{disciplineNames.get(id) ?? id}</span>;
+  return <span style={{ color: disciplineColors[id] ?? 'var(--woodland-muted)' }}>{disciplineNames.get(id) ?? id}</span>;
 }
 
-const selectStyle = 'mt-2 block w-full rounded-sm border border-[#507265] bg-[#152b26] px-3 py-2 text-[#fff8d8]';
+const selectStyle = 'woodland-surface mt-1 block min-h-11 w-full px-3 py-2 text-sm';
 const cellStyle = 'whitespace-nowrap px-3 py-2 text-right';
 const tableScrollStyle = 'max-h-[70vh] overflow-auto';
-const headerStyle = 'sticky top-0 z-10 bg-[#152b26] text-[#f2c14e] shadow-[0_1px_0_#507265]';
-const tableStyle = 'w-full text-left text-[11px] leading-relaxed text-[#e0e8d9]';
+const tableStyle = 'arena-balance-table w-full text-left text-sm leading-relaxed tabular-nums';
 const format = (value: number | null) => value === null ? '—' : value.toFixed(1);
 const formatPowerLevel = new Intl.NumberFormat('en', { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 type BalanceResults = ReturnType<typeof summarizeBalance>['disciplines'];
@@ -31,11 +30,11 @@ const rulesVersion = balanceFingerprint(QUICK_PLAY_MATCH_RULES);
 
 function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) {
   return (
-    <section className="pixel-game-panel p-4">
-      <h2 className="pixel-section-title mb-3 text-base">{title}</h2>
+    <section className="woodland-panel p-4">
+      <h2 className="mb-3 text-xl">{title}</h2>
       <div className={tableScrollStyle}>
         <table className={tableStyle} aria-label={title}>
-          <thead className={headerStyle}>
+          <thead>
             <tr>
               <th scope="col" className="px-3 py-2">Discipline</th>
               {['Played', 'Wins', 'Losses', 'Draws', 'Win rate', 'Avg. turns to win', 'Median turns to win', 'Avg. attack HP damage', 'Avg. Shield absorbed'].map((label) =>
@@ -44,7 +43,7 @@ function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) 
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.disciplines.join('+')} className="border-b border-[#507265]/30">
+              <tr key={row.disciplines.join('+')} className="border-b border-(--woodland-line)">
                 <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
                   {row.disciplines.map((id, index) => (
                     <span key={id}>{index > 0 && ' · '}<DisciplineName id={id} /></span>
@@ -70,31 +69,31 @@ function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) 
 
 function RunePowerTable({ report }: { report: RunePowerReport }) {
   return (
-    <section className="pixel-game-panel p-4">
-      <h2 className="pixel-section-title mb-3 text-base">Rune power levels</h2>
-      <p className="mb-3 text-[11px] leading-relaxed text-[#b5d3bd]">
+    <section className="woodland-panel p-4">
+      <h2 className="mb-3 text-xl">Rune power levels</h2>
+      <p className="woodland-muted mb-3 text-sm leading-relaxed">
         Win-rate gain over replacing the rune with a plain {report.referencePower}-Power rune in the same slot,
         in percentage points over {report.matchesPerRune.toLocaleString()} matched games per rune. Higher is stronger.
       </p>
       <div className={tableScrollStyle}>
-      <table className={tableStyle} aria-label="Rune power levels">
-        <thead className={headerStyle}>
-          <tr>
-            <th scope="col" className="px-3 py-2">Rune</th>
-            <th scope="col" className={cellStyle}>Power level (pp)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.runes.map((rune) => (
-            <tr key={rune.definitionId} className="border-b border-[#507265]/30">
-              <th scope="row" className="px-3 py-2 font-normal">
-                {rune.name} <span className="text-[#b5d3bd]">· </span><DisciplineName id={rune.disciplineId} />
-              </th>
-              <td className={cellStyle}>{formatPowerLevel.format(rune.winRateDelta * 100)}</td>
+        <table className={tableStyle} aria-label="Rune power levels">
+          <thead>
+            <tr>
+              <th scope="col" className="px-3 py-2">Rune</th>
+              <th scope="col" className={cellStyle}>Power level (pp)</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {report.runes.map((rune) => (
+              <tr key={rune.definitionId} className="border-b border-(--woodland-line)">
+                <th scope="row" className="px-3 py-2 font-normal">
+                  {rune.name} <span className="woodland-muted">· </span><DisciplineName id={rune.disciplineId} />
+                </th>
+                <td className={cellStyle}>{formatPowerLevel.format(rune.winRateDelta * 100)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );
@@ -155,13 +154,13 @@ export function ArenaBalance() {
   const hasRuneShieldData = summary.runes.some((rune) => rune.shieldAbsorbed > 0 || rune.shieldBroken > 0);
 
   return (
-    <main className="pixel-screen min-h-screen px-6 py-8 font-pixel md:px-10">
+    <main className="woodland-screen px-4 py-8 sm:px-6 md:px-10 md:py-10">
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="pixel-game-panel flex flex-wrap items-center justify-between gap-5 p-5">
-          <h1 className="pixel-section-title text-2xl">Balance</h1>
-          <Link to="/arena" className="pixel-game-button px-4 py-3 text-xs">Back to Arena</Link>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="woodland-heading text-4xl sm:text-5xl">Balance</h1>
+          <Link to="/arena" className="woodland-button">Back to Arena</Link>
         </header>
-        <section className="pixel-game-panel flex flex-wrap items-end gap-4 p-4 text-xs text-[#e0e8d9]" aria-label="Balance filters">
+        <section className="woodland-panel flex flex-wrap items-end gap-4 p-4 text-sm" aria-label="Balance filters">
           <label>Source
             <select className={selectStyle} value={source} onChange={(event) => setSource(event.target.value === 'adventure' ? 'adventure' : 'playtest')}>
               <option value="playtest">Controlled playtests</option>
@@ -198,40 +197,40 @@ export function ArenaBalance() {
               </select>
             </label>
           )}
-          <button type="button" className="pixel-game-button px-4 py-3" onClick={() => setRefresh((count) => count + 1)}>Refresh</button>
+          <button type="button" className="woodland-button" onClick={() => setRefresh((count) => count + 1)}>Refresh</button>
         </section>
         {source === 'playtest' && runePowerError && (
-          <p role="alert" className="text-xs text-[#ffb6a9]">Could not load rune power levels. Refresh to try again.</p>
+          <p role="alert" className="text-sm text-[#ffb6a9]">Could not load rune power levels. Refresh to try again.</p>
         )}
         {runePower && <RunePowerTable report={runePower} />}
         {error ? (
-          <p role="alert" className="text-xs text-[#ffb6a9]">Could not load local balance records. Refresh to try again.</p>
+          <p role="alert" className="text-sm text-[#ffb6a9]">Could not load local balance records. Refresh to try again.</p>
         ) : !matches ? (
-          <p role="status" className="text-xs text-[#e0e8d9]">Loading matches…</p>
+          <p role="status" className="woodland-muted text-sm">Loading matches…</p>
         ) : !selected.length ? (
-          <p role="status" className="text-xs text-[#e0e8d9]">
+          <p role="status" className="woodland-muted text-sm">
             {source === 'adventure' ? 'Finish an Adventure match on localhost to collect results.' : 'Run npm run balance:playtest to collect results.'}
           </p>
         ) : (
           <>
-            <p className="text-xs leading-relaxed text-[#e0e8d9]">
+            <p className="woodland-muted text-sm leading-relaxed">
               {selected.length} matches · {format(firstSeatWins * 100 / selected.length)}% first-seat wins · {timeouts} timeouts
             </p>
             {!runePower && !runePowerError && source === 'playtest' && selectedCatalog === BALANCE_CATALOG_VERSION
               && selectedPolicy === TURN_SEARCH_POLICY_VERSION && (
-                <p className="text-xs text-[#e0e8d9]">Run <code>npm run balance:rune-power</code> to generate rune power levels.</p>
+                <p className="woodland-muted text-sm">Run <code>npm run balance:rune-power</code> to generate rune power levels.</p>
             )}
             <ResultsTable title="Three-Discipline combinations" rows={summary.combinations} />
             <ResultsTable title="Disciplines" rows={summary.disciplines} />
-            <details className="pixel-game-panel p-4" open={!runePower}>
-              <summary className="pixel-section-title cursor-pointer text-base">Rune statistics</summary>
-              <p className="my-3 text-[11px] leading-relaxed text-[#b5d3bd]">
+            <details className="woodland-panel p-4" open={!runePower}>
+              <summary className="woodland-heading cursor-pointer text-xl">Rune statistics</summary>
+              <p className="woodland-muted my-3 text-sm leading-relaxed">
                 Attack Power counts each rune’s contribution before Shield. Other rune values are totals.
                 {incomplete > 0 && ` Average attack Power excludes ${incomplete} matches with partial attack data.`}
               </p>
               <div className={tableScrollStyle}>
                 <table className={tableStyle} aria-label="Rune statistics">
-                  <thead className={headerStyle}>
+                  <thead>
                     <tr>
                       <th scope="col" className="px-3 py-2">Rune</th>
                       {['Plays', 'Avg. attack Power per play', 'Friendly destroyed', 'Enemy destroyed', 'Times destroyed', 'Consumed',
@@ -241,9 +240,9 @@ export function ArenaBalance() {
                   </thead>
                   <tbody>
                     {summary.runes.map((rune) => (
-                      <tr key={rune.definitionId} className="border-b border-[#507265]/30">
+                      <tr key={rune.definitionId} className="border-b border-(--woodland-line)">
                         <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
-                          {rune.name} <span className="text-[#b5d3bd]">· </span><DisciplineName id={rune.disciplineId} />
+                          {rune.name} <span className="woodland-muted">· </span><DisciplineName id={rune.disciplineId} />
                         </th>
                         <td className={cellStyle}>{rune.plays}</td>
                         <td className={cellStyle}>{format(rune.attackSamples ? rune.attackPower / rune.attackSamples : null)}</td>

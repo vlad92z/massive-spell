@@ -33,11 +33,11 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
       return { action, stat: 'focus', amount: Math.abs(effect.amount) };
     }
     case 'discard-random':
-      return `${effect.target === 'both' ? 'Everybody: ' : effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
-    case 'heal': return effect.amount === 'source-power' ? "Heal equal to this rune's Power" : effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : effect.target === 'both' ? `Everybody heals ${effect.amount}` : `Heal ${effect.amount} HP`;
+      return `${effect.target === 'both' ? 'Everybody discards' : effect.target === 'opponent' ? 'Foe: Discard' : 'Discard'} ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random${effect.target === 'both' ? '.' : ''}`;
+    case 'heal': return effect.amount === 'source-power' ? "Gain Health equal to this rune's Power" : effect.per === 'allied-rune' ? `Gain ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody gains ${effect.amount} Health` : `Gain ${effect.amount} Health`;
     case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
     case 'scorch-fire': return 'Fire runes gain 1 Power. Take 1 damage per Fire rune';
-    case 'shield-to-power': return 'Lose all your Shield. Gain that much Power';
+    case 'shield-to-power': return 'Lose all Shield. Gain that much Power';
     case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
     case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
     case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
@@ -65,8 +65,8 @@ export function describeSharedCombatEffects({ consume, shield, cast, passive }: 
   if (cast) castEffects.push(describeEffect(cast));
 
   return {
-    consume: consume && (Object.keys(consume).length === 0 ? 'any rune'
-      : describeTarget(consume, consume.disciplineId || consume.owner === 'enemy' ? '' : 'rune')),
+    consume: consume && (Object.keys(consume).length === 0 ? 'a rune'
+      : `a ${[consume.owner, STARTER_COMBAT_CATALOG.disciplines.find(({ id }) => id === consume.disciplineId)?.name, 'rune'].filter(Boolean).join(' ')}`),
     castEffects,
     passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
   };
@@ -81,7 +81,7 @@ function formatEffect(effect: CombatEffectDescription) {
 export function describeSharedCombatCard(card: CombatCardDefinition): string {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const lines = [`${card.power} Power`];
-  if (consume) lines.push(`Consume: ${consume}`);
+  if (consume) lines.push(`Consume ${consume}`);
   lines.push(...castEffects.map(formatEffect));
   if (passive) lines.push(`${passive.trigger}: ${formatEffect(passive.text)}`);
   return lines.join('\n');

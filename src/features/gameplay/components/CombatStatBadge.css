@@ -19,3 +19,5 @@
 .combat-stat-badge--power { --stat-glint: #a78226; --stat-color: var(--pixel-power); }
 .combat-stat-badge--shield { --stat-glint: #397fcc; --stat-color: #1c4790; }
 .combat-stat-badge--focus { --stat-glint: #9e77cc; --stat-color: var(--pixel-stat-focus); }
+
+.combat-stat-badge--health { --stat-glint: #dc625e; --stat-color: #922c34; }

@@ -21,7 +21,7 @@
 
 .combatant-panel__portrait {
   overflow: hidden;
-  aspect-ratio: 0.94;
+  aspect-ratio: 1;
   border: 2px solid #5d5b5c;
   border-inline-color: color-mix(in srgb, var(--portrait-accent), #273039 55%);
   border-radius: 5px 2px;
@@ -33,16 +33,6 @@
   display: block;
   width: 100%;
   height: 100%;
-  padding: 5%;
-  image-rendering: pixelated;
-  object-fit: contain;
-}
-
-.combatant-panel__portrait[data-full-bleed] { aspect-ratio: 1; }
-
-.combatant-panel__portrait[data-full-bleed] img {
-  padding: 0;
-  image-rendering: auto;
   object-fit: cover;
 }
 

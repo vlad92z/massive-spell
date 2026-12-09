@@ -137,7 +137,6 @@
   position: fixed;
   z-index: 5;
   object-fit: cover;
-  image-rendering: pixelated;
   opacity: 0;
   pointer-events: none;
 }
