@@ -13,8 +13,9 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
-  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained'>; effect: AutomaticEffect }
-    | { trigger: 'discard' | 'shield-gained'; effect: PowerEffect };
+  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained' | 'life-destroyed'>; effect: AutomaticEffect }
+    | { trigger: 'discard' | 'shield-gained'; effect: PowerEffect }
+    | { trigger: 'life-destroyed'; effect: { type: 'heal'; amount: number } };
 }
 
 export interface CardTargetFilter {
@@ -32,7 +33,7 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained';
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained' | 'life-destroyed';
 type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
 type ShieldEffect = { type: 'grant-shield'; amount: number };
@@ -45,7 +46,8 @@ type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacen
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
 type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect
-  | { type: 'destroy-lowest-power' } | { type: 'return-self' } | { type: 'power-per-ally-self-damage' };
+  | { type: 'destroy-lowest-power' } | { type: 'return-self' } | { type: 'power-per-ally-self-damage' }
+  | { type: 'scorch-fire' } | { type: 'shield-to-power' } | { type: 'return-highest-enemy' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 export type CastEffect = CombatEffect | ConsumedPowerDamage;
@@ -179,6 +181,7 @@ export type CombatLogEvent = (
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
   | { type: 'focus-changed'; seat: MatchSeat; amount: number; focus: number }
   | { type: 'shield-granted'; seat: MatchSeat; amount: number; shield: number }
+  | { type: 'shield-lost'; seat: MatchSeat; amount: number; shield: number }
   | { type: 'shield-granted'; cardId: string; position: BoardPosition; amount: number; shield: number }
   | { type: 'no-destroy-targets'; cardId: string }
   | { type: 'no-effect-targets'; cardId: string; effect: 'grant-shield' | 'return' }

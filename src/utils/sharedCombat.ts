@@ -60,7 +60,8 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
 }
 
 function validateEffect(effect: CastEffect, passive = false, consumes = false) {
-  if (effect.type === 'destroy-self' || effect.type === 'destroy-lowest-power' || effect.type === 'return-self' || effect.type === 'power-per-ally-self-damage') return;
+  if (effect.type === 'destroy-self' || effect.type === 'destroy-lowest-power' || effect.type === 'return-self' || effect.type === 'power-per-ally-self-damage'
+    || effect.type === 'scorch-fire' || effect.type === 'shield-to-power' || effect.type === 'return-highest-enemy') return;
   if (effect.type === 'self-damage' && effect.amount === 'source-power') {
     if (!passive) throw new Error('Source Power damage requires a passive');
     return;

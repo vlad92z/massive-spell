@@ -84,15 +84,23 @@ export function removeEffectTargets(
     removed.push({ card, removalEventId });
   }
 
-  return {
-    match: {
+  let next: SharedMatch = {
       ...match, board, sides: {
         player: { ...match.sides.player, discardPile: playerDiscard },
         opponent: { ...match.sides.opponent, discardPile: opponentDiscard },
       },
-    },
-    removed,
   };
+  for (const { card, removalEventId } of removed) {
+    if (resolution.catalog.cards[next.cards[card.cardId].definitionId].disciplineId !== 'life') continue;
+    next.board.forEach((cells, row) => cells.forEach((cell, column) => {
+      if (!cell || next.board[row][column]?.cardId !== cell.cardId) return;
+      const instance = next.cards[cell.cardId];
+      const passive = resolution.catalog.cards[instance.definitionId].passive;
+      if (passive?.trigger === 'life-destroyed') next = triggerMatchEffect(next,
+        { seat: instance.owner, sourceId: instance.id, origin: { row, column } }, passive.effect, 'life-destroyed', resolution, removalEventId);
+    }));
+  }
+  return { match: next, removed };
 }
 
 function replaceCell(match: SharedMatch, position: BoardPosition, card: PlacedCard): SharedMatch {
@@ -191,6 +199,30 @@ function resolveEffect(
   const { seat, sourceId } = source;
   const opponent = seat === 'player' ? 'opponent' : 'player';
   switch (effect.type) {
+    case 'scorch-fire': {
+      const targets = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => cell
+        && resolution.catalog.cards[match.cards[cell.cardId].definitionId].disciplineId === 'fire' ? [{ row, column }] : []));
+      const powered = targets.reduce((current, position) => changeRunePower(current, position, 1, resolution, parentEventId), match);
+      if (!targets.length) return powered;
+      const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: targets.length, parentEventId });
+      return resolveSharedMatchDamage(powered, seat, targets.length, resolution, hit);
+    }
+    case 'shield-to-power': {
+      const side = match.sides[seat];
+      if (!side.shield) return match;
+      recordCombatEvent(resolution, { type: 'shield-lost', seat, amount: side.shield, shield: 0, parentEventId });
+      return changeSourcePower({ ...match, sides: { ...match.sides, [seat]: { ...side, shield: 0 } } }, source, side.shield, resolution, parentEventId);
+    }
+    case 'return-highest-enemy': {
+      const targets = getEffectTargets(match, source, { owner: 'enemy' }, resolution.catalog);
+      if (!targets.length) {
+        recordCombatEvent(resolution, { type: 'no-effect-targets', cardId: sourceId, effect: 'return', parentEventId });
+        return match;
+      }
+      const highest = Math.max(...targets.map(({ row, column }) => match.board[row][column]!.power));
+      const tied = targets.filter(({ row, column }) => match.board[row][column]!.power === highest);
+      return returnToHand(match, tied.length === 1 ? tied[0] : tied[randomIndex(tied.length, resolution.random)], resolution, parentEventId);
+    }
     case 'gain-power': {
       const count = effect.per === 'allied-rune'
         ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length

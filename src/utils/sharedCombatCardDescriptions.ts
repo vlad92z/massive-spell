@@ -36,6 +36,9 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
       return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
     case 'heal': return effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : effect.target === 'both' ? `Everybody heals ${effect.amount}` : `Heal ${effect.amount} HP`;
     case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
+    case 'scorch-fire': return 'Fire runes gain 1 Power. Take 1 damage per Fire rune';
+    case 'shield-to-power': return 'Lose all your Shield. Gain that much Power';
+    case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
     case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
     case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
     case 'return-self': return 'Return this to your hand';
@@ -54,7 +57,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield', 'life-destroyed': 'When a Life rune is destroyed' };
 
 export function describeSharedCombatEffects({ consume, shield, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];

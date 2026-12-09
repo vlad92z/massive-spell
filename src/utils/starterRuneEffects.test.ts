@@ -25,6 +25,51 @@ function endEffects(match: SharedMatch, seat: MatchSeat) {
 }
 
 describe('new starter runes', () => {
+  it('Scorch powers every Fire rune including itself and damages its owner per Fire rune', () => {
+    let match = place(setup(), 'scorch', 'player', 0);
+    match = place(match, 'cinder', 'player', 1);
+    match = endEffects(match, 'player');
+    expect(match.board[0][0]?.power).toBe(1);
+    expect(match.board[0][1]?.power).toBe(5);
+    expect(match.sides.player.health).toBe(73);
+  });
+  it('Frost Nova converts the owner’s Shield into Power at the start of their turn', () => {
+    let match = place(setup(), 'frost-nova', 'player', 0);
+    match = place(match, 'rimeguard', 'player', 1);
+    match = resolveTimedPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
+    expect(match.sides.player.shield).toBe(0);
+    expect(match.board[0][0]?.power).toBe(8);
+  });
+  it('Windstorm returns the highest-Power enemy rune on overload', () => {
+    let match = place(setup(), 'windstorm', 'player', 0);
+    match = place(match, 'spark', 'opponent', 1);
+    const high = match.board[0][1]!.cardId;
+    match = place(match, 'charge', 'opponent', 2);
+    match = place(match, 'burn', 'player', 0);
+    expect(match.board[0][1]).toBeNull();
+    expect(match.sides.opponent.hand).toContain(high);
+    expect(match.board[0][2]).not.toBeNull();
+  });
+  it('Supernova gains Power when either side discards', () => {
+    let match = place(setup(), 'supernova', 'opponent', 0);
+    match = place(match, 'void-blast', 'opponent', 1);
+    expect(match.board[0][0]?.power).toBe(4);
+  });
+  it('Regrowth heals when a Life rune is consumed', () => {
+    let match = setup();
+    match = { ...match, sides: { ...match.sides, opponent: { ...match.sides.opponent, health: 65 } } };
+    match = place(match, 'regrowth', 'opponent', 0);
+    match = place(match, 'sprout', 'opponent', 1);
+    match = place(match, 'burn', 'player', 1);
+    expect(match.sides.opponent.health).toBe(67);
+    expect(isSavedMatch(match)).toBe(true);
+  });
+  it('Shock gives its owner Focus when consumed', () => {
+    let match = place(setup(), 'shock', 'opponent', 0);
+    const focus = match.sides.opponent.focus;
+    match = place(match, 'burn', 'player', 0);
+    expect(match.sides.opponent.focus).toBe(focus + 1);
+  });
   it('Pyre counts friendly runes once on cast, including itself, and takes the same damage', () => {
     let match = place(setup(), 'cinder', 'player', 0);
     match = place(match, 'pyre', 'player', 1);

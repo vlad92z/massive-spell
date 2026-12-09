@@ -6,8 +6,7 @@ import { applyMatchCommand } from './sharedCombat';
 import { BALANCE_CATALOG_VERSION, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
 
-export function runBalancePlaytest() {
-  const pairsPerSplit = 20;
+export function runBalancePlaytest(pairsPerSplit = 20) {
   const ids = STARTER_DISCIPLINES.map(({ id }) => id);
   const [anchor, ...others] = ids;
   const splits = others.flatMap((second, index) => others.slice(index + 1).map((third) => {

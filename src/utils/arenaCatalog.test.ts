@@ -4,7 +4,7 @@ import { MONSTER_CATALOG } from './monsterCatalog';
 import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 describe('arenaCatalog', () => {
-  it('lists two plain runes, two unique runes and one unrestricted Destroy rune per Discipline', () => {
+  it('lists four distinct runes and one unrestricted Destroy rune per Discipline', () => {
     const library = getArenaLibrary();
     expect(library.map(({ discipline }) => discipline)).toEqual(SHARED_COMBAT_CATALOG.disciplines);
 
@@ -12,8 +12,8 @@ describe('arenaCatalog', () => {
     for (const { discipline, starterCards, rewardCards } of library) {
       expect(starterCards).toHaveLength(5);
       expect(rewardCards).toEqual([]);
-      const plain = starterCards.slice(0, 2);
-      const unique = starterCards.slice(2, 4);
+      const plain = starterCards.slice(0, 1);
+      const unique = starterCards.slice(1, 4);
       const shatter = starterCards[4];
       const shielded = discipline.id === 'frost' || discipline.id === 'life';
       expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
@@ -52,7 +52,7 @@ describe('arenaCatalog', () => {
   it('shows Golem Lord’s baseline roster, encounter restrictions and empty loot pool', () => {
     const details = getArenaMonsterDetails('golem-lord');
     expect(details.roster.find(({ discipline }) => discipline === 'Frost')?.cards.map(({ name }) => name)).toEqual([
-      'Rimeguard', 'Rimeguard', 'Frost Blast', 'Ice Block', 'Shatter',
+      'Rimeguard', 'Frost Nova', 'Frost Blast', 'Ice Block', 'Shatter',
     ]);
     expect(details.monster.sharedCombat.draftOverrides).toEqual({ forced: { opponent: ['frost'] }, blocked: { player: ['life'] } });
     expect(details.loot).toEqual([]);

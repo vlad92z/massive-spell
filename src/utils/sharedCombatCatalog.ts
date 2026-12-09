@@ -37,6 +37,12 @@ export const STARTER_COMBAT_CATALOG = {
     'void-blast': { id: 'void-blast', name: 'Void Blast', disciplineId: 'void', power: 6, shield: 0, cast: { type: 'discard-random', amount: 1, target: 'self' } },
     'healing-rain': { id: 'healing-rain', name: 'Healing Rain', disciplineId: 'life', power: 3, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'heal', amount: 2, target: 'both' } } },
     charge: { id: 'charge', name: 'Charge', disciplineId: 'lightning', power: 2, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'gain-power', amount: 1 } } },
+    scorch: { id: 'scorch', name: 'Scorch', disciplineId: 'fire', power: 0, shield: 0, passive: { trigger: 'end-turn', effect: { type: 'scorch-fire' } } },
+    'frost-nova': { id: 'frost-nova', name: 'Frost Nova', disciplineId: 'frost', power: 2, shield: 0, passive: { trigger: 'start-turn', effect: { type: 'shield-to-power' } } },
+    windstorm: { id: 'windstorm', name: 'Windstorm', disciplineId: 'wind', power: 2, shield: 0, passive: { trigger: 'overload', effect: { type: 'return-highest-enemy' } } },
+    supernova: { id: 'supernova', name: 'Supernova', disciplineId: 'void', power: 3, shield: 0, passive: { trigger: 'discard', effect: { type: 'gain-power', amount: 1 } } },
+    regrowth: { id: 'regrowth', name: 'Regrowth', disciplineId: 'life', power: 2, shield: 0, passive: { trigger: 'life-destroyed', effect: { type: 'heal', amount: 2 } } },
+    shock: { id: 'shock', name: 'Shock', disciplineId: 'lightning', power: 2, shield: 0, passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 1, target: 'self' } } },
     'fire-shatter': { ...shatter, id: 'fire-shatter', disciplineId: 'fire' },
     'frost-shatter': { ...shatter, id: 'frost-shatter', disciplineId: 'frost' },
     'wind-shatter': { ...shatter, id: 'wind-shatter', disciplineId: 'wind' },
@@ -69,6 +75,12 @@ export const STARTER_CARD_MEDIA = {
   'void-blast': CARD_DEFINITIONS.ShadowBolt,
   'healing-rain': CARD_DEFINITIONS.Heal,
   charge: CARD_DEFINITIONS.LightningBolt,
+  scorch: CARD_DEFINITIONS.Scorch,
+  'frost-nova': CARD_DEFINITIONS.Avalanche,
+  windstorm: CARD_DEFINITIONS.Tornado,
+  supernova: CARD_DEFINITIONS.VoidTendrils,
+  regrowth: CARD_DEFINITIONS.Heal,
+  shock: CARD_DEFINITIONS.LightningBolt,
   'fire-shatter': CARD_DEFINITIONS.Scorch,
   'frost-shatter': CARD_DEFINITIONS.Avalanche,
   'wind-shatter': CARD_DEFINITIONS.Tornado,
@@ -80,12 +92,12 @@ export const STARTER_CARD_MEDIA = {
 export const ADVENTURE_REWARD_CARD_IDS: readonly CardId[] = [];
 
 const starterRosterCards: Readonly<Record<string, readonly CardId[]>> = {
-  fire: ['cinder', 'cinder', 'pyre', 'burn', 'fire-shatter'],
-  frost: ['rimeguard', 'rimeguard', 'frost-blast', 'ice-block', 'frost-shatter'],
-  wind: ['gust', 'gust', 'whirlwind', 'tailwind', 'wind-shatter'],
-  void: ['void-shard', 'void-shard', 'void-blast', 'darkness', 'void-shatter'],
-  life: ['sprout', 'sprout', 'healing-rain', 'restore', 'life-shatter'],
-  lightning: ['spark', 'spark', 'charge', 'circuit', 'lightning-shatter'],
+  fire: ['cinder', 'scorch', 'pyre', 'burn', 'fire-shatter'],
+  frost: ['rimeguard', 'frost-nova', 'frost-blast', 'ice-block', 'frost-shatter'],
+  wind: ['gust', 'windstorm', 'whirlwind', 'tailwind', 'wind-shatter'],
+  void: ['void-shard', 'supernova', 'void-blast', 'darkness', 'void-shatter'],
+  life: ['sprout', 'regrowth', 'healing-rain', 'restore', 'life-shatter'],
+  lightning: ['spark', 'shock', 'charge', 'circuit', 'lightning-shatter'],
 };
 
 export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);
