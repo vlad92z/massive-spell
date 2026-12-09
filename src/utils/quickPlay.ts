@@ -1,18 +1,20 @@
+import type { CombatEngine, CombatUpdate, GameTransition } from '../types/combatEngine';
 import type { CombatCatalog, MatchCommand, MatchSeat, SharedMatch } from '../types/sharedCombat';
-import { createRandomStream } from './adventureSession';
 import type { DisciplineDraft } from './disciplineDraft';
 import { createDisciplineDraft, getDraftOptions, pickDiscipline } from './disciplineDraft';
-import { applyMatchCommand, createSharedMatch, DEFAULT_MATCH_RULES } from './sharedCombat';
+import { localCombatEngine, mapCombatUpdate } from './localCombatEngine';
+import { createRandomStream } from './randomStream';
+import { createSharedMatch } from './sharedCombat';
 import { randomIndex } from './sharedCombatCards';
 import { createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
-import { chooseTurnSearchCommand } from './sharedCombatTurnSearch';
+import { DEFAULT_MATCH_RULES } from './sharedCombatQueries';
 
 export type QuickPlaySession = {
   seed: number;
   randomState: number;
 } & ({ draft: DisciplineDraft; match: null } | { draft: null; match: SharedMatch });
 
-type QuickPlayAction = MatchCommand
+export type QuickPlayAction = MatchCommand
   | { type: 'pick'; disciplineId: string }
   | { type: 'start-match' }
   | { type: 'opponent-step' };
@@ -24,13 +26,17 @@ const opponentRoster = createStarterRoster('Goblin', 75);
 
 export const QUICK_PLAY_MATCH_RULES = { ...DEFAULT_MATCH_RULES, timeoutOutcome: 'draw', simultaneousDefeatOutcome: 'draw' } as const;
 
+function quickPlayEntries(playerDisciplines: readonly string[]) {
+  return {
+    player: { roster: QUICK_PLAY_ROSTER, draftedDisciplines: playerDisciplines },
+    opponent: { roster: opponentRoster, draftedDisciplines: disciplineIds.filter((id) => !playerDisciplines.includes(id)) },
+  };
+}
+
 export function createQuickPlayMatch(
   playerDisciplines: readonly string[], firstSeat: MatchSeat, random: () => number, matchCatalog: CombatCatalog = catalog,
 ) {
-  return createSharedMatch({
-    player: { roster: QUICK_PLAY_ROSTER, draftedDisciplines: playerDisciplines },
-    opponent: { roster: opponentRoster, draftedDisciplines: disciplineIds.filter((id) => !playerDisciplines.includes(id)) },
-  }, matchCatalog, random, { ...QUICK_PLAY_MATCH_RULES, firstSeat });
+  return createSharedMatch(quickPlayEntries(playerDisciplines), matchCatalog, random, { ...QUICK_PLAY_MATCH_RULES, firstSeat });
 }
 
 export function createQuickPlaySession(seed = Math.floor(Math.random() * 2 ** 32)): QuickPlaySession {
@@ -42,10 +48,21 @@ export function createQuickPlaySession(seed = Math.floor(Math.random() * 2 ** 32
   };
 }
 
-export function advanceQuickPlay(session: QuickPlaySession, action: QuickPlayAction): QuickPlaySession {
-  const { draft, match } = session;
-  const random = createRandomStream(session.randomState);
+export function advanceQuickPlay(session: QuickPlaySession, action: QuickPlayAction): QuickPlaySession;
+export function advanceQuickPlay(
+  session: QuickPlaySession, action: QuickPlayAction, combatEngine: CombatEngine, signal?: AbortSignal,
+): GameTransition<QuickPlaySession>;
+export function advanceQuickPlay(
+  session: QuickPlaySession, action: QuickPlayAction, combatEngine: CombatEngine = localCombatEngine, signal?: AbortSignal,
+): GameTransition<QuickPlaySession> {
+  const { draft, match, randomState } = session;
+  function applyUpdate(update: CombatUpdate): QuickPlaySession {
+    return update && !signal?.aborted
+      ? { ...session, draft: null, match: update.match, randomState: update.randomState } : session;
+  }
+
   if (draft) {
+    const random = createRandomStream(randomState);
     if (action.type === 'pick') {
       const picked = pickDiscipline(draft, 'player', action.disciplineId);
       if (picked === draft) return session;
@@ -55,13 +72,17 @@ export function advanceQuickPlay(session: QuickPlaySession, action: QuickPlayAct
     }
     if (action.type !== 'start-match' || draft.activeSeat !== null) return session;
     const firstSeat = random.next() < 0.5 ? 'player' : 'opponent';
-    const started = createQuickPlayMatch(draft.picked.player, firstSeat, random.next);
-    return { ...session, draft: null, match: started, randomState: random.getState() };
+    return mapCombatUpdate(combatEngine({ type: 'start-match', randomState: random.getState(),
+      entries: quickPlayEntries(draft.picked.player), rules: { ...QUICK_PLAY_MATCH_RULES, firstSeat },
+    }, signal), applyUpdate);
   }
   if (action.type === 'pick' || action.type === 'start-match' || match.result) return session;
-  if (action.type === 'opponent-step' ? match.activeSeat !== 'opponent' : action.seat !== 'player') return session;
-
-  const command = action.type === 'opponent-step' ? chooseTurnSearchCommand(match, catalog) : action;
-  const next = applyMatchCommand(match, command, catalog, random.next);
-  return next === match ? session : { ...session, match: next, randomState: random.getState() };
+  if (action.type === 'opponent-step') {
+    if (match.activeSeat !== 'opponent') return session;
+    return mapCombatUpdate(combatEngine({ type: 'opponent-step', randomState, match,
+      policy: { type: 'turn-search' },
+    }, signal), applyUpdate);
+  }
+  if (action.seat !== 'player' || match.activeSeat !== 'player') return session;
+  return mapCombatUpdate(combatEngine({ type: 'command', randomState, match, command: action }, signal), applyUpdate);
 }

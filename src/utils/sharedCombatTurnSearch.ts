@@ -1,6 +1,6 @@
 import type { BoardPosition, CastEffect, CombatCatalog, CombatCardDefinition, MatchCommand, MatchSeat, SharedMatch } from '../types/sharedCombat';
-import { applyMatchCommand, BASE_FOCUS, canDrawMatchCard, getLegalPlacementPositions, PLAY_FOCUS_COST } from './sharedCombat';
-import { getPendingTargetPositions } from './sharedCombatEffects';
+import { applyMatchCommand } from './sharedCombat';
+import { BASE_FOCUS, canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
 import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
 
 export const TURN_SEARCH_POLICY_VERSION = 'turn-search-v1';

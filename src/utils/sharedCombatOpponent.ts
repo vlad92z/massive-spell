@@ -1,6 +1,5 @@
 import type { BoardPosition, CombatCatalog, MatchCommand, MatchSeat, SharedMatch } from '../types/sharedCombat';
-import { canDrawMatchCard, getLegalPlacementPositions } from './sharedCombat';
-import { getPendingTargetPositions, matchesCardTarget } from './sharedCombatEffects';
+import { canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
 
 function targetValue(match: SharedMatch, { row, column }: BoardPosition): number {
   const cell = match.board[row][column];

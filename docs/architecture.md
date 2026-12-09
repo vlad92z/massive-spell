@@ -15,17 +15,32 @@ The main menu opens [Quick Play](../src/routes/QuickPlayScreen.tsx), where New G
 
 [`SoloStartScreen.tsx`](../src/routes/SoloStartScreen.tsx) creates and saves a new session or loads an existing one. The session records the current phase and the data needed to present it. An encounter contains a draft, followed by a match after **Start Match**. A win clears the map location and enters rewards in one state transition. The reward retains the completed match for its log. Confirm and Skip return to the map. Victory over the boss and defeat clear the resumable session.
 
-View handlers call `advanceAdventure` or `discoverAdventureRoad`. The view commits the returned session and current random position together. The combat view schedules opponent commands one at a time, and each command saves the resulting match and any encounter result. Keep randomness behind the session's seeded stream for map events, shuffles, random targets, and loot. Use state transitions for mechanics and committed events for presentation or analytics. Resuming renders the saved phase and log, then schedules the next command if it is the opponent's turn.
+View handlers call `advanceAdventure`, `discoverAdventureRoad`, or `advanceQuickPlay`. [`useGameSession`](../src/features/gameplay/hooks/useGameSession.ts) commits the session and random position together, animates each accepted transition, and schedules one opponent step at a time. Resuming renders the saved phase and log, then schedules the next command if it is the opponent's turn.
 
 Changing serialized combat data can invalidate saves. Check the schema guards and the resume tests when changing card IDs, roster shape, pending targets, map phases, or the structure of combat events.
 
 Schema 43 active and completed matches load with 5 Focus for each side. Schemas 43 and 44 map retired runes to their Discipline's remaining definition. Schemas 43 through 45 sum the remaining Shield on the board into each owner's Shield pool. The migration preserves instance IDs, card zones, board Power, logs, pending targets, reward selections and the random position. The next save writes schema 46. A resumed match uses its saved opening rules and Focus balances. Newly created matches give the first seat 3 Focus and attack on the opening turn.
 
+## Combat engine
+
+[`CombatEngine`](../src/types/combatEngine.ts) is the interface between the session transitions and combat resolution. [`App`](../src/App.tsx) supplies [`localCombatEngine`](../src/utils/localCombatEngine.ts) to both routes by default. Pass an async engine to `App` to use an API. The same adapter handles three requests.
+
+| Request | Engine responsibility |
+| --- | --- |
+| `start-match` | Create the match from its drafted entries and rules, including the opening hands. |
+| `command` | Resolve the requested draw, placement, target selection, or End Turn, including all triggered effects. |
+| `opponent-step` | Choose and resolve one opponent command. A mandatory target can be the next separate step. |
+
+Return the updated match and random position together. The updated player hand carries drawn rune identities. Appended public log entries carry the opponent action and its effects for animation, audio, and playback. Preserve earlier log entries and rune instance IDs across responses. Return `null` for a rejected command and reject the promise for a request failure. The session waits for a response before committing or scheduling another step. It can retry against the same saved state and abort the request when the view closes.
+
+The interface uses the existing full `SharedMatch` snapshot for local saves and a stateless engine. It includes private card zones. A server that keeps those zones private should use a player-visible snapshot and a server-owned match ID and revision. A stateful adapter should make retries idempotent, since aborting a request can still leave the server action committed. Map travel, draft picks, and rewards run in the mode's session transitions.
+
 ## Code entry points
 
 | Change | Start here |
 | --- | --- |
-| Match setup, legal plays, turn order, and terminal results | [`sharedCombat.ts`](../src/utils/sharedCombat.ts) and [`types/sharedCombat.ts`](../src/types/sharedCombat.ts) |
+| Match setup, turn order, and terminal results | [`sharedCombat.ts`](../src/utils/sharedCombat.ts) and [`types/sharedCombat.ts`](../src/types/sharedCombat.ts) |
+| Legal plays, target selection, and board stats for both rules and UI | [`sharedCombatQueries.ts`](../src/utils/sharedCombatQueries.ts) |
 | Card zones, target filters, effect order, and damage | [`sharedCombatCards.ts`](../src/utils/sharedCombatCards.ts) and [`sharedCombatEffects.ts`](../src/utils/sharedCombatEffects.ts) |
 | Draft schedule, encounter restrictions, and AI decisions | [`disciplineDraft.ts`](../src/utils/disciplineDraft.ts), [`encounterDraft.ts`](../src/utils/encounterDraft.ts), and [`sharedCombatOpponent.ts`](../src/utils/sharedCombatOpponent.ts) |
 | Roster contents, card stats, effects, art, and reward cards | [`sharedCombatCatalog.ts`](../src/utils/sharedCombatCatalog.ts) and [`sharedCombatCardDescriptions.ts`](../src/utils/sharedCombatCardDescriptions.ts) |

@@ -7,12 +7,14 @@ import { ArenaScreen } from './routes/ArenaScreen'
 import { ArenaLibrary } from './features/arena/components/ArenaLibrary'
 import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
+import type { CombatEngine } from './types/combatEngine'
+import { localCombatEngine } from './utils/localCombatEngine'
 
 const ArenaBalance = import.meta.env.DEV
   ? lazy(() => import('./features/arena/components/ArenaBalance').then((module) => ({ default: module.ArenaBalance })))
   : null
 
-function App() {
+function App({ combatEngine = localCombatEngine }: { combatEngine?: CombatEngine }) {
   const { isMusicMuted, soundVolume, hasMusicSessionStarted } = useAppAudioState()
   // Play background music everywhere
   useBackgroundMusic(hasMusicSessionStarted && !isMusicMuted, soundVolume)
@@ -49,8 +51,8 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<MainMenu />} />
-        <Route path="/quick-play" element={<QuickPlayScreen />} />
-        <Route path="/solo" element={<SoloStartScreen />} />
+        <Route path="/quick-play" element={<QuickPlayScreen combatEngine={combatEngine} />} />
+        <Route path="/solo" element={<SoloStartScreen combatEngine={combatEngine} />} />
         <Route path="/arena" element={<ArenaScreen />} />
         <Route path="/arena/library" element={<ArenaLibrary />} />
         {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={null}><ArenaBalance /></Suspense>} />}

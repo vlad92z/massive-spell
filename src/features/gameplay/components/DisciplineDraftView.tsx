@@ -6,8 +6,10 @@ import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
 import { disciplineName } from '../../../utils/draftDescriptions';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
+import { CombatRequestNotice } from './CombatRequestNotice';
 import { DisciplineRuneArt } from './DisciplineRuneArt';
 import './CombatScene.css';
 import './DisciplineDraftView.css';
@@ -32,13 +34,14 @@ function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number 
   );
 }
 
-export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, actions }: {
+export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, actions, request }: {
   draft: DisciplineDraft;
   roster: CharacterRoster;
   monster: MonsterDefinition;
   onPick: (disciplineId: string) => void;
   onStart: () => void;
   actions: ReactNode;
+  request?: CombatRequestState;
 }) {
   const [hoveredDiscipline, setHoveredDiscipline] = useState<string | null>(null);
   const [focusedDiscipline, setFocusedDiscipline] = useState<string | null>(null);
@@ -46,6 +49,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
   const startRef = useRef<HTMLButtonElement>(null);
   const advanceFocus = useRef(true);
   const legal = getDraftOptions(draft, 'player');
+  const locked = !!request && request.status !== 'idle';
   const preview = roster.disciplines.find(({ disciplineId }) => disciplineId === (hoveredDiscipline ?? focusedDiscipline));
 
   useEffect(() => {
@@ -73,7 +77,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
 
   return (
     <main className="combat-screen discipline-draft" aria-label="Discipline Draft">
-      <header className="combat-toolbar">{actions}</header>
+      <header className="combat-toolbar">{actions}<CombatRequestNotice request={request} /></header>
 
       <div className="discipline-draft__field">
         <CombatantPanel label="Player" name={roster.name}>
@@ -131,7 +135,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
           cards={preview?.cards.map(({ id, definitionId }) => ({ id, card: cardDefinitions[definitionId] })) ?? []} />
         {draft.activeSeat === null && (
           <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
-            onClick={onStart}>Start Match</button>
+            aria-disabled={locked || undefined} onClick={() => { if (!locked) onStart(); }}>Start Match</button>
         )}
       </footer>
     </main>

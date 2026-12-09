@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { GameStartMenu } from '../features/gameplay/components/GameStartMenu';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { useUIStore } from '../state/stores/uiStore';
+import type { CombatEngine } from '../types/combatEngine';
 import { createAdventureSession, type AdventureSession } from '../utils/adventureSession';
 import { getLongestSoloRun, loadSoloState, saveSoloState } from '../utils/soloPersistence';
 
-export function SoloStartScreen() {
+export function SoloStartScreen({ combatEngine }: { combatEngine?: CombatEngine }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(loadSoloState);
   const [session, setSession] = useState<AdventureSession | null>(null);
@@ -17,7 +18,7 @@ export function SoloStartScreen() {
     setSession(next);
   }
 
-  if (session) return <SharedAdventureView initialSession={session} onExit={() => {
+  if (session) return <SharedAdventureView initialSession={session} combatEngine={combatEngine} onExit={() => {
     setSaved(loadSoloState());
     setSession(null);
   }} />;

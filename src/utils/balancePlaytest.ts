@@ -1,6 +1,6 @@
 import type { BalanceMatch, RunePowerReport } from '../types/balance';
 import type { CombatCatalog, CombatCardDefinition, MatchSeat } from '../types/sharedCombat';
-import { createRandomStream } from './adventureSession';
+import { createRandomStream } from './randomStream';
 import { BALANCE_SEATS, balanceFingerprint, createBalanceMatch, summarizeBalance } from './balanceMetrics';
 import { createQuickPlayMatch, QUICK_PLAY_MATCH_RULES, QUICK_PLAY_ROSTER } from './quickPlay';
 import { applyMatchCommand } from './sharedCombat';

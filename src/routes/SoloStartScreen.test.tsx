@@ -114,16 +114,20 @@ describe('Adventure route', () => {
 
     dispatch({ type: 'place-card', seat: 'player', cardId: match.sides.player.hand[0], position: { row: 0, column: 0 } });
     dispatch({ type: 'end-turn', seat: 'player' });
-    const html = renderCombat(store.getState().match);
+    const afterOpponent = store.getState().match;
+    const defended = { ...afterOpponent, sides: { ...afterOpponent.sides,
+      opponent: { ...afterOpponent.sides.opponent, shield: 8 },
+    } };
+    const html = renderCombat(defended);
     const playerCell = html.match(/<td aria-label="Player rune, Firebolt, 4 Power".*?<\/td>/)?.[0];
     const opponentCell = html.match(/<td aria-label="Opponent rune, Ice Block, 3 Power".*?<\/td>/)?.[0];
     expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('tabindex="0"');
-    expect(playerCell).toContain('alt="Firebolt"');
+    expect(playerCell).toContain('role="img" aria-label="Firebolt"');
     expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>4<span/);
     expect(playerCell).not.toContain('combat-stat-badge--shield');
     expect(opponentCell).toContain('data-owner="opponent"');
-    expect(opponentCell).toContain('alt="Ice Block"');
+    expect(opponentCell).toContain('role="img" aria-label="Ice Block"');
     expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>3<span/);
     expect(opponentCell).not.toContain('combat-stat-badge--shield');
     expect(html.match(/shared-rune-card--back/g)).toHaveLength(4);
@@ -131,7 +135,7 @@ describe('Adventure route', () => {
     expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">8<\/span>/);
 
     const attacked = renderCombat(applyMatchCommand(
-      store.getState().match, { type: 'end-turn', seat: 'player' }, STARTER_COMBAT_CATALOG, () => 0,
+      defended, { type: 'end-turn', seat: 'player' }, STARTER_COMBAT_CATALOG, () => 0,
     ));
     expect(attacked).toContain('Attacked Goblin with 4 Power.');
     expect(attacked).toContain('Goblin absorbed 4 damage');
@@ -178,6 +182,7 @@ describe('Adventure route', () => {
 
   it('spends the committed Power against Shield before Health during attack playback', () => {
     const catalog = { ...STARTER_COMBAT_CATALOG, cards: { ...STARTER_COMBAT_CATALOG.cards,
+      cinder: { ...STARTER_COMBAT_CATALOG.cards.cinder, power: 8 },
       rimeguard: { ...STARTER_COMBAT_CATALOG.cards.rimeguard, shield: 6 },
     } };
     const opening = createSharedMatch({
@@ -188,19 +193,17 @@ describe('Adventure route', () => {
     const defended = applyMatchCommand(opening, {
       type: 'place-card', seat: 'opponent', cardId: rimeguard, position: { row: 0, column: 0 },
     }, catalog, () => 0);
-    let ready = applyMatchCommand(defended, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0);
-    expect(getCombatBoardMotion(defended, ready)?.attack).toMatchObject({
+    const playerTurn = applyMatchCommand(defended, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0);
+    expect(getCombatBoardMotion(defended, playerTurn)?.attack).toMatchObject({
       attacker: 'opponent',
       defender: 'player',
       health: { from: 75, to: 72 },
     });
 
-    const attackers = ready.sides.player.hand.filter((id) => ready.cards[id].definitionId === 'cinder').slice(0, 2);
-    for (const [index, cardId] of attackers.entries()) {
-      ready = applyMatchCommand(ready, {
-        type: 'place-card', seat: 'player', cardId, position: { row: 1, column: index },
-      }, catalog, () => 0);
-    }
+    const attacker = playerTurn.sides.player.hand.find((id) => playerTurn.cards[id].definitionId === 'cinder')!;
+    const ready = applyMatchCommand(playerTurn, {
+      type: 'place-card', seat: 'player', cardId: attacker, position: { row: 1, column: 0 },
+    }, catalog, () => 0);
     const attacked = applyMatchCommand(ready, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     const motion = getCombatBoardMotion(ready, attacked);
     expect(motion?.attack).toMatchObject({

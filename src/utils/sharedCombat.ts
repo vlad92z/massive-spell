@@ -1,29 +1,16 @@
 import type {
-  BoardPosition, CastEffect, CombatCatalog, CombatLogEntry, MatchCard, MatchCommand, MatchEntry, MatchResult, MatchRules, MatchSeat, MatchSide,
+  CastEffect, CombatCatalog, CombatLogEntry, MatchCard, MatchCommand, MatchEntry, MatchResult, MatchRules, MatchSeat, MatchSide,
   PlaceCardCommand, SharedMatch,
 } from '../types/sharedCombat';
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  getHealthResult, grantPlayerShield, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
+  getHealthResult, grantPlayerShield, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
   resolveSeatPassives, resolveSharedMatchDamage, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
-export const BASE_FOCUS = 5;
-export const DRAW_FOCUS_COST = 1;
-export const PLAY_FOCUS_COST = 2;
+import { BASE_FOCUS, canAct, canDrawMatchCard, canPlayFromHand, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, matchesCardTarget, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
-export const DEFAULT_MATCH_RULES = {
-  rows: 4,
-  columns: 4,
-  firstSeat: 'player',
-  firstTurnFocus: 3,
-  openingHandSize: 5,
-  handLimit: 6,
-  skipOpeningAttack: false,
-  roundLimit: 40,
-  timeoutOutcome: 'defeat',
-  simultaneousDefeatOutcome: 'defeat',
-} as const satisfies MatchRules;
+export { BASE_FOCUS, canDrawMatchCard, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
 function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: MatchEntry, catalog: CombatCatalog) {
   const knownDisciplines = new Set(catalog.disciplines.map(({ id }) => id));
@@ -138,36 +125,6 @@ export function createSharedMatch(
     cards: Object.fromEntries([...playerCards, ...opponentCards].map((card) => [card.id, card])),
     board: Array.from({ length: rules.rows }, () => Array.from({ length: rules.columns }, () => null)),
   };
-}
-
-function canAct(match: SharedMatch, seat: MatchSeat): boolean {
-  return match.result === null && match.pendingTarget === null && match.activeSeat === seat;
-}
-
-function canPlayFromHand(match: SharedMatch, seat: MatchSeat, cardId: string): boolean {
-  return canAct(match, seat) && match.sides[seat].focus >= PLAY_FOCUS_COST
-    && match.cards[cardId]?.owner === seat && match.sides[seat].hand.includes(cardId);
-}
-
-export function canDrawMatchCard(match: SharedMatch, seat: MatchSeat): boolean {
-  const side = match.sides[seat];
-  return canAct(match, seat) && side.focus >= DRAW_FOCUS_COST
-    && (side.drawPile.length > 0 || side.discardPile.length > 0);
-}
-
-export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, cardId: string, catalog: CombatCatalog): BoardPosition[] {
-  if (!canPlayFromHand(match, seat, cardId)) return [];
-  const { consume } = catalog.cards[match.cards[cardId].definitionId];
-  return match.board.flatMap((cells, row) => cells.flatMap((cell, column) => {
-    const position = { row, column };
-    return (consume ? matchesCardTarget(match, seat, position, consume, catalog) : cell === null) ? [position] : [];
-  }));
-}
-
-export function getBoardPower(match: SharedMatch, seat: MatchSeat): number {
-  return match.board.flat().reduce((total, cell) => (
-    cell && match.cards[cell.cardId]?.owner === seat ? total + cell.power : total
-  ), 0);
 }
 
 export function placeMatchCard(

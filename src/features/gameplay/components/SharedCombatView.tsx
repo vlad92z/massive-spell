@@ -2,14 +2,15 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { STARTER_CARD_MEDIA, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
-import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombat';
-import { getPendingTargetPositions } from '../../../utils/sharedCombatEffects';
+import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
+import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
 import { CombatLogControl } from './CombatLog';
+import { CombatRequestNotice } from './CombatRequestNotice';
 import { CombatStatBadge } from './CombatStatBadge';
 import { DisciplineRuneArt } from './DisciplineRuneArt';
 import { EndTurnControl } from './EndTurnControl';
@@ -69,12 +70,13 @@ function artworkFrame({ left, top, width, height }: HandArtworkPosition) {
   return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
 }
 
-export function SharedCombatView({ match, dispatch, actions, boardMotion, handArtworkRef }: {
+export function SharedCombatView({ match, dispatch, actions, boardMotion, handArtworkRef, request }: {
   match: SharedMatch;
-  dispatch: (command: MatchCommand) => SharedMatch | null;
+  dispatch: (command: MatchCommand) => void;
   actions?: ReactNode;
   boardMotion?: CombatBoardMotion | null;
   handArtworkRef?: Ref<GetHandArtworkPosition>;
+  request?: CombatRequestState;
 }) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [hoveredPosition, setHoveredPosition] = useState<BoardPosition | null>(null);
@@ -88,14 +90,16 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
   const previewId = useId();
   const turnControlRef = useRef<HTMLDivElement>(null);
   const restoreTurnFocus = useRef(match.activeSeat === 'opponent');
+  const restoreDrawFocus = useRef(false);
   const playedLogEntries = useRef(match.combatLog.length);
   const playAttackSound = useEnemyAttackSound();
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
   const pendingTarget = match.pendingTarget?.seat === 'player' ? match.pendingTarget : null;
-  const canEndTurn = !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
-  const canDraw = !boardMotion && canDrawMatchCard(match, 'player');
+  const locked = !!request && request.status !== 'idle';
+  const canEndTurn = !locked && !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
+  const canDraw = !locked && !boardMotion && canDrawMatchCard(match, 'player');
   const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
   const showDrawHint = !match.result && player.hand.length >= match.rules.handLimit;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
@@ -150,14 +154,18 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
   }
 
   useEffect(() => {
-    if (boardMotion) return;
+    if (boardMotion || locked) return;
     if (selectedCardId || pendingTarget) {
       boardRef.current?.querySelector('button')?.focus();
+    } else if (restoreDrawFocus.current) {
+      restoreDrawFocus.current = false;
+      if (canDraw) drawRef.current?.focus();
+      else turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     } else if (restoreTurnFocus.current && canEndTurn) {
       restoreTurnFocus.current = false;
       turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     }
-  }, [boardMotion, canEndTurn, selectedCardId, pendingTarget]);
+  }, [boardMotion, canDraw, canEndTurn, locked, match, selectedCardId, pendingTarget]);
 
   useEffect(() => {
     if (boardRef.current?.querySelector('button')) return;
@@ -168,22 +176,21 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
   }, []);
 
   function drawCard() {
+    restoreDrawFocus.current = true;
     setSelectedCardId(null);
-    const next = dispatch({ type: 'draw-card', seat: 'player' });
-    if (next && !canDrawMatchCard(next, 'player')) {
-      turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-    }
+    dispatch({ type: 'draw-card', seat: 'player' });
   }
 
   function chooseSquare(position: BoardPosition) {
-    const next = pendingTarget ? dispatch({ type: 'select-target', seat: 'player', position })
-      : selectedCardId ? dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position }) : null;
-    restoreTurnFocus.current = !!next && !next.pendingTarget && !next.result;
+    if (locked) return;
+    restoreTurnFocus.current = true;
+    if (pendingTarget) dispatch({ type: 'select-target', seat: 'player', position });
+    else if (selectedCardId) dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position });
     setSelectedCardId(null);
   }
 
   function keepTargetFocus(event: KeyboardEvent<HTMLTableElement>) {
-    if (event.key !== 'Tab' || !pendingTarget) return;
+    if (event.key !== 'Tab' || !pendingTarget || request?.status === 'failed') return;
     const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button');
     const first = buttons[0];
     const last = buttons[buttons.length - 1];
@@ -220,6 +227,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
       <header className="combat-toolbar">
         {actions}
         <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
+        <CombatRequestNotice request={request} />
       </header>
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
@@ -297,6 +305,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                           <button
                             type="button"
                             className="combat-board__target"
+                            aria-disabled={locked || undefined}
                             aria-label={`${boardAction} at row ${row + 1}, column ${column + 1}`}
                             onKeyDown={(event) => moveBoardFocus(event, row, column)}
                             onClick={() => chooseSquare(position)}

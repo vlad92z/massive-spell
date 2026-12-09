@@ -1,6 +1,7 @@
 import type { CharacterRoster, MatchCommand, MatchRules, SharedMatch } from '../../types/sharedCombat';
-import { canDrawMatchCard, createSharedMatch, getLegalPlacementPositions } from '../../utils/sharedCombat';
-import { getPendingTargetPositions } from '../../utils/sharedCombatEffects';
+import { createRandomStream } from '../../utils/randomStream';
+import { createSharedMatch } from '../../utils/sharedCombat';
+import { canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions } from '../../utils/sharedCombatQueries';
 import { createStarterRoster, SHARED_COMBAT_CATALOG } from '../../utils/sharedCombatCatalog';
 import { chooseSharedOpponentCommand } from '../../utils/sharedCombatOpponent';
 import { createSharedCombatStore } from './sharedCombatStore';
@@ -47,20 +48,12 @@ export function createCombatPreviewStore(matchup: PreviewMatchup = 'fire-frost')
     player: { roster: createPreviewRoster('Arcane Apprentice', 75, picks.player), draftedDisciplines: picks.player },
     opponent: { roster: createPreviewRoster('Goblin', 18, picks.opponent), draftedDisciplines: picks.opponent },
   }, SHARED_COMBAT_CATALOG, () => 0.99);
-  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, createSeededRandom(42), choosePreviewOpponentCommand);
-}
-
-function createSeededRandom(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
+  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, createRandomStream(42).next, choosePreviewOpponentCommand);
 }
 
 export function createDraftedCombatPreviewStore(session: EncounterDraft, seed = 42, rules?: Partial<MatchRules>) {
   if (session.draft.activeSeat !== null) throw new Error('Finish the Discipline draft before starting combat');
-  const random = createSeededRandom(seed);
+  const random = createRandomStream(seed).next;
   const match = createSharedMatch({
     player: { roster: session.player, draftedDisciplines: session.draft.picked.player },
     opponent: { roster: session.opponent, draftedDisciplines: session.draft.picked.opponent },

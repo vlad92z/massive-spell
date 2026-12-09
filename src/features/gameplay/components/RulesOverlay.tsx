@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BASE_FOCUS, DEFAULT_MATCH_RULES } from '../../../utils/sharedCombat';
+import { BASE_FOCUS, DEFAULT_MATCH_RULES } from '../../../utils/sharedCombatQueries';
 
 export function RulesOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);

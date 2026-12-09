@@ -1,9 +1,12 @@
 import type {
-  BoardPosition, CardTargetFilter, CombatCatalog, CombatEffect, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
+  BoardPosition, CombatCatalog, CombatEffect, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
   PendingDestroy, PlacedCard, RemovalReason, RemovedCard, SharedMatch,
 } from '../types/sharedCombat';
 
 import { randomIndex } from './sharedCombatCards';
+import { getEffectTargets, getPendingTargetPositions } from './sharedCombatQueries';
+
+export { getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
 
 export interface EffectResolution {
   catalog: CombatCatalog;
@@ -22,37 +25,6 @@ export function recordCombatEvent(resolution: EffectResolution, event: CombatLog
   if (resolution.preview) return 'preview';
   resolution.events.push(event);
   return `${resolution.actionNumber}.${resolution.events.length}`;
-}
-
-export function matchesCardTarget(
-  match: SharedMatch, seat: MatchSeat, position: BoardPosition, filter: CardTargetFilter, catalog: CombatCatalog,
-): boolean {
-  const cell = match.board[position.row]?.[position.column];
-  if (!cell) return false;
-
-  const instance = match.cards[cell.cardId];
-  if (filter.owner && (instance.owner === seat) !== (filter.owner === 'friendly')) return false;
-  if (filter.disciplineId && catalog.cards[instance.definitionId].disciplineId !== filter.disciplineId) return false;
-  const { minPower, maxPower } = filter;
-  return (!minPower || (minPower.inclusive ? cell.power >= minPower.value : cell.power > minPower.value))
-    && (!maxPower || (maxPower.inclusive ? cell.power <= maxPower.value : cell.power < maxPower.value));
-}
-
-function getEffectTargets(
-  match: SharedMatch, { seat, sourceId, origin }: EffectSource, filter: CardTargetFilter & { adjacent?: boolean }, catalog: CombatCatalog,
-): BoardPosition[] {
-  return match.board.flatMap((cells, row) => cells.flatMap((cell, column) => {
-    if (!cell || cell.cardId === sourceId) return [];
-    if (filter.adjacent && Math.max(Math.abs(row - origin.row), Math.abs(column - origin.column)) !== 1) return [];
-
-    const position = { row, column };
-    return matchesCardTarget(match, seat, position, filter, catalog) ? [position] : [];
-  }));
-}
-
-export function getPendingTargetPositions(match: SharedMatch, catalog: CombatCatalog): BoardPosition[] {
-  const pending = match.pendingTarget;
-  return pending ? getEffectTargets(match, pending, pending.effect.filter ?? {}, catalog) : [];
 }
 
 export function getHealthResult(match: SharedMatch): MatchResult | null {

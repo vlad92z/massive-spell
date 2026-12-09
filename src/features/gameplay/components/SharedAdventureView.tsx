@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CombatEngine } from '../../../types/combatEngine';
 import type { MapTravelTarget } from '../../../types/game';
 import type { MatchCommand } from '../../../types/sharedCombat';
-import { advanceAdventure, createAdventureSession, discoverAdventureRoad, type AdventureSession } from '../../../utils/adventureSession';
+import { advanceAdventure, createAdventureSession, discoverAdventureRoad } from '../../../utils/adventureSession';
+import type { AdventureAction, AdventureSession } from '../../../utils/adventureSession';
+import { localCombatEngine } from '../../../utils/localCombatEngine';
 import { flushBalanceRecords, localBalanceAvailable, recordAdventureBalance } from '../../../utils/localBalance';
 import { trackEvent } from '../../../utils/mixpanel';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
@@ -13,98 +16,80 @@ import { CombatLog } from './CombatLog';
 import { DisciplineDraftView } from './DisciplineDraftView';
 import { RulesOverlay } from './RulesOverlay';
 import { SharedCombatView } from './SharedCombatView';
-import { getCombatBoardMotion, type CombatBoardMotion, type GetHandArtworkPosition } from './combatBoardMotion';
+import { useGameSession } from '../hooks/useGameSession';
 import { SoloMapBoard } from './map/SoloMapBoard';
 
+const opponentAction: AdventureAction = { type: 'opponent-step' };
 const OPPONENT_ACTION_DELAY_MS = 2000;
 
-export function SharedAdventureView({ initialSession, onExit }: { initialSession: AdventureSession; onExit: () => void }) {
-  const [session, setSession] = useState(initialSession);
-  const current = useRef(initialSession);
+function persistAdventure(previous: AdventureSession, next: AdventureSession, action?: AdventureAction) {
+  if (next.run.wins > previous.run.wins) updateLongestSoloRun(next.run.wins);
+  saveSoloState(next);
+  const battle = next.match;
+  if (!battle) return;
+
+  if (!previous.match && next.run.phase === 'encounter') {
+    trackEvent('New Game', {
+      game: next.run.wins + 1,
+      enemy: next.run.map.activeEncounter?.monsterId,
+      enemyMaxHealth: battle.sides.opponent.maxHealth,
+      startingHealth: battle.sides.player.maxHealth,
+      disciplines: battle.sides.player.draftedDisciplines,
+    });
+  }
+  if (battle.result && next.run.phase === 'defeat' && previous.run.phase === 'encounter') {
+    trackEvent('Defeat', {
+      game: next.run.wins + 1,
+      enemy: previous.run.map.activeEncounter?.monsterId,
+      enemyMaxHealth: battle.sides.opponent.maxHealth,
+      health: battle.sides.player.health,
+      cause: battle.result.reason === 'timeout' ? 'round-limit' : 'health-zero',
+      disciplines: battle.sides.player.draftedDisciplines,
+    });
+  }
+  if (action?.type === 'combat' && action.command.type === 'draw-card') {
+    trackEvent('Draw Card', {
+      game: next.run.wins + 1,
+      enemy: next.run.map.activeEncounter?.monsterId,
+      focus: battle.sides.player.focus,
+      discarded: battle.sides.player.hand.length === previous.match?.sides.player.hand.length,
+    });
+  }
+}
+
+export function SharedAdventureView({ initialSession, onExit, combatEngine = localCombatEngine }: {
+  initialSession: AdventureSession;
+  onExit: () => void;
+  combatEngine?: CombatEngine;
+}) {
+  const advance = useCallback((session: AdventureSession, action: AdventureAction, signal: AbortSignal) =>
+    advanceAdventure(session, action, {
+      combatEngine,
+      signal,
+      onMatchCompleted: localBalanceAvailable() ? (...args) => {
+        queueMicrotask(() => recordAdventureBalance(...args));
+      } : undefined,
+    }), [combatEngine]);
+  const { session, current, boardMotion, handArtworkRef, request, act, commit } = useGameSession({
+    initialSession, advance, onCommit: persistAdventure, opponentAction, opponentDelay: OPPONENT_ACTION_DELAY_MS,
+  });
   const { run, draft, match, reward } = session;
   const encounter = run.map.activeEncounter;
   const mapRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLHeadingElement>(null);
   const previousPhase = useRef<AdventureSession['run']['phase'] | null>(null);
   const rulesButton = useRef<HTMLButtonElement>(null);
-  const handArtworkPosition = useRef<GetHandArtworkPosition>(null);
   const [showRules, setShowRules] = useState(false);
-  const [boardMotion, setBoardMotion] = useState<CombatBoardMotion | null>(null);
   const showingCombat = !!match && (run.phase === 'encounter' || !!boardMotion);
   const visiblePhase = showingCombat ? 'encounter' : run.phase;
   const rewardOpen = visiblePhase === 'reward';
-
-  const commit = useCallback((next: AdventureSession) => {
-    const previous = current.current;
-    if (next === previous) return next;
-    if (next.run.wins > previous.run.wins) updateLongestSoloRun(next.run.wins);
-    current.current = next;
-    saveSoloState(next);
-    const battle = next.match;
-    const oldBattle = previous.match;
-    if (battle && oldBattle && battle !== oldBattle && previous.run.phase === 'encounter') {
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      setBoardMotion(reducedMotion ? null : getCombatBoardMotion(oldBattle, battle, handArtworkPosition.current ?? undefined));
-    }
-    setSession(next);
-
-    if (battle && !previous.match && next.run.phase === 'encounter') {
-      trackEvent('New Game', {
-        game: next.run.wins + 1,
-        enemy: next.run.map.activeEncounter?.monsterId,
-        enemyMaxHealth: battle.sides.opponent.maxHealth,
-        startingHealth: battle.sides.player.maxHealth,
-        disciplines: battle.sides.player.draftedDisciplines,
-      });
-    }
-    if (battle?.result && next.run.phase === 'defeat' && previous.run.phase === 'encounter') {
-      trackEvent('Defeat', {
-        game: next.run.wins + 1,
-        enemy: previous.run.map.activeEncounter?.monsterId,
-        enemyMaxHealth: battle.sides.opponent.maxHealth,
-        health: battle.sides.player.health,
-        cause: battle.result.reason === 'timeout' ? 'round-limit' : 'health-zero',
-        disciplines: battle.sides.player.draftedDisciplines,
-      });
-    }
-    return next;
-  }, []);
-
-  const act = useCallback((action: Parameters<typeof advanceAdventure>[1]) => {
-    const onMatchCompleted = localBalanceAvailable() ? (...args: Parameters<typeof recordAdventureBalance>) => {
-      queueMicrotask(() => recordAdventureBalance(...args));
-    } : undefined;
-    return commit(advanceAdventure(current.current, action, onMatchCompleted));
-  }, [commit]);
 
   useEffect(() => {
     if (localBalanceAvailable()) void flushBalanceRecords();
   }, []);
 
-  useEffect(() => {
-    if (!boardMotion) return;
-    const timeout = window.setTimeout(() => setBoardMotion(null), boardMotion.duration);
-    return () => window.clearTimeout(timeout);
-  }, [boardMotion]);
-
-  useEffect(() => {
-    if (run.phase !== 'encounter' || match?.activeSeat !== 'opponent' || match.result) return;
-    const timeout = window.setTimeout(() => act({ type: 'opponent-step' }), OPPONENT_ACTION_DELAY_MS);
-    return () => window.clearTimeout(timeout);
-  }, [act, match, run.phase]);
-
   function dispatchCombat(command: MatchCommand) {
-    const previous = current.current;
-    const next = act({ type: 'combat', command });
-    if (command.type === 'draw-card' && next !== previous && next.match) {
-      trackEvent('Draw Card', {
-        game: next.run.wins + 1,
-        enemy: next.run.map.activeEncounter?.monsterId,
-        focus: next.match.sides.player.focus,
-        discarded: next.match.sides.player.hand.length === previous.match?.sides.player.hand.length,
-      });
-    }
-    return next.match;
+    void act({ type: 'combat', command });
   }
 
   const reveal = useCallback((target: Extract<MapTravelTarget, { kind: 'road' }>) => {
@@ -112,7 +97,7 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
     if (!discovery) return null;
     commit(discovery.session);
     return discovery.arrivalTarget;
-  }, [commit]);
+  }, [commit, current]);
 
   const travel = useCallback((target: MapTravelTarget) => {
     act({ type: 'travel', target });
@@ -146,12 +131,12 @@ export function SharedAdventureView({ initialSession, onExit }: { initialSession
   return (
     <>
       <div className="pixel-screen min-h-dvh" inert={showRules}>
-        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} handArtworkRef={handArtworkPosition}
+        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} handArtworkRef={handArtworkRef} request={request}
           actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
             draft={draft} roster={run.roster} monster={MONSTER_CATALOG[encounter.monsterId]}
-            actions={encounterActions} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
+            actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="woodland-screen grid place-items-center p-4">
