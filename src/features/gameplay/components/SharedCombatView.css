@@ -156,20 +156,20 @@
 }
 .board-element { position: absolute; inset: 0; overflow: hidden; }
 .board-element--frost { background: radial-gradient(circle, #245a78, #0a1828 78%); }
-.board-element--wind { background: radial-gradient(circle, #315c5a, #101e29 78%); }
+.board-element--wind { background: radial-gradient(circle, #596366, #181e22 78%); }
 .board-element--void { background: radial-gradient(circle, #46245b, #110b1b 80%); }
-.board-element--lightning { background: radial-gradient(circle, #345a9c, #10142c 80%); }
+.board-element--lightning { background: radial-gradient(circle, #8b681b, #21190d 80%); }
 .board-element--life { background: radial-gradient(circle, #315e27, #111f15 80%); }
 .board-element__art { width: 100%; height: 100%; }
 .board-element__pulse { transform-origin: 50% 50%; animation: board-element-pulse 2.8s ease-in-out infinite alternate; }
 .board-element__frost { filter: drop-shadow(0 0 5px #83e7ff); }
 .board-element__life { filter: drop-shadow(0 0 5px #87ef69); }
 .board-element__spin { transform-origin: 50% 50%; animation: board-element-spin 7s linear infinite; }
-.board-element__wind { filter: drop-shadow(0 0 3px #97e7dc); }
+.board-element__wind { filter: drop-shadow(0 0 3px #d6dede); }
 .board-element__eclipse-halo { transform-origin: 50% 50%; filter: blur(3px); animation: board-element-spin 8s linear infinite; }
 .board-element__eclipse-wisp { transform-origin: 50% 50%; filter: blur(2px); animation: board-element-spin 11s linear infinite reverse; }
-.board-element__electric-orb { filter: drop-shadow(0 0 9px #80baff); }
-.board-element__bolts { filter: drop-shadow(0 0 4px #8cc8ff); animation: board-element-spark 1.4s steps(2, end) infinite; }
+.board-element__electric-orb { filter: drop-shadow(0 0 9px #ffc52e); }
+.board-element__bolts { filter: drop-shadow(0 0 4px #ffe25d); animation: board-element-spark 1.4s steps(2, end) infinite; }
 
 @keyframes board-element-pulse {
   from { opacity: .75; transform: scale(.94); }

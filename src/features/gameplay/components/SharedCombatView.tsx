@@ -54,9 +54,9 @@ function ElementalRune({ discipline, name, decorative }: { discipline: string; n
           <path d="M22 19v12 M16 25h12 M78 61v10 M73 66h10" fill="none" stroke="#e0fcff" strokeWidth="2" />
         </g>}
         {discipline === 'wind' && <g className="board-element__spin board-element__wind" fill="none" strokeLinecap="round">
-          <path d="M50 12 C72 12 88 26 88 45 C88 61 74 68 62 66 C52 64 50 55 55 50 C60 45 67 48 67 53" stroke="#d9f6ed" strokeWidth="5" />
-          <path d="M49 88 C27 88 12 74 12 55 C12 39 26 32 38 34 C48 36 50 45 45 50 C40 55 33 52 33 47" stroke="#8bd6c9" strokeWidth="5" />
-          <path d="M24 25 C35 16 45 19 50 23 M76 75 C65 84 55 81 50 77" stroke="#effff8" strokeWidth="2" />
+          <path d="M50 12 C72 12 88 26 88 45 C88 61 74 68 62 66 C52 64 50 55 55 50 C60 45 67 48 67 53" stroke="#f1f3f2" strokeWidth="5" />
+          <path d="M49 88 C27 88 12 74 12 55 C12 39 26 32 38 34 C48 36 50 45 45 50 C40 55 33 52 33 47" stroke="#adb8ba" strokeWidth="5" />
+          <path d="M24 25 C35 16 45 19 50 23 M76 75 C65 84 55 81 50 77" stroke="#ffffff" strokeWidth="2" />
         </g>}
         {discipline === 'void' && <g>
           <circle className="board-element__eclipse-halo" cx="50" cy="50" r="31" fill="none" stroke="#9451c3" strokeWidth="10" strokeDasharray="36 9 18 7" />
@@ -64,8 +64,8 @@ function ElementalRune({ discipline, name, decorative }: { discipline: string; n
           <path className="board-element__eclipse-wisp" d="M16 55 C18 25 43 11 66 19 M84 45 C82 75 57 89 34 81" fill="none" stroke="#be89e5" strokeWidth="4" strokeLinecap="round" opacity=".65" />
         </g>}
         {discipline === 'lightning' && <g>
-          <circle className="board-element__pulse board-element__electric-orb" cx="50" cy="50" r="25" fill="#b3eaff" />
-          <g className="board-element__bolts" fill="none" stroke="#e6ffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <circle className="board-element__pulse board-element__electric-orb" cx="50" cy="50" r="25" fill="#ffcf40" />
+          <g className="board-element__bolts" fill="none" stroke="#fff8bd" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M49 22 L43 39 L53 38 L45 58 L59 47 L55 65 L68 50" /><path d="M31 31 L22 24 L26 39 L15 43 M72 32 L82 23 L78 39 L88 44 M31 69 L22 78 L36 75 L40 88 M69 69 L80 77 L67 76 L61 87" />
           </g>
         </g>}
