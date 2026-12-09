@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { animate, useMotionValue, useMotionValueEvent } from 'framer-motion';
-import wizardImage from '../../../assets/combat/portraits/wizard.png';
-import goblinImage from '../../../assets/combat/portraits/goblin.png';
+import wizardImage from '../../../assets/combat/portraits/wizard.jpg';
+import goblinImage from '../../../assets/combat/portraits/goblin.jpg';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import type { CounterMotion } from './combatBoardMotion';
 import './CombatantPanel.css';

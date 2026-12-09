@@ -69,6 +69,11 @@ describe('Adventure route', () => {
     expect(draft).toMatch(/data-owner="opponent" aria-label="Frost · Goblin’s pick"/);
     expect(draft).not.toMatch(/discipline-draft__status">(?:Your pick|Goblin’s pick)/);
     expect(draft.match(/class="discipline-draft__slot combat-slate-socket"/g)).toHaveLength(6);
+    expect(draft.match(/data-static="true"/g)).toHaveLength(8);
+    expect(draft).toContain('class="discipline-rune-art board-fire"');
+    for (const disciplineId of ['frost', 'wind', 'void', 'life', 'lightning']) {
+      expect(draft).toContain(`class="discipline-rune-art board-element board-element--${disciplineId}"`);
+    }
     expect(draft).not.toMatch(/Shared board|Start Match|Cinder|1 \/ 3 picked/);
     for (const disciplineId of ['wind', 'lightning']) {
       draftSession = advanceAdventure(draftSession, { type: 'pick', disciplineId });
@@ -99,8 +104,8 @@ describe('Adventure route', () => {
     const opponentHand = opening.match(/<ul aria-label="Opponent hand".*?<\/ul>/)?.[0];
     expect(opponentHand?.match(/shared-rune-card--back/g)).toHaveLength(5);
     expect(opponentHand).not.toContain('data-discipline');
-    expect(playerPanel).toMatch(/wizard\.png.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
-    expect(opponentPanel).toMatch(/goblin\.png.*<h2[^>]*>Goblin<\/h2>.*<dl/);
+    expect(playerPanel).toMatch(/wizard\.jpg.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
+    expect(opponentPanel).toMatch(/goblin\.jpg.*<h2[^>]*>Goblin<\/h2>.*<dl/);
     expect(playerPanel).toMatch(/data-stat="health".*data-stat="power".*data-stat="focus".*data-stat="shield"/);
     expect(playerPanel).toMatch(/<dt class="sr-only">Health<\/dt><dd><span class="sr-only">75<\/span>/);
     expect(opponentPanel).toMatch(/>Focus<\/dt><dd><span class="sr-only" aria-live="polite">5<\/span>/);

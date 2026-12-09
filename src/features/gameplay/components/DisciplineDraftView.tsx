@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import fireArt from '../../../assets/combat/disciplines/fire.jpg';
-import frostArt from '../../../assets/combat/disciplines/frost.jpg';
-import windArt from '../../../assets/combat/disciplines/wind.jpg';
-import voidArt from '../../../assets/combat/disciplines/void.jpg';
-import lifeArt from '../../../assets/combat/disciplines/life.jpg';
-import lightningArt from '../../../assets/combat/disciplines/lightning.jpg';
 import type { CharacterRoster, CombatCatalog } from '../../../types/sharedCombat';
 import type { DisciplineDraft } from '../../../utils/disciplineDraft';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
@@ -14,12 +8,10 @@ import { disciplineName } from '../../../utils/draftDescriptions';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
+import { DisciplineRuneArt } from './DisciplineRuneArt';
 import './CombatScene.css';
 import './DisciplineDraftView.css';
 
-const disciplineArt: Record<string, string | undefined> = {
-  fire: fireArt, frost: frostArt, wind: windArt, void: voidArt, life: lifeArt, lightning: lightningArt,
-};
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 
@@ -28,11 +20,10 @@ function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number 
     <ul className="discipline-draft__picks" aria-label="Draft slots">
       {Array.from({ length: quota }, (_, index) => {
         const pick = picks[index];
-        const art = pick ? disciplineArt[pick] : undefined;
         const label = pick ? disciplineName(pick) : 'Empty draft slot';
         return (
           <li key={index} className="discipline-draft__slot combat-slate-socket" title={pick ? label : undefined}>
-            {art && <img src={art} alt="" />}
+            {pick && <DisciplineRuneArt discipline={pick} />}
             <span className="sr-only">{label}</span>
           </li>
         );
@@ -94,7 +85,6 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
             const owner = draft.picked.player.includes(disciplineId) ? 'player'
               : draft.picked.opponent.includes(disciplineId) ? 'opponent' : undefined;
             const name = disciplineName(disciplineId);
-            const art = disciplineArt[disciplineId];
             const status = draft.forced.player.includes(disciplineId) ? 'Your forced pick'
               : owner === 'player' ? 'Your pick'
               : draft.forced.opponent.includes(disciplineId) ? `Reserved for ${monster.name}`
@@ -117,8 +107,9 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
                     advanceFocus.current = true;
                     onPick(disciplineId);
                   }}>
-                  {art ? <img className="discipline-draft__art" src={art} alt="" />
-                    : <span className="discipline-draft__art combat-slate-socket" />}
+                  <span className="discipline-draft__art combat-slate-socket">
+                    <DisciplineRuneArt discipline={disciplineId} />
+                  </span>
                   <span className="discipline-draft__name">{name}</span>
                   {status && !owner && <span className="discipline-draft__status">{status}</span>}
                 </button>

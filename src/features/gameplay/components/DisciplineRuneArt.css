@@ -1,0 +1,65 @@
+.discipline-rune-art { position: absolute; inset: 0; overflow: hidden; }
+
+.board-fire {
+  background: radial-gradient(circle at 50% 58%, #7e270b 0%, #3b130d 46%, #120b0e 80%);
+}
+
+.board-fire__flames { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board-fire__flames path { transform-origin: 50% 60%; }
+.board-fire__outer { fill: #c63609; opacity: .85; animation: board-fire-sway 1.7s ease-in-out infinite alternate; }
+.board-fire__middle { fill: #f57a0b; opacity: .9; animation: board-fire-sway 1.1s ease-in-out -.5s infinite alternate-reverse; }
+.board-fire__inner { fill: #ffd15a; opacity: .9; animation: board-fire-sway .75s ease-in-out -.2s infinite alternate; }
+.board-fire__ember {
+  position: absolute;
+  bottom: 25%;
+  width: 3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffd77a;
+  box-shadow: 0 0 5px #ff8b26;
+  animation: board-fire-ember 2.2s ease-out infinite;
+}
+.board-fire__ember--one { left: 23%; }
+.board-fire__ember--two { left: 57%; animation-delay: -.8s; }
+.board-fire__ember--three { left: 78%; animation-delay: -1.5s; }
+
+@keyframes board-fire-sway {
+  from { transform: translateX(-3%) scaleY(.9) skewX(-3deg); }
+  to { transform: translateX(3%) scaleY(1.08) skewX(3deg); }
+}
+@keyframes board-fire-ember {
+  0% { transform: translateY(0) scale(.7); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-75px) scale(.3); opacity: 0; }
+}
+.board-element--frost { background: radial-gradient(circle, #245a78, #0a1828 78%); }
+.board-element--wind { background: radial-gradient(circle, #596366, #181e22 78%); }
+.board-element--void { background: radial-gradient(circle, #46245b, #110b1b 80%); }
+.board-element--lightning { background: radial-gradient(circle, #8b681b, #21190d 80%); }
+.board-element--life { background: radial-gradient(circle, #315e27, #111f15 80%); }
+.board-element__art { width: 100%; height: 100%; }
+.board-element__pulse { transform-origin: 50% 50%; animation: board-element-pulse 2.8s ease-in-out infinite alternate; }
+.board-element__frost { filter: drop-shadow(0 0 5px #83e7ff); }
+.board-element__life { filter: drop-shadow(0 0 5px #87ef69); }
+.board-element__spin { transform-origin: 50% 50%; animation: board-element-spin 7s linear infinite; }
+.board-element__wind { filter: drop-shadow(0 0 3px #d6dede); }
+.board-element__eclipse-halo { transform-origin: 50% 50%; filter: blur(3px); animation: board-element-spin 8s linear infinite; }
+.board-element__eclipse-wisp { transform-origin: 50% 50%; filter: blur(2px); animation: board-element-spin 11s linear infinite reverse; }
+.board-element__electric-orb { filter: drop-shadow(0 0 9px #ffc52e); }
+.board-element__bolts { filter: drop-shadow(0 0 4px #ffe25d); animation: board-element-spark 1.4s steps(2, end) infinite; }
+
+@keyframes board-element-pulse {
+  from { opacity: .75; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+@keyframes board-element-spin { to { transform: rotate(360deg); } }
+@keyframes board-element-spark {
+  0%, 20%, 55%, 100% { opacity: 1; }
+  10%, 45%, 70% { opacity: .35; }
+}
+.discipline-rune-art[data-static] :is(.board-fire__flames path, .board-element__art *) { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .board-fire__flames path, .board-fire__ember, .board-element__art * { animation: none; }
+  .board-fire__ember { display: none; }
+}

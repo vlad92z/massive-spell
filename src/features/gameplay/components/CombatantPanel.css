@@ -38,8 +38,11 @@
   object-fit: contain;
 }
 
+.combatant-panel__portrait[data-full-bleed] { aspect-ratio: 1; }
+
 .combatant-panel__portrait[data-full-bleed] img {
   padding: 0;
+  image-rendering: auto;
   object-fit: cover;
 }
 
