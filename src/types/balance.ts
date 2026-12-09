@@ -1,6 +1,7 @@
 import type { MatchResult, MatchRules, MatchSeat } from './sharedCombat';
 
 export const BALANCE_ENDPOINT = '/__balance/matches';
+export const RUNE_POWER_ENDPOINT = '/__balance/rune-power';
 export const BALANCE_FORMAT = 1;
 
 export const BALANCE_RUNE_TOTALS = {
@@ -40,4 +41,18 @@ export interface BalanceMatch {
   turns: number;
   completeAttackData: boolean;
   sides: Record<MatchSeat, BalanceSide>;
+}
+
+export interface RunePowerReport {
+  catalogVersion: string;
+  policyVersion: string;
+  rulesVersion: string;
+  referencePower: number;
+  matchesPerRune: number;
+  runes: {
+    definitionId: string;
+    name: string;
+    disciplineId: string;
+    winRateDelta: number;
+  }[];
 }

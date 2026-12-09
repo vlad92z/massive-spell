@@ -57,7 +57,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield', 'life-destroyed': 'When a Life rune is destroyed' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
 
 export function describeSharedCombatEffects({ consume, shield, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];

@@ -1,10 +1,12 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { appendFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BALANCE_FORMAT, BALANCE_RUNE_TOTALS } from '../src/types/balance';
-import type { BalanceMatch, BalanceSide } from '../src/types/balance';
+import type { BalanceMatch, BalanceSide, RunePowerReport } from '../src/types/balance';
 
 const directory = 'logs/balance';
 export const balanceLogPath = join(directory, 'matches.jsonl');
+const runePowerDirectory = join(directory, 'rune-power');
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,6 +74,29 @@ function readMatches(contents: string) {
 
 export async function loadBalanceFile(root: string) {
   return [...readMatches(await readBalanceFile(root)).values()];
+}
+
+export async function loadRunePowerReports(root: string): Promise<RunePowerReport[]> {
+  const path = join(root, runePowerDirectory);
+  const files = await readdir(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  return Promise.all(files.filter((file) => file.endsWith('.json')).map(async (file) =>
+    JSON.parse(await readFile(join(path, file), 'utf8')) as RunePowerReport));
+}
+
+export async function saveRunePowerReport(root: string, report: RunePowerReport) {
+  const path = join(root, runePowerDirectory);
+  await mkdir(path, { recursive: true });
+  const filename = `${report.catalogVersion}-${report.policyVersion}-${report.rulesVersion}.json`;
+  const temporaryPath = join(path, `${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporaryPath, JSON.stringify(report) + '\n');
+    await rename(temporaryPath, join(path, filename));
+  } finally {
+    await rm(temporaryPath, { force: true });
+  }
 }
 
 let pendingWrite: Promise<unknown> = Promise.resolve();

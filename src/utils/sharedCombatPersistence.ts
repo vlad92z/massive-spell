@@ -54,7 +54,8 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
     case 'card-removed':
       return card(event.cardId) && onBoard && (event.sourceId === undefined || card(event.sourceId));
     case 'effect-triggered':
-      return card(event.cardId) && onBoard && ['cast', 'start-turn', 'end-turn', 'overload', 'discard', 'shield-gained', 'life-destroyed'].includes(String(event.trigger));
+      return card(event.cardId) && onBoard
+        && ['cast', 'start-turn', 'end-turn', 'overload', 'discard', 'shield-gained', 'life-destroyed', 'friendly-play'].includes(String(event.trigger));
     case 'card-returned':
       return card(event.cardId) && onBoard && isSeat(event.owner);
     case 'power-changed':

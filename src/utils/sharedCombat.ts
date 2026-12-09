@@ -5,7 +5,7 @@ import type {
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
   getHealthResult, grantPlayerShield, matchesCardTarget, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
-  resolveSharedMatchDamage, resolveTimedPassives, triggerMatchEffect, type EffectResolution,
+  resolveSeatPassives, resolveSharedMatchDamage, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
 export const BASE_FOCUS = 5;
@@ -205,14 +205,15 @@ export function placeMatchCard(
   };
   const withShield = grantPlayerShield(placed, seat, definition.shield, resolution, playEventId);
   const afterOverloads = batch ? resolveOverloads(withShield, batch.removed, resolution) : withShield;
+  const afterPlay = resolveSeatPassives(afterOverloads, seat, 'friendly-play', resolution, playEventId);
   const cast = definition.cast && 'amount' in definition.cast && definition.cast.amount === 'consumed-power'
     ? { ...definition.cast, amount: Math.max(0, absorbedPower) }
     : definition.cast?.type === 'heal' && definition.cast.amount === 'source-power'
-      ? { type: 'heal' as const, amount: afterOverloads.board[row][column]?.power ?? 0 }
+      ? { type: 'heal' as const, amount: afterPlay.board[row][column]?.power ?? 0 }
       : definition.cast;
-  const resolved = cast && !getHealthResult(afterOverloads) && afterOverloads.board[row][column]?.cardId === cardId
-    ? triggerMatchEffect(afterOverloads, { seat, sourceId: cardId, origin: position }, cast, 'cast', resolution, playEventId)
-    : afterOverloads;
+  const resolved = cast && !getHealthResult(afterPlay) && afterPlay.board[row][column]?.cardId === cardId
+    ? triggerMatchEffect(afterPlay, { seat, sourceId: cardId, origin: position }, cast, 'cast', resolution, playEventId)
+    : afterPlay;
   return withCombatLog(finishIfDefeated(resolved, resolution), seat, 'place-card', resolution);
 }
 
@@ -251,7 +252,7 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
 
   const defender = seat === 'player' ? 'opponent' : 'player';
   const resolution = createEffectResolution(match, catalog, random, preview);
-  const afterPassives = resolveTimedPassives(match, seat, 'end-turn', resolution);
+  const afterPassives = resolveSeatPassives(match, seat, 'end-turn', resolution);
   const skipAttack = match.completedTurns === 0 && match.rules.skipOpeningAttack;
   const completedTurns = match.completedTurns + 1;
   let afterAttack = afterPassives;
@@ -284,7 +285,7 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
     sides: { ...logged.sides, [seat]: { ...logged.sides[seat], focus: BASE_FOCUS } },
   };
   const startResolution = createEffectResolution(incoming, catalog, random, preview);
-  const ready = resolveTimedPassives(incoming, defender, 'start-turn', startResolution);
+  const ready = resolveSeatPassives(incoming, defender, 'start-turn', startResolution);
   return withCombatLog(finishIfDefeated(ready, startResolution), defender, 'start-turn', startResolution);
 }
 

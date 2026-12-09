@@ -3,7 +3,7 @@ import type { MatchSeat, SharedMatch } from '../types/sharedCombat';
 import { createQuickPlayMatch } from './quickPlay';
 import { applyMatchCommand } from './sharedCombat';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
-import { resolveTimedPassives } from './sharedCombatEffects';
+import { resolveSeatPassives } from './sharedCombatEffects';
 import { isSavedMatch } from './sharedCombatPersistence';
 
 const random = () => 0.99;
@@ -21,24 +21,34 @@ function place(match: SharedMatch, definition: string, seat: MatchSeat, column: 
   return applyMatchCommand(active, { type: 'place-card', seat, cardId, position: { row: 0, column } }, catalog, random);
 }
 function endEffects(match: SharedMatch, seat: MatchSeat) {
-  return resolveTimedPassives(match, seat, 'end-turn', { catalog, random, events: [], actionNumber: 1 });
+  return resolveSeatPassives(match, seat, 'end-turn', { catalog, random, events: [], actionNumber: 1 });
 }
 
 describe('new starter runes', () => {
   it('Scorch powers every Fire rune including itself and damages its owner per Fire rune', () => {
     let match = place(setup(), 'scorch', 'player', 0);
+    expect(match.board[0][0]?.power).toBe(1);
     match = place(match, 'cinder', 'player', 1);
     match = endEffects(match, 'player');
-    expect(match.board[0][0]?.power).toBe(1);
+    expect(match.board[0][0]?.power).toBe(2);
     expect(match.board[0][1]?.power).toBe(5);
     expect(match.sides.player.health).toBe(73);
   });
-  it('Frost Nova converts the owner’s Shield into Power at the start of their turn', () => {
-    let match = place(setup(), 'frost-nova', 'player', 0);
-    match = place(match, 'rimeguard', 'player', 1);
-    match = resolveTimedPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
+  it('Frost Nova converts the owner’s current Shield into Power once on cast', () => {
+    let match = place(setup(), 'rimeguard', 'player', 0);
+    match = place(match, 'frost-nova', 'player', 1);
     expect(match.sides.player.shield).toBe(0);
-    expect(match.board[0][0]?.power).toBe(8);
+    expect(match.board[0][1]?.power).toBe(8);
+    match = place(match, 'ice-block', 'player', 2);
+    match = endEffects(match, 'player');
+    const next = resolveSeatPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
+    expect(next.sides.player.shield).toBe(3);
+    expect(next.board[0][1]?.power).toBe(8);
+  });
+  it('Frost Nova can be cast with no Shield', () => {
+    const match = place(setup(), 'frost-nova', 'player', 0);
+    expect(match.board[0][0]?.power).toBe(2);
+    expect(match.sides.player.shield).toBe(0);
   });
   it('Windstorm returns the highest-Power enemy rune on overload', () => {
     let match = place(setup(), 'windstorm', 'player', 0);
@@ -53,15 +63,24 @@ describe('new starter runes', () => {
   it('Supernova gains Power when either side discards', () => {
     let match = place(setup(), 'supernova', 'opponent', 0);
     match = place(match, 'void-blast', 'opponent', 1);
-    expect(match.board[0][0]?.power).toBe(4);
+    expect(match.board[0][0]?.power).toBe(3);
   });
-  it('Regrowth heals when a Life rune is consumed', () => {
+  it('Regrowth heals on its own play and later friendly plays', () => {
     let match = setup();
     match = { ...match, sides: { ...match.sides, opponent: { ...match.sides.opponent, health: 65 } } };
     match = place(match, 'regrowth', 'opponent', 0);
-    match = place(match, 'sprout', 'opponent', 1);
-    match = place(match, 'burn', 'player', 1);
     expect(match.sides.opponent.health).toBe(67);
+    match = place(match, 'cinder', 'player', 1);
+    expect(match.sides.opponent.health).toBe(67);
+    match = place(match, 'void-blast', 'opponent', 2);
+    expect(match.sides.opponent.health).toBe(69);
+    expect(match.combatLog.at(-1)?.events).toEqual([
+      expect.objectContaining({ type: 'card-played', id: expect.any(String) }),
+      expect.objectContaining({ type: 'effect-triggered', trigger: 'friendly-play' }),
+      expect.objectContaining({ type: 'health-healed', seat: 'opponent', amount: 2 }),
+      expect.objectContaining({ type: 'effect-triggered', trigger: 'cast' }),
+      expect.objectContaining({ type: 'cards-discarded' }),
+    ]);
     expect(isSavedMatch(match)).toBe(true);
   });
   it('Shock gives its owner Focus when consumed', () => {
@@ -109,13 +128,18 @@ describe('new starter runes', () => {
     expect(match.sides.opponent.health).toBe(72);
     expect(match.board[0][1]?.power).toBe(3);
   });
-  it('Burn consumes and inherits power, then damages its owner at the start of their turn', () => {
+  it('Burn inherits the consumed Power and damages its owner before attacking', () => {
     let match = place(setup(), 'spark', 'opponent', 0);
     match = place(match, 'burn', 'player', 0);
     expect(match.board[0][0]?.power).toBe(4);
-    expect(endEffects(match, 'player').sides.player.health).toBe(75);
-    const next = resolveTimedPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
-    expect(next.sides.player.health).toBe(71);
+    expect(match.sides.player.health).toBe(75);
+    const ended = applyMatchCommand(match, { type: 'end-turn', seat: 'player' }, catalog, random);
+    expect(ended.sides.player.health).toBe(71);
+    expect(ended.sides.opponent.health).toBe(71);
+    const events = ended.combatLog.find((entry) => entry.action === 'end-turn')?.events;
+    expect(events?.map(({ type }) => type)).toEqual([
+      'effect-triggered', 'self-damage-committed', 'health-damaged', 'attack-committed', 'health-damaged',
+    ]);
   });
   it('Ice Block grants shield at end of turn and Tailwind refunds focus', () => {
     let match = place(setup(), 'ice-block', 'player', 0);
@@ -125,8 +149,8 @@ describe('new starter runes', () => {
     expect(match.sides.player.focus).toBe(9);
   });
   it('Darkness destroys all tied lowest-power runes, including itself when tied', () => {
-    let match = place(setup(), 'cinder', 'player', 0);
-    match = place(match, 'spark', 'opponent', 1);
+    let match = place(setup(), 'rimeguard', 'player', 0);
+    match = place(match, 'sprout', 'opponent', 1);
     match = place(match, 'darkness', 'opponent', 2);
     match = endEffects(match, 'opponent');
     expect(match.board[0].slice(0, 3)).toEqual([null, null, null]);

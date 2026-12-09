@@ -13,9 +13,9 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
-  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained' | 'life-destroyed'>; effect: AutomaticEffect }
+  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained' | 'life-destroyed' | 'friendly-play'>; effect: AutomaticEffect }
     | { trigger: 'discard' | 'shield-gained'; effect: PowerEffect }
-    | { trigger: 'life-destroyed'; effect: { type: 'heal'; amount: number } };
+    | { trigger: 'life-destroyed' | 'friendly-play'; effect: { type: 'heal'; amount: number } };
 }
 
 export interface CardTargetFilter {
@@ -33,7 +33,7 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained' | 'life-destroyed';
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained' | 'life-destroyed' | 'friendly-play';
 type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
 type ShieldEffect = { type: 'grant-shield'; amount: number };

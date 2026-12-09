@@ -1,5 +1,5 @@
-import { BALANCE_ENDPOINT } from '../types/balance';
-import type { BalanceMatch } from '../types/balance';
+import { BALANCE_ENDPOINT, RUNE_POWER_ENDPOINT } from '../types/balance';
+import type { BalanceMatch, RunePowerReport } from '../types/balance';
 import type { SharedMatch } from '../types/sharedCombat';
 import { balanceFingerprint, createBalanceMatch } from './balanceMetrics';
 import { BALANCE_CATALOG_VERSION, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
@@ -65,5 +65,11 @@ export async function loadBalanceMatches(signal: AbortSignal): Promise<BalanceMa
   await flushBalanceRecords();
   const response = await fetch(BALANCE_ENDPOINT, { signal, cache: 'no-store' });
   if (!response.ok) throw new Error(`Balance records returned HTTP ${response.status}`);
+  return response.json();
+}
+
+export async function loadRunePowerReports(signal: AbortSignal): Promise<RunePowerReport[]> {
+  const response = await fetch(RUNE_POWER_ENDPOINT, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error(`Rune power reports returned HTTP ${response.status}`);
   return response.json();
 }

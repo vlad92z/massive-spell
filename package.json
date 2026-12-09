@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "balance:playtest": "node scripts/run-balance.mjs"
+    "balance:playtest": "node scripts/run-balance.mjs",
+    "balance:rune-power": "node scripts/run-balance.mjs --rune-power"
   },
   "dependencies": {
     "framer-motion": "^12.23.24",

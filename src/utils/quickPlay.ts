@@ -1,8 +1,8 @@
-import type { MatchCommand, MatchSeat, SharedMatch } from '../types/sharedCombat';
+import type { CombatCatalog, MatchCommand, MatchSeat, SharedMatch } from '../types/sharedCombat';
 import { createRandomStream } from './adventureSession';
 import type { DisciplineDraft } from './disciplineDraft';
 import { createDisciplineDraft, getDraftOptions, pickDiscipline } from './disciplineDraft';
-import { applyMatchCommand, createSharedMatch } from './sharedCombat';
+import { applyMatchCommand, createSharedMatch, DEFAULT_MATCH_RULES } from './sharedCombat';
 import { randomIndex } from './sharedCombatCards';
 import { createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
 import { chooseTurnSearchCommand } from './sharedCombatTurnSearch';
@@ -22,11 +22,15 @@ const disciplineIds = STARTER_DISCIPLINES.map(({ id }) => id);
 export const QUICK_PLAY_ROSTER = createStarterRoster('Arcane Apprentice', 75);
 const opponentRoster = createStarterRoster('Goblin', 75);
 
-export function createQuickPlayMatch(playerDisciplines: readonly string[], firstSeat: MatchSeat, random: () => number) {
+export const QUICK_PLAY_MATCH_RULES = { ...DEFAULT_MATCH_RULES, timeoutOutcome: 'draw', simultaneousDefeatOutcome: 'draw' } as const;
+
+export function createQuickPlayMatch(
+  playerDisciplines: readonly string[], firstSeat: MatchSeat, random: () => number, matchCatalog: CombatCatalog = catalog,
+) {
   return createSharedMatch({
     player: { roster: QUICK_PLAY_ROSTER, draftedDisciplines: playerDisciplines },
     opponent: { roster: opponentRoster, draftedDisciplines: disciplineIds.filter((id) => !playerDisciplines.includes(id)) },
-  }, catalog, random, { firstSeat, timeoutOutcome: 'draw', simultaneousDefeatOutcome: 'draw' });
+  }, matchCatalog, random, { ...QUICK_PLAY_MATCH_RULES, firstSeat });
 }
 
 export function createQuickPlaySession(seed = Math.floor(Math.random() * 2 ** 32)): QuickPlaySession {

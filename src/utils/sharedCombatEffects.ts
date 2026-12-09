@@ -349,18 +349,19 @@ export function resolveOverloads(match: SharedMatch, removed: readonly QueuedOve
   return current;
 }
 
-export function resolveTimedPassives(
-  match: SharedMatch, seat: MatchSeat, trigger: 'start-turn' | 'end-turn', resolution: EffectResolution,
+export function resolveSeatPassives(
+  match: SharedMatch, seat: MatchSeat, trigger: 'start-turn' | 'end-turn' | 'friendly-play',
+  resolution: EffectResolution, parentEventId?: string,
 ): SharedMatch {
   let current = match;
   match.board.forEach((cells, row) => cells.forEach((cell, column) => {
-    if (getHealthResult(current) || !cell || current.board[row][column]?.cardId !== cell.cardId) return;
+    if (!cell || current.board[row][column]?.cardId !== cell.cardId) return;
     const instance = current.cards[cell.cardId];
     const passive = resolution.catalog.cards[instance.definitionId].passive;
-    if (instance.owner !== seat || passive?.trigger !== trigger) return;
+    if (instance.owner !== seat || passive?.trigger !== trigger || getHealthResult(current)) return;
 
     current = triggerMatchEffect(
-      current, { seat, sourceId: instance.id, origin: { row, column } }, passive.effect, trigger, resolution,
+      current, { seat, sourceId: instance.id, origin: { row, column } }, passive.effect, trigger, resolution, parentEventId,
     );
   }));
   return current;

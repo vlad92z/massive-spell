@@ -165,8 +165,8 @@ describe('plain match turns', () => {
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
     expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health - 4);
-    expect(getBoardPower(secondRound, 'opponent')).toBe(5);
-    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 5);
+    expect(getBoardPower(secondRound, 'opponent')).toBe(11);
+    expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 11);
     expect(secondRound.sides.player.hand).toHaveLength(4);
     expect(secondRound.sides.opponent.drawPile).toHaveLength(9);
     expect(secondRound.sides.player.focus).toBe(5);

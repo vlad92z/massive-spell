@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { BALANCE_ENDPOINT } from '../src/types/balance';
-import { appendBalanceMatches, isBalanceMatch, loadBalanceFile } from './balanceStore';
+import { BALANCE_ENDPOINT, RUNE_POWER_ENDPOINT } from '../src/types/balance';
+import { appendBalanceMatches, isBalanceMatch, loadBalanceFile, loadRunePowerReports } from './balanceStore';
 
 function acceptsLocalRequest(request: IncomingMessage) {
   const host = request.headers.host;
@@ -35,6 +35,13 @@ async function handleBalanceRequest(request: IncomingMessage, response: ServerRe
   response.setHeader('Cache-Control', 'no-store');
   if (!acceptsLocalRequest(request)) {
     response.writeHead(403).end();
+  } else if (request.url === RUNE_POWER_ENDPOINT) {
+    if (request.method !== 'GET') {
+      response.writeHead(405, { Allow: 'GET' }).end();
+      return;
+    }
+    const reports = await loadRunePowerReports(root);
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(reports));
   } else if (request.method === 'GET') {
     const matches = await loadBalanceFile(root);
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(matches));
@@ -57,7 +64,7 @@ export function balancePlugin(): Plugin {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (request.url !== BALANCE_ENDPOINT) return next();
+        if (request.url !== BALANCE_ENDPOINT && request.url !== RUNE_POWER_ENDPOINT) return next();
         void handleBalanceRequest(request, response, server.config.root).catch((error: unknown) => {
           server.config.logger.error(`Unable to access balance records: ${String(error)}`);
           response.writeHead(500).end();
