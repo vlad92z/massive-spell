@@ -4,8 +4,7 @@ Quick Play at `/quick-play` offers New Game and Continue. A new game alternates 
 
 ## Roster and draft
 
-- A character roster contains six Disciplines of five cards each. Frost and Life each have four 3-Power runes that grant 4 Shield on placement. Fire, Wind, Void, and Lightning each have four plain 4-Power, 0-Shield runes.
-- Each Discipline's fifth rune is Shatter, a 0-Power, 0-Shield rune that destroys one other rune on Cast. Either side's runes can be targeted. The active roster has no Consume, Passive, or reward runes.
+- A character roster contains six Disciplines of five distinct runes each. Rune statistics and effects are defined in the shared combat catalogue. The starter roster has no reward runes.
 - In Adventure, each side drafts three Disciplines from its roster before each encounter. A pick locks that Discipline for the other side. The completed draft supplies 15 cards per side. Forced picks reserve their Disciplines and count against the quota. Blocked picks are unavailable to the specified side. Reject encounters and individual picks that prevent a legal completion.
 - Standard Adventure alternates single picks starting with the human. The draft schedule is a list of seats and pick counts. The draft order and the first combat seat can be configured independently. A 2/3/1 schedule meets standard quotas. An alternating 1/2/2/1/1 schedule gives the first seat four picks and fails standard validation. The match engine still requires three Disciplines per seat.
 
@@ -55,7 +54,7 @@ For Discipline comparisons, test the ten complementary splits of the starter ros
 
 Arena's **Balance** view on localhost shows wins and turns to win by the three-Discipline combination. Count the turn on which the match ends, including lethal Casts. Rune attack contribution is its current Power at attack commitment. Average that contribution over placements with complete attack data. Track friendly and enemy Destroy counts and removal counts by cause. Measure Shield absorption and attack damage to Health per side. Shield absorption includes self-damage.
 
-Run `npm run balance:playtest` before changing the catalogue and again after. The runner uses the standard opening rule and runs 20 seeded pairs per split for 400 matches. Both sides use the same opponent policy and 75 starting Health. Timeouts and simultaneous defeats are draws. The terminal match turn and both decks are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version. Controlled playtest results use the current opening rules.
+Run `npm run balance:playtest` before changing the catalogue and again after. The runner uses the standard opening rule and runs 20 seeded pairs per split for 400 matches. Both sides use Quick Play's turn search and 75 starting Health. The search previews sequences of up to three Rune plays, including mandatory targets and the attack, then commits one command at a time. Timeouts and simultaneous defeats are draws. The terminal match turn, both decks, and the AI policy version are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version and lets you select a playtest AI policy. Controlled playtest results use the current opening rules.
 
 ## Focus playtest spec
 

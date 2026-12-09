@@ -32,6 +32,7 @@ export interface BalanceMatch {
   id: string;
   source: 'adventure' | 'playtest';
   catalogVersion: string;
+  policyVersion?: string;
   seed: number | null;
   encounter: string | null;
   rules: MatchRules;

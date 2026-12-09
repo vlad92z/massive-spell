@@ -74,7 +74,7 @@ describe('Quick Play', () => {
         session = advanceQuickPlay(session, chooseSharedOpponentCommand(match, SHARED_COMBAT_CATALOG, 1, 'player'));
       } else {
         session = advanceQuickPlay(session, { type: 'opponent-step' });
-        expect(session.match?.combatLog.at(-1)?.seat).toBe('opponent');
+        expect(session.match?.combatLog[match.combatLog.length]?.seat).toBe('opponent');
       }
       expect(session.match).not.toBe(match);
     }
@@ -85,17 +85,44 @@ describe('Quick Play', () => {
     expect(values.get('necromancer-solo-state')).toBe('separate Adventure save');
   });
 
-  it('lets Shatter target either side and preserves Shield already granted by the destroyed rune', () => {
+  it('plays Frost Blast before Rimeguard after resuming the opponent turn', () => {
+    useStorage();
+    const catalog = SHARED_COMBAT_CATALOG;
+    const opening = createQuickPlayMatch(['fire', 'life', 'void'], 'player', () => 0.99);
+    const match = applyMatchCommand(opening, { type: 'end-turn', seat: 'player' }, catalog, () => 0.99);
+    const cards = Object.values(match.cards).filter(({ owner }) => owner === 'opponent');
+    const frostBlast = cards.find(({ definitionId }) => definitionId === 'frost-blast')!.id;
+    const rimeguard = cards.find(({ definitionId }) => definitionId === 'rimeguard')!.id;
+    const hand = [rimeguard, frostBlast];
+    const drawPile = cards.map(({ id }) => id).filter((id) => !hand.includes(id));
+    saveQuickPlayState({ seed: 42, randomState: 42, draft: null, match: {
+      ...match, sides: { ...match.sides, opponent: { ...match.sides.opponent, hand, drawPile } },
+    } });
+
+    const first = advanceQuickPlay(loadQuickPlayState()!, { type: 'opponent-step' });
+    const second = advanceQuickPlay(first, { type: 'opponent-step' });
+    expect(first.match?.combatLog.at(-1)?.events[0]).toMatchObject({ type: 'card-played', cardId: frostBlast });
+    expect(second.match?.combatLog.at(-1)?.events[0]).toMatchObject({ type: 'card-played', cardId: rimeguard });
+    expect(second.match?.board.flat()).toContainEqual({ cardId: frostBlast, power: 2 });
+    expect(second.randomState).toBe(42);
+  });
+
+  it('lets Lightning Bolt target either side and preserves Shield already granted by the destroyed rune', () => {
     useStorage();
     const catalog = SHARED_COMBAT_CATALOG;
     const random = () => 0.99;
     const ally = { row: 0, column: 0 };
     const enemy = { row: 3, column: 3 };
     const origin = { row: 0, column: 1 };
-    let match = createQuickPlayMatch(['fire', 'life', 'void'], 'player', random);
+    let match = createQuickPlayMatch(['fire', 'life', 'lightning'], 'player', random);
     const cinder = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'cinder')!;
     const rimeguard = match.sides.opponent.hand.find((id) => match.cards[id].definitionId === 'rimeguard')!;
-    const shatter = match.sides.player.hand.find((id) => match.cards[id].definitionId === 'fire-shatter')!;
+    const shatter = Object.values(match.cards).find((card) => card.owner === 'player' && card.definitionId === 'lightning-shatter')!.id;
+    if (!match.sides.player.hand.includes(shatter)) {
+      const swapped = match.sides.player.hand.find((id) => id !== cinder)!;
+      const hand = match.sides.player.hand.filter((id) => id !== swapped);
+      match = { ...match, sides: { ...match.sides, player: { ...match.sides.player, hand: [...hand, shatter], drawPile: match.sides.player.drawPile.map((id) => id === shatter ? swapped : id) } } };
+    }
     expect(match.sides.player.focus).toBe(3);
     match = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position: ally }, catalog, random);
     expect(match.sides.player.focus).toBe(1);
@@ -106,7 +133,7 @@ describe('Quick Play', () => {
     match = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, random);
 
     const cast = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: shatter, position: origin }, catalog, random);
-    expect(cast.board[0][1]).toEqual({ cardId: shatter, power: 0 });
+    expect(cast.board[0][1]).toEqual({ cardId: shatter, power: catalog.cards['lightning-shatter'].power });
     expect(cast.sides.player.focus).toBe(3);
     expect(getPendingTargetPositions(cast, catalog)).toEqual([ally, enemy]);
     const session = { draft: null, match: cast, seed: 42, randomState: 42 };
@@ -117,7 +144,7 @@ describe('Quick Play', () => {
     expect(resolved.pendingTarget).toBeNull();
     expect(resolved.board[3][3]).toBeNull();
     expect(resolved.sides.opponent.discardPile).toContain(rimeguard);
-    expect(resolved.sides.opponent.shield).toBe(4);
+    expect(resolved.sides.opponent.shield).toBe(match.sides.opponent.shield);
     expect(resolved.board[0][0]?.cardId).toBe(cinder);
   });
 });

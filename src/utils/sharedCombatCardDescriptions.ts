@@ -24,7 +24,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   switch (effect.type) {
     case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power${effect.per === 'allied-rune' ? ' per allied rune' : ''}`;
     case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
-    case 'grant-shield': return describeShieldGain(effect.amount);
+    case 'grant-shield': return effect.amount === 'consumed-power' ? "Gain Shield equal to the consumed rune's Power" : describeShieldGain(effect.amount);
     case 'change-focus': {
       const loses = effect.amount < 0;
       const action = effect.target === 'both' ? `Both sides ${loses ? 'lose' : 'gain'}`
@@ -33,8 +33,8 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
       return { action, stat: 'focus', amount: Math.abs(effect.amount) };
     }
     case 'discard-random':
-      return `${effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
-    case 'heal': return effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : effect.target === 'both' ? `Everybody heals ${effect.amount}` : `Heal ${effect.amount} HP`;
+      return `${effect.target === 'both' ? 'Everybody: ' : effect.target === 'opponent' ? 'Foe: ' : ''}Discard ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random`;
+    case 'heal': return effect.amount === 'source-power' ? "Heal equal to this rune's Power" : effect.per === 'allied-rune' ? `Heal ${effect.amount} for every friendly rune` : effect.target === 'both' ? `Everybody heals ${effect.amount}` : `Heal ${effect.amount} HP`;
     case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
     case 'scorch-fire': return 'Fire runes gain 1 Power. Take 1 damage per Fire rune';
     case 'shield-to-power': return 'Lose all your Shield. Gain that much Power';

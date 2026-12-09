@@ -10,6 +10,7 @@ export interface EffectResolution {
   random: () => number;
   events: CombatLogEvent[];
   actionNumber: number;
+  preview?: boolean;
 }
 
 interface QueuedOverload {
@@ -18,6 +19,7 @@ interface QueuedOverload {
 }
 
 export function recordCombatEvent(resolution: EffectResolution, event: CombatLogEvent): string {
+  if (resolution.preview) return 'preview';
   resolution.events.push(event);
   return `${resolution.actionNumber}.${resolution.events.length}`;
 }
@@ -272,7 +274,10 @@ function resolveEffect(
       const changed = changeFocus(match, seat, effect.amount, resolution, parentEventId);
       return effect.target === 'both' ? changeFocus(changed, opponent, effect.amount, resolution, parentEventId) : changed;
     }
-    case 'discard-random': return discardRandom(match, effect.target === 'self' ? seat : opponent, effect.amount, resolution, parentEventId);
+    case 'discard-random': {
+      const first = discardRandom(match, effect.target === 'opponent' ? opponent : seat, effect.amount, resolution, parentEventId);
+      return effect.target === 'both' ? discardRandom(first, opponent, effect.amount, resolution, parentEventId) : first;
+    }
     case 'return': {
       const candidates = getEffectTargets(match, source, effect.filter, resolution.catalog);
       if (candidates.length > 0) {

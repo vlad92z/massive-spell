@@ -4,7 +4,7 @@ import { BALANCE_SEATS, balanceFingerprint, createBalanceMatch, summarizeBalance
 import { createQuickPlayMatch } from './quickPlay';
 import { applyMatchCommand } from './sharedCombat';
 import { BALANCE_CATALOG_VERSION, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
-import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
+import { chooseTurnSearchCommand, TURN_SEARCH_POLICY_VERSION } from './sharedCombatTurnSearch';
 
 export function runBalancePlaytest(pairsPerSplit = 20) {
   const ids = STARTER_DISCIPLINES.map(({ id }) => id);
@@ -22,18 +22,18 @@ export function runBalancePlaytest(pairsPerSplit = 20) {
       for (const firstSeat of BALANCE_SEATS) {
         const random = createRandomStream(seed);
         let match = createQuickPlayMatch(split.player, firstSeat, random.next);
-        const id = `playtest-${BALANCE_CATALOG_VERSION}-${seed}-${balanceFingerprint([split, match.rules, 1])}`;
+        const id = `playtest-${BALANCE_CATALOG_VERSION}-${seed}-${balanceFingerprint([split, match.rules, TURN_SEARCH_POLICY_VERSION])}`;
 
         let commands = 0;
         while (!match.result) {
-          const command = chooseSharedOpponentCommand(match, SHARED_COMBAT_CATALOG, 1, match.activeSeat);
+          const command = chooseTurnSearchCommand(match, SHARED_COMBAT_CATALOG);
           const next = applyMatchCommand(match, command, SHARED_COMBAT_CATALOG, random.next);
           if (next === match || ++commands > 10_000) throw new Error(`Playtest stalled in ${id}`);
           match = next;
         }
 
         const record = createBalanceMatch(match, SHARED_COMBAT_CATALOG, {
-          id, source: 'playtest', catalogVersion: BALANCE_CATALOG_VERSION, seed, encounter: null,
+          id, source: 'playtest', catalogVersion: BALANCE_CATALOG_VERSION, policyVersion: TURN_SEARCH_POLICY_VERSION, seed, encounter: null,
         });
         if (!record) throw new Error(`Playtest finished without a terminal log in ${id}`);
         records.push(record);

@@ -31,6 +31,7 @@ export function isBalanceMatch(value: unknown): value is BalanceMatch {
   if (!isObject(value) || value.format !== BALANCE_FORMAT || typeof value.id !== 'string'
     || !/^[a-z0-9-]{1,120}$/.test(value.id)
     || (value.source !== 'adventure' && value.source !== 'playtest') || typeof value.catalogVersion !== 'string'
+    || (value.policyVersion !== undefined && typeof value.policyVersion !== 'string')
     || (value.seed !== null && (!isInteger(value.seed) || value.seed >= 2 ** 32))
     || (value.encounter !== null && typeof value.encounter !== 'string')
     || !isInteger(value.turns, 1) || typeof value.completeAttackData !== 'boolean'

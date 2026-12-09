@@ -5,6 +5,7 @@ import { BALANCE_SEATS, summarizeBalance } from '../../../utils/balanceMetrics';
 import { loadBalanceMatches, localBalanceAvailable } from '../../../utils/localBalance';
 import { DEFAULT_MATCH_RULES } from '../../../utils/sharedCombat';
 import { BALANCE_CATALOG_VERSION, STARTER_DISCIPLINES } from '../../../utils/sharedCombatCatalog';
+import { TURN_SEARCH_POLICY_VERSION } from '../../../utils/sharedCombatTurnSearch';
 
 const disciplineNames = new Map(STARTER_DISCIPLINES.map(({ id, name }) => [id, name]));
 const selectStyle = 'mt-2 block w-full rounded-sm border border-[#507265] bg-[#152b26] px-3 py-2 text-[#fff8d8]';
@@ -12,6 +13,7 @@ const cellStyle = 'whitespace-nowrap px-3 py-2 text-right';
 const tableStyle = 'w-full text-left text-[11px] leading-relaxed text-[#e0e8d9]';
 const format = (value: number | null) => value === null ? '—' : value.toFixed(1);
 type BalanceResults = ReturnType<typeof summarizeBalance>['disciplines'];
+const legacyPolicy = 'greedy-v1';
 
 function ResultsTable({ title, rows }: { title: string; rows: BalanceResults }) {
   return (
@@ -55,6 +57,7 @@ export function ArenaBalance() {
   const [error, setError] = useState(false);
   const [source, setSource] = useState<BalanceMatch['source']>('playtest');
   const [catalog, setCatalog] = useState(BALANCE_CATALOG_VERSION);
+  const [policy, setPolicy] = useState(TURN_SEARCH_POLICY_VERSION);
   const [seats, setSeats] = useState<'player' | 'opponent' | 'both'>('player');
   const [refresh, setRefresh] = useState(0);
 
@@ -80,7 +83,12 @@ export function ArenaBalance() {
     ))) ?? [];
   const catalogs = [...new Set(sourceMatches.map((match) => match.catalogVersion))];
   const selectedCatalog = catalogs.includes(catalog) ? catalog : catalogs.at(-1) ?? catalog;
-  const selected = sourceMatches.filter((match) => match.catalogVersion === selectedCatalog);
+  const catalogMatches = sourceMatches.filter((match) => match.catalogVersion === selectedCatalog);
+  const policies = [...new Set(catalogMatches.map((match) => match.policyVersion ?? legacyPolicy))];
+  const selectedPolicy = policies.includes(policy) ? policy : policies.at(-1) ?? policy;
+  const selected = source === 'playtest'
+    ? catalogMatches.filter((match) => (match.policyVersion ?? legacyPolicy) === selectedPolicy)
+    : catalogMatches;
   const summary = summarizeBalance(selected, source === 'playtest' || seats === 'both' ? BALANCE_SEATS : [seats]);
   const firstSeatWins = selected.filter((match) => match.result.winner === match.rules.firstSeat).length;
   const timeouts = selected.filter((match) => match.result.reason === 'timeout').length;
@@ -108,6 +116,17 @@ export function ArenaBalance() {
               ))}
             </select>
           </label>
+          {source === 'playtest' && (
+            <label>AI policy
+              <select className={selectStyle} value={selectedPolicy} onChange={(event) => setPolicy(event.target.value)}>
+                {(policies.length ? policies : [policy]).map((version) => (
+                  <option key={version} value={version}>
+                    {version === TURN_SEARCH_POLICY_VERSION ? 'Turn search (v1)' : version === legacyPolicy ? 'Greedy (v1)' : version}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {source === 'adventure' && (
             <label>Side
               <select className={selectStyle} value={seats} onChange={(event) => {

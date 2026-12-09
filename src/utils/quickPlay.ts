@@ -5,7 +5,7 @@ import { createDisciplineDraft, getDraftOptions, pickDiscipline } from './discip
 import { applyMatchCommand, createSharedMatch } from './sharedCombat';
 import { randomIndex } from './sharedCombatCards';
 import { createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
-import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
+import { chooseTurnSearchCommand } from './sharedCombatTurnSearch';
 
 export type QuickPlaySession = {
   seed: number;
@@ -57,7 +57,7 @@ export function advanceQuickPlay(session: QuickPlaySession, action: QuickPlayAct
   if (action.type === 'pick' || action.type === 'start-match' || match.result) return session;
   if (action.type === 'opponent-step' ? match.activeSeat !== 'opponent' : action.seat !== 'player') return session;
 
-  const command = action.type === 'opponent-step' ? chooseSharedOpponentCommand(match, catalog) : action;
+  const command = action.type === 'opponent-step' ? chooseTurnSearchCommand(match, catalog) : action;
   const next = applyMatchCommand(match, command, catalog, random.next);
   return next === match ? session : { ...session, match: next, randomState: random.getState() };
 }

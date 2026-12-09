@@ -38,9 +38,9 @@ type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
 type ShieldEffect = { type: 'grant-shield'; amount: number };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
-type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' };
+type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' | 'both' };
 type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' };
-type ConsumedPowerDamage = { type: 'self-damage'; amount: 'consumed-power' };
+type VariableCast = { type: 'self-damage' | 'grant-shield'; amount: 'consumed-power' } | { type: 'heal'; amount: 'source-power' };
 type SelfDestroyEffect = { type: 'destroy-self' };
 type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
@@ -50,7 +50,7 @@ type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneE
   | { type: 'scorch-fire' } | { type: 'shield-to-power' } | { type: 'return-highest-enemy' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
-export type CastEffect = CombatEffect | ConsumedPowerDamage;
+export type CastEffect = CombatEffect | VariableCast;
 
 export interface CombatCatalog {
   disciplines: readonly Discipline[];

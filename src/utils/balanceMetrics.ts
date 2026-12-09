@@ -16,7 +16,7 @@ export function balanceFingerprint(value: unknown): string {
 export function createBalanceMatch(
   match: SharedMatch,
   catalog: CombatCatalog,
-  identity: Pick<BalanceMatch, 'id' | 'source' | 'catalogVersion' | 'seed' | 'encounter'>,
+  identity: Pick<BalanceMatch, 'id' | 'source' | 'catalogVersion' | 'policyVersion' | 'seed' | 'encounter'>,
 ): BalanceMatch | null {
   const end = match.combatLog.at(-1);
   if (!match.result || !end?.events.some(({ type }) => type === 'match-ended')) return null;

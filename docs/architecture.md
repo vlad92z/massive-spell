@@ -2,7 +2,7 @@
 
 [Shared-board combat](prd-9-shared-board-combat.md) defines the game rules. [Greenwood navigation](prd-7-solo-map-navigation.md) defines the map. This guide identifies the code that implements them.
 
-The main menu opens [Quick Play](../src/routes/QuickPlayScreen.tsx), where New Game starts a draft and Continue loads an unfinished game. [Quick Play setup](../src/utils/quickPlay.ts) alternates Discipline picks against the AI and uses the same match rules and roster as the controlled playtest. Adventure remains available at `/solo`.
+The main menu opens [Quick Play](../src/routes/QuickPlayScreen.tsx), where New Game starts a draft and Continue loads an unfinished game. [Quick Play setup](../src/utils/quickPlay.ts) alternates Discipline picks against the AI and uses the same match rules, roster, and [turn search](../src/utils/sharedCombatTurnSearch.ts) as the controlled playtest. Adventure remains available at `/solo` and uses its encounter tactics.
 
 ## State ownership
 
