@@ -16,7 +16,8 @@ import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { EndTurnControl } from './EndTurnControl';
 import { RuneTargetMessage } from './RuneTargetMessage';
 import { SharedRuneCard } from './SharedRuneCard';
-import { RUNE_FADE_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandArtworkPosition, type HandArtworkPosition } from './combatBoardMotion';
+import { VoidSmoke } from './VoidSmoke';
+import { RUNE_FADE_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds } from './combatBoardMotion';
 import './CombatScene.css';
 import './SharedCombatView.css';
 
@@ -64,16 +65,16 @@ function BoardRune({ card, cell, owner, animation, decorative = false }: {
   );
 }
 
-function artworkFrame({ left, top, width, height }: HandArtworkPosition) {
+function artworkFrame({ left, top, width, height }: HandCardBounds) {
   return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
 }
 
-export function SharedCombatView({ match, dispatch, actions, boardMotion, handArtworkRef, request }: {
+export function SharedCombatView({ match, dispatch, actions, boardMotion, handCardBoundsRef, request }: {
   match: SharedMatch;
   dispatch: (command: MatchCommand) => void;
   actions?: ReactNode;
   boardMotion?: CombatBoardMotion | null;
-  handArtworkRef?: Ref<GetHandArtworkPosition>;
+  handCardBoundsRef?: Ref<GetHandCardBounds>;
   request?: CombatRequestState;
 }) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -120,14 +121,14 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
     statusMessage = 'No eligible target';
   }
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
-  const { attack, placed, origin, landingDelay = 0 } = boardMotion ?? {};
+  const { attack, placed, origin, landingDelay = 0, placementSmoke, handSmoke } = boardMotion ?? {};
   const placedRune = placed ? match.cards[placed.cardId] : undefined;
 
-  useImperativeHandle(handArtworkRef, () => (seat, index) => {
+  useImperativeHandle(handCardBoundsRef, () => (seat, index, part) => {
     const hand = seat === 'player' ? handRef.current : opponentHandRef.current;
-    const selector = seat === 'player' ? '.shared-rune-card__artwork' : '.shared-rune-card--back';
-    const artwork = hand?.children[index]?.querySelector(selector)?.getBoundingClientRect();
-    return artwork?.width && artwork.height ? artwork : undefined;
+    const selector = seat === 'player' && part !== 'card' ? '.shared-rune-card__artwork' : '.shared-rune-card';
+    const bounds = hand?.children[index]?.querySelector(selector)?.getBoundingClientRect();
+    return bounds?.width && bounds.height ? bounds : undefined;
   }, []);
 
   useLayoutEffect(() => {
@@ -269,6 +270,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                   const instance = cell ? match.cards[cell.cardId] : null;
                   const card = instance ? cardDefinitions[instance.definitionId] : null;
                   const removed = boardMotion?.removed.filter(({ position }) => position.row === row && position.column === column);
+                  const placedHere = placed?.position.row === row && placed.position.column === column;
                   const label = card && cell && instance
                     ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power`
                     : 'Empty square';
@@ -287,11 +289,9 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                       onBlur={() => setFocusedPosition(null)}>
                       <div className="combat-board__socket combat-slate-socket">
                         {removed?.map((rune) => {
-                          const delay = placed ? landingDelay + (rune.reason === 'consume' ? 0 : RUNE_FADE_MS)
-                            : attack && rune.index > attack.index ? attack.power.duration : 0;
                           const animation = rune.cardId === placed?.cardId
                             ? `rune-fade-in-out ${2 * RUNE_FADE_MS}ms ease ${landingDelay}ms both`
-                            : `rune-fade-out ${RUNE_FADE_MS}ms ease ${delay}ms both`;
+                            : `rune-fade-out ${RUNE_FADE_MS}ms ease ${rune.delay}ms both`;
                           return <BoardRune key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
                             owner={rune.owner} animation={animation} decorative />;
                         })}
@@ -299,6 +299,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
                           <BoardRune key={cell.cardId} card={card} cell={cell} owner={instance.owner}
                             animation={placed?.cardId === cell.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined} />
                         )}
+                        {placementSmoke && placedHere && <VoidSmoke key={placed.id} delay={landingDelay} />}
+                        {removed?.map((rune) => rune.smoke && <VoidSmoke key={rune.id} delay={rune.delay} />)}
                         {legal && (
                           <button
                             type="button"
@@ -343,6 +345,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handAr
           <CombatRuneArtwork cardId={placedRune.definitionId} owner={placedRune.owner} />
         </div>
       )}
+      {handSmoke?.map(({ cardId, bounds }) => <VoidSmoke key={cardId} bounds={bounds} />)}
     </main>
   );
 }

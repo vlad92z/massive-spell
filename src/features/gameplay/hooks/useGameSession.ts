@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { GameTransition } from '../../../types/combatEngine';
 import type { SharedMatch } from '../../../types/sharedCombat';
 import { getCombatBoardMotion } from '../components/combatBoardMotion';
-import type { CombatBoardMotion, GetHandArtworkPosition } from '../components/combatBoardMotion';
+import type { CombatBoardMotion, GetHandCardBounds } from '../components/combatBoardMotion';
 
 export type CombatRequestStatus = 'idle' | 'pending' | 'failed';
 export interface CombatRequestState {
@@ -26,7 +26,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
   const [boardMotion, setBoardMotion] = useState<CombatBoardMotion | null>(null);
   const [requestStatus, setRequestStatus] = useState<CombatRequestStatus>('idle');
   const current = useRef(initialSession);
-  const handArtworkRef = useRef<GetHandArtworkPosition>(null);
+  const handCardBoundsRef = useRef<GetHandCardBounds>(null);
   const pending = useRef<AbortController | null>(null);
   const failed = useRef<{ action: Action } | null>(null);
 
@@ -39,7 +39,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
     onCommit(previous, next, action);
     if (before !== after) {
       setBoardMotion(before && after && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? getCombatBoardMotion(before, after, handArtworkRef.current ?? undefined) : null);
+        ? getCombatBoardMotion(before, after, handCardBoundsRef.current ?? undefined) : null);
     }
     setSession(next);
   }, [onCommit]);
@@ -95,5 +95,5 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
   }, [act, match, opponentAction, opponentDelay, opponentPaused]);
 
   const request: CombatRequestState = { status: requestStatus, retry };
-  return { session, current, boardMotion, handArtworkRef, request, act, commit };
+  return { session, current, boardMotion, handCardBoundsRef, request, act, commit };
 }

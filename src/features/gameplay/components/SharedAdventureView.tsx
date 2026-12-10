@@ -70,7 +70,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
         queueMicrotask(() => recordAdventureBalance(...args));
       } : undefined,
     }), [combatEngine]);
-  const { session, current, boardMotion, handArtworkRef, request, act, commit } = useGameSession({
+  const { session, current, boardMotion, handCardBoundsRef, request, act, commit } = useGameSession({
     initialSession, advance, onCommit: persistAdventure, opponentAction, opponentDelay: OPPONENT_ACTION_DELAY_MS,
   });
   const { run, draft, match, reward } = session;
@@ -131,7 +131,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
   return (
     <>
       <div className="pixel-screen min-h-dvh" inert={showRules}>
-        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} handArtworkRef={handArtworkRef} request={request}
+        {showingCombat && <SharedCombatView match={match} boardMotion={boardMotion} handCardBoundsRef={handCardBoundsRef} request={request}
           actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView

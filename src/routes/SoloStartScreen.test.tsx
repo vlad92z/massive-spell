@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { SharedRuneCard } from '../features/gameplay/components/SharedRuneCard';
-import { getCombatBoardMotion, RUNE_FADE_MS, RUNE_TRAVEL_MS } from '../features/gameplay/components/combatBoardMotion';
+import { getCombatBoardMotion, RUNE_FADE_MS, RUNE_TRAVEL_MS, VOID_SMOKE_MS } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
@@ -177,7 +177,63 @@ describe('Adventure route', () => {
     expect(renderChange(opponentTurn, pending)).toMatch(/combat-board__flying-artwork"[^>]*><span class="combat-rune-artwork" data-owner="opponent"/);
     expect(getOrigin).toHaveBeenLastCalledWith('opponent', opponentTurn.sides.opponent.hand.indexOf(spark));
     const destroyed = applyMatchCommand(pending, { type: 'select-target', seat: 'opponent', position }, catalog, () => 0);
-    expect(renderChange(pending, destroyed)).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
+    const nonVoidDestruction = renderChange(pending, destroyed);
+    expect(nonVoidDestruction).toContain(`rune-fade-out ${RUNE_FADE_MS}ms ease 0ms both`);
+    expect(nonVoidDestruction).not.toContain('combat-void-smoke');
+  });
+
+  it('puffs at the hand and landing square for a Void play, then at its selected Destroy target', () => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const opening = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'life', 'void'] },
+      opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: ['lightning', 'frost', 'wind'] },
+    }, catalog, () => 0.99, { openingHandSize: 15, handLimit: 15, firstTurnFocus: 5 });
+    const cinder = opening.sides.player.hand.find((id) => opening.cards[id].definitionId === 'cinder')!;
+    const victim = { row: 0, column: 0 };
+    const before = applyMatchCommand(opening, { type: 'place-card', seat: 'player', cardId: cinder, position: victim }, catalog, () => 0);
+    const tendrils = before.sides.player.hand.find((id) => before.cards[id].definitionId === 'void-shatter')!;
+    const pending = applyMatchCommand(before, {
+      type: 'place-card', seat: 'player', cardId: tendrils, position: { row: 0, column: 1 },
+    }, catalog, () => 0);
+    const getHandBounds = vi.fn(() => ({ left: 30, top: 50, width: 70, height: 100 }));
+    const placement = getCombatBoardMotion(before, pending, getHandBounds);
+    const landed = renderToStaticMarkup(<SharedCombatView match={pending} dispatch={() => null} boardMotion={placement} />);
+    expect(getHandBounds).toHaveBeenCalledWith('player', before.sides.player.hand.indexOf(tendrils), 'card');
+    expect(landed).toMatch(/aria-label="Player rune, Void Tendrils, 1 Power"[^]*?combat-void-smoke[^]*?<\/td>/);
+    expect(landed).toContain('data-hand="true" style="left:30px;top:50px;width:70px;height:100px;');
+    expect(landed).not.toContain('combat-board__flying-artwork');
+
+    const after = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position: victim }, catalog, () => 0);
+    const destruction = getCombatBoardMotion(pending, after, getHandBounds);
+    expect(destruction?.removed).toMatchObject([{ cardId: cinder, sourceId: tendrils, position: victim, smoke: true }]);
+    expect(destruction?.duration).toBeGreaterThanOrEqual(VOID_SMOKE_MS);
+    const resolved = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={destruction} />);
+    expect(resolved.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0]).toContain('combat-void-smoke');
+    expect(resolved.match(/class="combat-void-smoke"/g)).toHaveLength(1);
+    expect(renderCombat(after)).not.toContain('combat-void-smoke');
+  });
+
+  it.each(['player', 'opponent'] as const)('uses hand smoke for %s Void plays while keeping hidden discards private', (seat) => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const voidDisciplines = ['void', 'fire', 'life'];
+    const otherDisciplines = ['lightning', 'frost', 'wind'];
+    const before = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: seat === 'player' ? voidDisciplines : otherDisciplines },
+      opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: seat === 'opponent' ? voidDisciplines : otherDisciplines },
+    }, catalog, () => 0.99, { firstSeat: seat, openingHandSize: 15, handLimit: 15 });
+    const { hand } = before.sides[seat];
+    const darkMatter = hand.find((id) => before.cards[id].definitionId === 'void-blast')!;
+    const shadowbolt = hand.find((id) => before.cards[id].definitionId === 'void-shard')!;
+    const remainingHand = hand.filter((id) => id !== darkMatter);
+    const random = () => (remainingHand.indexOf(shadowbolt) + 0.5) / remainingHand.length;
+    const after = applyMatchCommand(before, {
+      type: 'place-card', seat, cardId: darkMatter, position: { row: 0, column: 0 },
+    }, catalog, random);
+    expect(after.sides[seat].discardPile).toContain(shadowbolt);
+    const getHandBounds = vi.fn(() => ({ left: 30, top: 50, width: 70, height: 100 }));
+    const motion = getCombatBoardMotion(before, after, getHandBounds);
+    expect(motion?.handSmoke.map(({ cardId }) => cardId)).toEqual(seat === 'player' ? [darkMatter, shadowbolt] : [darkMatter]);
+    expect(getHandBounds).toHaveBeenCalledWith(seat, hand.indexOf(darkMatter), 'card');
   });
 
   it('spends the committed Power against Shield before Health during attack playback', () => {

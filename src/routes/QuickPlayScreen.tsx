@@ -73,7 +73,7 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
 }) {
   const advance = useCallback((session: QuickPlaySession, action: QuickPlayAction, signal: AbortSignal) =>
     advanceQuickPlay(session, action, combatEngine, signal), [combatEngine]);
-  const { session, boardMotion, handArtworkRef, request, act, commit } = useGameSession({
+  const { session, boardMotion, handCardBoundsRef, request, act, commit } = useGameSession({
     initialSession, advance, onCommit: persistQuickPlay, opponentAction, opponentDelay: OPPONENT_ACTION_DELAY_MS, waitForMotion: true,
   });
   const { draft, match } = session;
@@ -89,7 +89,7 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
     onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />;
 
   return (
-    <SharedCombatView match={match} boardMotion={boardMotion} handArtworkRef={handArtworkRef} request={request} dispatch={act} actions={(
+    <SharedCombatView match={match} boardMotion={boardMotion} handCardBoundsRef={handCardBoundsRef} request={request} dispatch={act} actions={(
       <>
         {exit}
         {finished && <button ref={playAgain} type="button" onClick={() => {
