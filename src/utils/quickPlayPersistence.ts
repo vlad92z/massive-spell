@@ -2,10 +2,10 @@ import type { DisciplineDraft } from './disciplineDraft';
 import { STANDARD_DRAFT_RULES } from './disciplineDraft';
 import type { QuickPlaySession } from './quickPlay';
 import { STARTER_DISCIPLINES } from './sharedCombatCatalog';
-import { isInteger, isRecord, isSavedDraft, isSavedMatch } from './sharedCombatPersistence';
+import { isInteger, isRecord, isSavedDraft, isSavedMatch, migrateMatchShield } from './sharedCombatPersistence';
 
 const storageKey = 'massive-spell-quick-play';
-const version = 1;
+const version = 2;
 
 function isQuickPlayDraft(value: unknown): value is DisciplineDraft {
   if (!isSavedDraft(value)) return false;
@@ -35,7 +35,9 @@ export function loadQuickPlayState(): QuickPlaySession | null {
     const raw = window.localStorage.getItem(storageKey);
     if (raw === null) return null;
     const payload: unknown = JSON.parse(raw);
-    return isRecord(payload) && payload.version === version && isQuickPlaySession(payload.state) ? payload.state : null;
+    if (!isRecord(payload) || (payload.version !== 1 && payload.version !== version)) return null;
+    const state = payload.version === 1 ? migrateMatchShield(payload.state, true) : payload.state;
+    return isQuickPlaySession(state) ? state : null;
   } catch {
     return null;
   }

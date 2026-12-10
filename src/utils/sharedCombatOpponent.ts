@@ -3,7 +3,7 @@ import { canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions
 
 function targetValue(match: SharedMatch, { row, column }: BoardPosition): number {
   const cell = match.board[row][column];
-  return cell ? cell.power * 2 : 0;
+  return cell ? cell.power * 2 + cell.shield : 0;
 }
 
 function placementValue(match: SharedMatch, cardId: string, position: BoardPosition, catalog: CombatCatalog, tactics: number): number {

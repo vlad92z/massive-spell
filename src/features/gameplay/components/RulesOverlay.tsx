@@ -29,11 +29,11 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-lg">Play Runes</h3>
-            <p>Play a rune on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power. You immediately gain any Shield shown on the rune. Cast resolves on play. Choose mandatory targets when prompted. Destroy and Consume send runes to discard and trigger Overload.</p>
+            <p>Play a rune on an open square on the shared board, or use Consume to replace an eligible rune and absorb its Power and Shield. Your total Shield is the sum of Shield on your runes. Cast resolves on play. Choose mandatory targets when prompted. Destroy and Consume send runes to discard and trigger Overload.</p>
           </section>
           <section>
             <h3 className="text-lg">End Your Turn</h3>
-            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy, starting on the opening turn. Damage spends the defender's Shield first and hits Health with any excess. Damage leaves runes on the board. After your attack, your own Focus resets to {BASE_FOCUS}.</p>
+            <p>End-of-turn Passives resolve first. Your total board Power then attacks the enemy, starting on the opening turn. The defender's total Shield blocks that much attack damage each turn. Any excess hits Health. Shield stays on the runes, and self-damage hits Health directly. After your attack, your own Focus resets to {BASE_FOCUS}.</p>
           </section>
           <section>
             <h3 className="text-lg">Win and Upgrade</h3>

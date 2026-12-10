@@ -22,9 +22,17 @@ function describeShieldGain(amount: number): CombatEffectDescription {
 
 function describeEffect(effect: CastEffect): CombatEffectDescription {
   switch (effect.type) {
-    case 'gain-power': return `${effect.amount < 0 ? 'Lose' : 'Gain'} ${Math.abs(effect.amount)} Power${effect.per === 'allied-rune' ? ' per allied rune' : ''}`;
+    case 'gain-power': {
+      const action = effect.amount < 0 ? 'Lose' : 'Gain';
+      const count = effect.per === 'shielded-rune' ? ' for every rune with Shield'
+        : effect.per === 'allied-rune' ? ' per allied rune' : '';
+      return `${action} ${Math.abs(effect.amount)} Power${count}`;
+    }
     case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
-    case 'grant-shield': return effect.amount === 'consumed-power' ? "Gain Shield equal to the consumed rune's Power" : describeShieldGain(effect.amount);
+    case 'grant-shield':
+      if ('filter' in effect && effect.filter) return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Shield`;
+      if ('per' in effect && effect.per === 'shielded-rune') return `Gain ${effect.amount} Shield for every rune with Shield`;
+      return effect.amount === 'consumed-power' ? "Gain Shield equal to the consumed rune's Power" : describeShieldGain(effect.amount);
     case 'change-focus': {
       const loses = effect.amount < 0;
       const action = effect.target === 'both' ? `Both sides ${loses ? 'lose' : 'gain'}`
@@ -37,9 +45,8 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'heal': return effect.amount === 'source-power' ? "Gain Health equal to this rune's Power" : effect.per === 'allied-rune' ? `Gain ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody gains ${effect.amount} Health` : `Gain ${effect.amount} Health`;
     case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
     case 'scorch-fire': return 'Fire runes gain 1 Power. Take 1 damage per Fire rune';
-    case 'shield-to-power': return 'Lose all Shield. Gain that much Power';
     case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
-    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take its Power as damage' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
+    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take damage equal to its Power' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
     case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
     case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
@@ -57,11 +64,10 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shield-gained': 'When you gain Shield', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shielded-play': 'When a rune with Shield is played', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
 
-export function describeSharedCombatEffects({ consume, shield, cast, passive }: CombatCardDefinition) {
+export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];
-  if (shield > 0) castEffects.push(describeShieldGain(shield));
   if (cast) castEffects.push(describeEffect(cast));
 
   return {
@@ -80,7 +86,7 @@ function formatEffect(effect: CombatEffectDescription) {
 
 export function describeSharedCombatCard(card: CombatCardDefinition): string {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
-  const lines = [`${card.power} Power`];
+  const lines = [`${card.power} Power · ${card.shield} Shield`];
   if (consume) lines.push(`Consume ${consume}`);
   lines.push(...castEffects.map(formatEffect));
   if (passive) lines.push(`${passive.trigger}: ${formatEffect(passive.text)}`);

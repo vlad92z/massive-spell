@@ -2,12 +2,12 @@ import type { AdventureSession } from './adventureSession';
 import type { CharacterRoster, CombatCatalog } from '../types/sharedCombat';
 import { getRewardReplacements } from './adventureSession';
 import { MONSTER_CATALOG } from './monsterCatalog';
-import { isIdList, isInteger, isRecord, isSavedDraft, isSavedMatch } from './sharedCombatPersistence';
+import { isIdList, isInteger, isRecord, isSavedDraft, isSavedMatch, migrateMatchShield } from './sharedCombatPersistence';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 
 const SOLO_STATE_KEY = 'necromancer-solo-state';
 const SOLO_BEST_KEY = 'massive-spell-adventure-best';
-export const SOLO_STATE_VERSION = 46;
+export const SOLO_STATE_VERSION = 47;
 
 const disciplines = new Set(catalog.disciplines.map(({ id }) => id));
 const locations = ['start', 'A', 'B', 'C', 'D'];
@@ -134,48 +134,16 @@ function replaceRetiredRunes(state: unknown): unknown {
   };
 }
 
-function poolLegacyShields(state: unknown): unknown {
-  if (!isRecord(state) || !isRecord(state.match)) return state;
-  const { match } = state;
-  if (!isRecord(match.sides) || !isRecord(match.cards) || !Array.isArray(match.board)) return state;
-  const { player, opponent } = match.sides;
-  if (!isRecord(player) || !isRecord(opponent)) return state;
-
-  const totals = { player: 0, opponent: 0 };
-  const board: unknown[][] = [];
-  for (const row of match.board) {
-    if (!Array.isArray(row)) return state;
-    const cells: unknown[] = [];
-    for (const cell of row) {
-      if (cell === null) {
-        cells.push(null);
-        continue;
-      }
-      if (!isRecord(cell) || typeof cell.cardId !== 'string') return state;
-      const instance = match.cards[cell.cardId];
-      const { shield = 0, ...placed } = cell;
-      if (!isRecord(instance) || (instance.owner !== 'player' && instance.owner !== 'opponent') || !isInteger(shield)) return state;
-      totals[instance.owner] += shield;
-      cells.push(placed);
-    }
-    board.push(cells);
-  }
-
-  return { ...state, match: { ...match, board, sides: {
-    player: { ...player, shield: totals.player }, opponent: { ...opponent, shield: totals.opponent },
-  } } };
-}
-
 export function loadSoloState(): AdventureSession | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(SOLO_STATE_KEY);
     if (!raw) return null;
     const payload: unknown = JSON.parse(raw);
-    if (isRecord(payload) && (payload.version === SOLO_STATE_VERSION || payload.version === 45 || payload.version === 44 || payload.version === 43)) {
+    if (isRecord(payload) && (payload.version === SOLO_STATE_VERSION || payload.version === 46 || payload.version === 45 || payload.version === 44 || payload.version === 43)) {
       const withFocus = payload.version === 43 ? addFocusToSchema43(payload.state) : payload.state;
       const withCurrentRunes = payload.version === 43 || payload.version === 44 ? replaceRetiredRunes(withFocus) : withFocus;
-      const state = payload.version === SOLO_STATE_VERSION ? withCurrentRunes : poolLegacyShields(withCurrentRunes);
+      const state = payload.version === SOLO_STATE_VERSION ? withCurrentRunes : migrateMatchShield(withCurrentRunes, payload.version === 46);
       if (isSession(state)) return state;
     }
   } catch {

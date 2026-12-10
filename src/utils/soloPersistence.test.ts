@@ -38,7 +38,7 @@ function pendingScorchFromOldCatalogue() {
   const target = opponent.hand[0];
   const hand = player.hand.includes(scorch) ? player.hand : [scorch, ...player.hand.slice(1)];
   const drawPile = player.drawPile.map((id) => id === scorch ? player.hand[0] : id);
-  const board: ((PlacedCard & { shield?: number }) | null)[][] = match.board.map((row) => [...row]);
+  const board: (PlacedCard | null)[][] = match.board.map((row) => [...row]);
   board[0][0] = { cardId: target, power: 1, shield: 2 };
   const staged = { ...match, board, rules: { ...match.rules, firstTurnFocus: undefined, skipOpeningAttack: true },
     cards: { ...match.cards, [scorch]: { ...match.cards[scorch], definitionId: 'scorch' } }, sides: {
@@ -105,14 +105,13 @@ describe('Adventure save and resume', () => {
     const restored = loadSoloState()!;
     const source = pending.match!.pendingTarget!.sourceId;
     expect(restored.match?.cards[source].definitionId).toBe('cinder');
-    expect(restored.match?.sides.opponent.shield).toBe(2);
+    expect(restored.match?.board[0][0]?.shield).toBe(2);
     expect(advanceAdventure(restored, { type: 'combat', command: { type: 'end-turn', seat: 'player' } })).toBe(restored);
     expect(advanceAdventure(restored, { type: 'combat', command: { type: 'draw-card', seat: 'player' } })).toBe(restored);
     const selected = chooseTarget(restored);
     expect(selected).not.toBe(restored);
     expect(selected.match?.board[0][0]).toBeNull();
     expect(selected.match?.board[0][1]?.power).toBe(2);
-    expect(selected.match?.sides.opponent.shield).toBe(2);
     const next = { type: 'combat', command: { type: 'end-turn', seat: 'player' } } as const;
     const ended = advanceAdventure(reload(selected), next);
     expect(ended).toEqual(advanceAdventure(selected, next));
@@ -130,10 +129,10 @@ describe('Adventure save and resume', () => {
     const resumed = loadSoloState()!;
     const source = pending.match!.pendingTarget!.sourceId;
     expect(resumed.match?.cards[source].definitionId).toBe('cinder');
-    expect(resumed.match?.board[0][0]).toEqual({ cardId: pending.match?.board[0][0]?.cardId, power: 1 });
+    expect(resumed.match?.board[0][0]).toEqual({ cardId: pending.match?.board[0][0]?.cardId, power: 1, shield: 2 });
     expect(resumed.match?.board[0][1]).toEqual(pending.match?.board[0][1]);
     expect(resumed.match?.sides).toEqual({
-      player: { ...pending.match!.sides.player, focus: 5 }, opponent: { ...pending.match!.sides.opponent, focus: 5, shield: 2 },
+      player: { ...pending.match!.sides.player, focus: 5 }, opponent: { ...pending.match!.sides.opponent, focus: 5 },
     });
     expect(resumed.match?.combatLog).toEqual(pending.match?.combatLog);
     expect(resumed.randomState).toBe(pending.randomState);
@@ -155,7 +154,7 @@ describe('Adventure save and resume', () => {
     const owner = match.sides[unmake.owner];
     const playerCards = [...player.hand, ...player.drawPile].filter((id) => id !== unmake.id);
     const board = match.board.map((row) => [...row]);
-    board[0][0] = { cardId: unmake.id, power: 1 };
+    board[0][0] = { cardId: unmake.id, power: 1, shield: 0 };
     const ready = { ...match, board, cards: { ...match.cards, [unmake.id]: { ...unmake, definitionId: 'unmake' } }, sides: { ...match.sides,
       [unmake.owner]: { ...owner, hand: owner.hand.filter((id) => id !== unmake.id), drawPile: owner.drawPile.filter((id) => id !== unmake.id) },
       player: { ...player, hand: playerCards.slice(0, match.rules.handLimit), drawPile: playerCards.slice(match.rules.handLimit) },
@@ -201,7 +200,7 @@ describe('Adventure save and resume', () => {
     const match = session.match!;
     const [attacker, ...hand] = match.sides.player.hand;
     const board = match.board.map((row) => [...row]);
-    board[0][0] = { cardId: attacker, power: 4 };
+    board[0][0] = { cardId: attacker, power: 4, shield: 0 };
     const staged = { ...match, completedTurns: 2, board, sides: { ...match.sides,
       player: { ...match.sides.player, hand }, opponent: { ...match.sides.opponent, health: 1 },
     } };

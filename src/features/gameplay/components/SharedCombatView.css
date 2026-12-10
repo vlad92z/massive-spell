@@ -169,20 +169,25 @@
 }
 
 .combat-board__rune-stats {
+  display: flex;
   --badge-size: clamp(0.625rem, var(--slot-size) * 0.25, 1.85rem);
   position: absolute;
   top: 0;
   left: 0;
 }
 
-.combat-board__rune-stats .combat-stat-badge--power {
+.combat-board__rune-stats .combat-stat-badge {
   box-sizing: border-box;
   height: var(--badge-size);
   border: 0 solid var(--rune-rim);
   border-right-width: var(--rune-border-width);
   border-bottom-width: var(--rune-border-width);
-  border-radius: 0 0 var(--rune-corner-radius) 0;
+  border-radius: 0;
   box-shadow: inset 0 -2px 4px #100c1580;
+}
+
+.combat-board__rune-stats .combat-stat-badge:last-child {
+  border-bottom-right-radius: var(--rune-corner-radius);
 }
 
 .combat-board__target {

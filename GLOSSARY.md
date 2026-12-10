@@ -19,7 +19,7 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 | Term | Meaning |
 | --- | --- |
 | Rune | A playable card. A card definition supplies base stats and effects. An instance has its own ID, so a deck can contain several copies of a definition. |
-| Shared Board | The single grid where both sides place cards. A board cell holds a card instance and its current Power. |
+| Shared Board | The single grid where both sides place cards. A board cell holds a card instance and its current Power and Shield. |
 | Health | A side's remaining life. A side at zero Health after the current effect chain is defeated. |
 | Focus | A side's spendable budget for drawing cards and playing **Runes**. Card effects can change it during either side's **Turn**. |
 | Draw Pile | Cards still available to draw. An attempt to draw from an empty pile shuffles in that side's discard. |
@@ -27,7 +27,7 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 | Turn | One side's opportunity to act, from its start-of-turn steps through its attack. A round is one Turn per side. |
 | Power | A board stat on each placed **Rune**. A side's Power is the sum of its runes' Power on the **Shared Board**. |
 | Committed Damage | Damage fixed before subtracting Shield and Health. |
-| Shield | A player stat that absorbs damage before Health. Playing a rune adds its printed Shield to its owner's pool. |
+| Shield | A board stat on each placed **Rune**. A side's total Shield blocks that much damage from each opposing attack. |
 | Pending target | A mandatory target decision left by a Cast. The match can save and resume while waiting for it. |
 | Combat Log | Public events recording commands, effects, damage, and removals. Draw and discard entries report counts. |
 
@@ -35,7 +35,7 @@ Terms used in shared-board Adventure. See the [combat PRD](docs/prd-9-shared-boa
 
 | Term | Meaning |
 | --- | --- |
-| Consume | Placement that replaces an eligible **Rune**. The new **Rune** adds the replaced rune’s current **Power** to its own and grants its printed **Shield** to its owner. |
+| Consume | Placement that replaces an eligible **Rune**. The new **Rune** adds the replaced rune’s current **Power** and **Shield** to its own. |
 | Cast | An effect that triggers when a rune is played and survives any Overload caused by its Consume. |
 | Passive | An effect with a defined trigger such as start of turn, end of turn, discard, or Overload. |
 | Discard | Move a rune from hand to discard as an effect. A paid Draw into a full hand also counts as a discard. |

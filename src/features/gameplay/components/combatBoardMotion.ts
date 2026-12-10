@@ -49,31 +49,27 @@ function getAttackMotion(before: SharedMatch, events: CombatEvents) {
 
   const { defender, power } = attack;
   const attacker: MatchSeat = defender === 'player' ? 'opponent' : 'player';
-  let { health, shield } = before.sides[defender];
+  let { health } = before.sides[defender];
   for (const event of events.slice(0, attackIndex)) {
     if (event.type === 'health-healed' && event.seat === defender) health = event.healthLeft;
     if (event.type === 'health-damaged' && event.defender === defender) health = event.healthLeft;
-    if (event.type === 'shield-granted' && 'seat' in event && event.seat === defender) shield = event.shield;
-    if (event.type === 'shield-absorbed' && 'defender' in event && event.defender === defender) shield = event.shieldLeft;
   }
 
-  let shieldDamage = 0;
+  let blockedDamage = 0;
   let healthAfterHit = health;
   for (const event of events.slice(attackIndex + 1)) {
     if (event.parentEventId !== attack.id) continue;
-    if (event.type === 'shield-absorbed') shieldDamage += event.amount;
+    if (event.type === 'shield-blocked') blockedDamage += event.amount;
     if (event.type === 'health-damaged') healthAfterHit = event.healthLeft;
   }
-  const shieldDuration = ATTACK_DAMAGE_MS * shieldDamage / power;
+  const shieldDuration = ATTACK_DAMAGE_MS * blockedDamage / power;
   const powerMotion: CounterMotion = { from: power, to: 0, delay: 0, duration: ATTACK_DAMAGE_MS };
-  const shieldMotion: CounterMotion = { from: shield, to: shield - shieldDamage, delay: 0, duration: shieldDuration };
   const healthMotion: CounterMotion = { from: health, to: healthAfterHit, delay: shieldDuration, duration: ATTACK_DAMAGE_MS - shieldDuration };
   return {
     attacker,
     defender,
     index: attackIndex,
     power: powerMotion,
-    shield: shieldMotion,
     health: healthMotion,
   };
 }
@@ -120,9 +116,8 @@ function getFireFlares(
 function getRunePulses(match: SharedMatch, events: CombatEvents, placed: PlayEvent | undefined, effectDelay: EffectDelay) {
   const pulses = new Map<string, RunePulse & { cardId: string }>();
   events.forEach((event, index) => {
-    // Printed Shield is granted directly by the play. Casts and Passives log their own triggers.
-    const trigger = event.type === 'effect-triggered' ? event
-      : event.type === 'shield-granted' && placed && event.parentEventId === placed.id ? placed : undefined;
+    const trigger = event.type === 'effect-triggered' || (event.type === 'card-played'
+      && getCardDefinition(match, event.cardId)?.shield) ? event : undefined;
     if (!trigger) return;
     const definition = getCardDefinition(match, trigger.cardId);
     let tone: RunePulse['tone'];
@@ -141,15 +136,19 @@ function getRunePulses(match: SharedMatch, events: CombatEvents, placed: PlayEve
 
 function getRuneReturns(before: SharedMatch, after: SharedMatch, events: CombatEvents, placed: PlayEvent | undefined, effectDelay: EffectDelay) {
   const updatedPower = new Map<string, number>();
+  const updatedShield = new Map<string, number>();
   return events.flatMap((event, index) => {
     if (event.type === 'power-changed') updatedPower.set(event.cardId, event.power);
+    if (event.type === 'shield-granted' && 'cardId' in event) updatedShield.set(event.cardId, event.shield);
     if (event.type !== 'card-returned') return [];
     const { row, column } = event.position;
     const previous = before.board[row]?.[column];
     const power = updatedPower.get(event.cardId) ?? (previous?.cardId === event.cardId
       ? previous.power : getCardDefinition(after, event.cardId)?.power ?? 0);
     const delay = effectDelay(index) + (placed ? RUNE_FADE_MS : 0);
-    return [{ ...event, power, delay }];
+    const shield = updatedShield.get(event.cardId) ?? (previous?.cardId === event.cardId
+      ? previous.shield : getCardDefinition(after, event.cardId)?.shield ?? 0);
+    return [{ ...event, power, shield, delay }];
   });
 }
 
@@ -212,7 +211,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
         lightningArrivals.set(event.id, delay);
       }
     }
-    return [{ ...event, delay, smoke }];
+    return [{ ...event, shield: event.shield ?? 0, delay, smoke }];
   });
   const fireFlares = getFireFlares(after, events, effectDelay, eventsById, positions);
   const runePulses = getRunePulses(after, events, placed, effectDelay);

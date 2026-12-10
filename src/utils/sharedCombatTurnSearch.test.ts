@@ -15,7 +15,9 @@ function arrangeTurn(handDefinitions: string[], boardDefinitions: string[] = [],
   const hand = handDefinitions.map((definition) => ids[definition]);
   const board = initial.board.map((row, index) => index === 0 ? row.map((_, column) => {
     const cardId = ids[boardDefinitions[column]];
-    return cardId ? { cardId, power: catalog.cards[initial.cards[cardId].definitionId].power } : null;
+    if (!cardId) return null;
+    const { power, shield } = catalog.cards[initial.cards[cardId].definitionId];
+    return { cardId, power, shield };
   }) : row);
 
   const match: SharedMatch = { ...initial, board, sides: {

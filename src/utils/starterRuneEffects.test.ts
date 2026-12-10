@@ -34,21 +34,20 @@ describe('new starter runes', () => {
     expect(match.board[0][1]?.power).toBe(5);
     expect(match.sides.player.health).toBe(73);
   });
-  it('Frost Nova converts the owner’s current Shield into Power once on cast', () => {
+  it('Frost Nova counts each shielded rune on both sides once on cast', () => {
     let match = place(setup(), 'rimeguard', 'player', 0);
-    match = place(match, 'frost-nova', 'player', 1);
-    expect(match.sides.player.shield).toBe(0);
-    expect(match.board[0][1]?.power).toBe(8);
-    match = place(match, 'ice-block', 'player', 2);
+    match = place(match, 'sprout', 'opponent', 1);
+    match = place(match, 'frost-nova', 'player', 2);
+    expect(match.board[0][0]).toMatchObject({ power: 2, shield: 2 });
+    expect(match.board[0][1]?.shield).toBe(6);
+    expect(match.board[0][2]).toMatchObject({ power: 3, shield: 2 });
+    match = place(match, 'ice-block', 'player', 3);
     match = endEffects(match, 'player');
-    const next = resolveSeatPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
-    expect(next.sides.player.shield).toBe(3);
-    expect(next.board[0][1]?.power).toBe(8);
+    expect(match.board[0][2]).toMatchObject({ power: 3, shield: 3 });
   });
   it('Frost Nova can be cast with no Shield', () => {
     const match = place(setup(), 'frost-nova', 'player', 0);
-    expect(match.board[0][0]?.power).toBe(2);
-    expect(match.sides.player.shield).toBe(0);
+    expect(match.board[0][0]).toMatchObject({ power: 3, shield: 0 });
   });
   it('Windstorm returns the highest-Power enemy rune on overload', () => {
     let match = place(setup(), 'windstorm', 'player', 0);
@@ -87,7 +86,7 @@ describe('new starter runes', () => {
     let match = place(setup(), 'shock', 'opponent', 0);
     const focus = match.sides.opponent.focus;
     match = place(match, 'burn', 'player', 0);
-    expect(match.sides.opponent.focus).toBe(focus + 1);
+    expect(match.sides.opponent.focus).toBe(focus + 2);
   });
   it('Pyre counts friendly runes once on cast, including itself, and takes the same damage', () => {
     let match = place(setup(), 'cinder', 'player', 0);
@@ -97,12 +96,12 @@ describe('new starter runes', () => {
     match = place(match, 'gust', 'player', 2);
     expect(match.board[0][1]?.power).toBe(2);
   });
-  it('Frost Blast gains one Power per owner Shield gain and persists its combat log', () => {
+  it('Ice Gorge gains Power for shielded plays from either side and persists its combat log', () => {
     let match = place(setup(), 'frost-blast', 'player', 0);
     match = place(match, 'sprout', 'opponent', 1);
-    expect(match.board[0][0]?.power).toBe(3);
-    match = place(match, 'rimeguard', 'player', 2);
     expect(match.board[0][0]?.power).toBe(4);
+    match = place(match, 'rimeguard', 'player', 2);
+    expect(match.board[0][0]?.power).toBe(5);
     match = place(match, 'ice-block', 'player', 3);
     match = endEffects(match, 'player');
     expect(match.board[0][0]?.power).toBe(5);
@@ -116,7 +115,7 @@ describe('new starter runes', () => {
   it('Void Blast discards one random rune from its owner’s hand', () => {
     const match = place(setup(), 'void-blast', 'opponent', 0);
     expect(match.sides.opponent.discardPile).toHaveLength(1);
-    expect(match.board[0][0]?.power).toBe(6);
+    expect(match.board[0][0]?.power).toBe(5);
   });
   it('Healing Rain heals both players and Charge gains Power at end of turn', () => {
     let match = setup();
@@ -129,31 +128,33 @@ describe('new starter runes', () => {
     expect(match.board[0][1]?.power).toBe(3);
   });
   it('Burn inherits the consumed Power and damages its owner before attacking', () => {
-    let match = place(setup(), 'spark', 'opponent', 0);
+    let match = place(setup(), 'sprout', 'opponent', 0);
     match = place(match, 'burn', 'player', 0);
-    expect(match.board[0][0]?.power).toBe(4);
-    expect(match.sides.player.health).toBe(75);
+    expect(match.board[0][0]).toMatchObject({ power: 3, shield: 6 });
+    expect(match.sides.player.health).toBe(72);
     const ended = applyMatchCommand(match, { type: 'end-turn', seat: 'player' }, catalog, random);
-    expect(ended.sides.player.health).toBe(71);
-    expect(ended.sides.opponent.health).toBe(71);
+    expect(ended.sides.player.health).toBe(69);
+    expect(ended.sides.opponent.health).toBe(72);
     const events = ended.combatLog.find((entry) => entry.action === 'end-turn')?.events;
     expect(events?.map(({ type }) => type)).toEqual([
       'effect-triggered', 'self-damage-committed', 'health-damaged', 'attack-committed', 'health-damaged',
     ]);
   });
-  it('Ice Block grants shield at end of turn and Tailwind refunds focus', () => {
+  it('Frost Armor grants one Shield to every Frost rune, including itself, at End Turn', () => {
     let match = place(setup(), 'ice-block', 'player', 0);
-    match = endEffects(match, 'player');
-    expect(match.sides.player.shield).toBe(3);
-    match = place(match, 'tailwind', 'player', 1);
+    match = place(match, 'rimeguard', 'player', 1);
+    match = place(match, 'tailwind', 'player', 2);
     expect(match.sides.player.focus).toBe(8);
+    match = place(match, 'sprout', 'opponent', 3);
+    match = endEffects(match, 'player');
+    expect(match.board[0].map((cell) => cell?.shield)).toEqual([1, 3, 0, 6]);
   });
   it('Darkness destroys all tied lowest-power runes, including itself when tied', () => {
-    let match = place(setup(), 'rimeguard', 'player', 0);
-    match = place(match, 'sprout', 'opponent', 1);
+    let match = place(setup(), 'restore', 'player', 0);
+    match = place(match, 'spark', 'opponent', 1);
     match = place(match, 'darkness', 'opponent', 2);
     match = endEffects(match, 'opponent');
-    expect(match.board[0].slice(0, 3)).toEqual([null, null, null]);
+    expect(match.board[0].slice(0, 3)).toEqual([null, expect.objectContaining({ power: 4 }), null]);
   });
   it('Restore counts itself and other friendly runes but not enemy runes', () => {
     let match = place(setup(), 'spark', 'opponent', 0);

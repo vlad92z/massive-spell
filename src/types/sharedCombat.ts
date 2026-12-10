@@ -13,8 +13,8 @@ export interface CombatCardDefinition {
   shield: number;
   consume?: CardTargetFilter;
   cast?: CastEffect;
-  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shield-gained' | 'life-destroyed' | 'friendly-play'>; effect: AutomaticEffect }
-    | { trigger: 'discard' | 'shield-gained'; effect: PowerEffect }
+  passive?: { trigger: Exclude<PassiveTrigger, 'discard' | 'shielded-play' | 'life-destroyed' | 'friendly-play'>; effect: AutomaticEffect }
+    | { trigger: 'discard' | 'shielded-play'; effect: PowerEffect }
     | { trigger: 'life-destroyed' | 'friendly-play'; effect: { type: 'heal'; amount: number } };
 }
 
@@ -33,10 +33,10 @@ export type DestroyEffect = {
   powerPerDestroyed?: number;
 } & DestroySelection;
 
-export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shield-gained' | 'life-destroyed' | 'friendly-play';
-type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' };
+export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shielded-play' | 'life-destroyed' | 'friendly-play';
+type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' | 'shielded-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
-type ShieldEffect = { type: 'grant-shield'; amount: number };
+type ShieldEffect = { type: 'grant-shield'; amount: number; filter?: CardTargetFilter; per?: 'shielded-rune' };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' | 'both' };
 type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' };
@@ -47,7 +47,7 @@ type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacen
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
 type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect
   | { type: 'destroy-lowest-power' } | { type: 'return-self' } | { type: 'power-per-ally-self-damage' }
-  | { type: 'scorch-fire' } | { type: 'shield-to-power' } | { type: 'return-highest-enemy' };
+  | { type: 'scorch-fire' } | { type: 'return-highest-enemy' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 export type CastEffect = CombatEffect | VariableCast;
@@ -97,7 +97,6 @@ export interface MatchSide {
   health: number;
   maxHealth: number;
   focus: number;
-  shield: number;
   draftedDisciplines: readonly string[];
   drawPile: readonly string[];
   hand: readonly string[];
@@ -107,6 +106,7 @@ export interface MatchSide {
 export interface PlacedCard {
   cardId: string;
   power: number;
+  shield: number;
 }
 
 export interface BoardPosition {
@@ -174,10 +174,11 @@ export type CombatLogEvent = (
   | { type: 'card-played'; cardId: string; position: BoardPosition }
   | { type: 'attack-skipped' }
   | { type: 'attack-committed'; defender: MatchSeat; power: number; contributors?: readonly Pick<PlacedCard, 'cardId' | 'power'>[] }
+  | { type: 'shield-blocked'; defender: MatchSeat; amount: number }
   | { type: 'shield-absorbed'; defender: MatchSeat; amount: number; shieldLeft: number }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
-  | ({ type: 'card-removed'; sourceId?: string } & RemovedCard)
-  | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger }
+  | ({ type: 'card-removed'; sourceId?: string; shield?: number } & Omit<RemovedCard, 'shield'>)
+  | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger | 'shield-gained' }
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
   | { type: 'focus-changed'; seat: MatchSeat; amount: number; focus: number }
   | { type: 'shield-granted'; seat: MatchSeat; amount: number; shield: number }

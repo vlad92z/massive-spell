@@ -42,9 +42,21 @@ export function getLegalPlacementPositions(match: SharedMatch, seat: MatchSeat, 
 }
 
 export function getBoardPower(match: SharedMatch, seat: MatchSeat): number {
-  return match.board.flat().reduce((total, cell) => (
-    cell && match.cards[cell.cardId]?.owner === seat ? total + cell.power : total
-  ), 0);
+  return getBoardStat(match, seat, 'power');
+}
+
+export function getBoardShield(match: SharedMatch, seat: MatchSeat): number {
+  return getBoardStat(match, seat, 'shield');
+}
+
+function getBoardStat(match: SharedMatch, seat: MatchSeat, stat: 'power' | 'shield'): number {
+  let total = 0;
+  for (const row of match.board) {
+    for (const cell of row) {
+      if (cell && match.cards[cell.cardId]?.owner === seat) total += cell[stat];
+    }
+  }
+  return total;
 }
 
 export function matchesCardTarget(

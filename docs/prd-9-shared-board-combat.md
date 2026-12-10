@@ -10,7 +10,7 @@ Quick Play at `/quick-play` offers New Game and Continue. A new game alternates 
 
 ## Match flow
 
-- Start both sides at full health and zero Shield on an empty shared board. The default is 4×4. Every card instance belongs to one side and occupies exactly one zone at a time. A placed instance holds its current Power.
+- Start both sides at full health and zero Shield on an empty shared board. The default is 4×4. Every card instance belongs to one side and occupies exactly one zone at a time. A placed instance holds its current Power and Shield.
 - Deal five cards to each side. Resolve start-of-turn Passives, then spend Focus to draw or play Runes. Unplayed cards stay in hand. See [Focus](#focus-playtest-spec) for costs, overflow, and reset timing.
 - End Turn resolves end-of-turn Passives before the attack commits the active seat's total board Power. This applies from the opening turn. Timed Passives resolve in board order and skip sources removed before their trigger.
 - Reaching zero health ends the match after the current effect and its Overload chain finish. Simultaneous defeat is a loss in Adventure. Check timeout after the final permitted attack and its effects. The default is 40 completed rounds, one turn per side. Timeout is a loss in Adventure. The engine supports draw configurations for the round limit and simultaneous defeat. Adventure is the playable mode.
@@ -21,19 +21,19 @@ A card definition can carry one Consume, one Cast, and one Passive. Consume filt
 
 | Action | Resolution |
 | --- | --- |
-| Ordinary play | Spend 3 Focus, place the card on an empty square, add its printed Shield to its owner's pool, and resolve its Cast. |
-| Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance adds the old rune's current Power to its own and grants its printed Shield to its owner immediately. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
+| Ordinary play | Spend 3 Focus, place the card on an empty square with its printed Power and Shield, and resolve its Cast. |
+| Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance adds the old rune's current Power and Shield to its own. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
 | Destroy | A rune can explicitly destroy itself. Effects that select targets exclude the source and remove all eligible targets in a batch, sample them at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
 | Return | Send the selected card to its owner's hand, or to that owner's discard if the hand is full. Placement later uses base stats. Return bypasses Overload. |
 | Discard | A hand discard or paid Draw overflow triggers board Passives that react to discarded runes, regardless of which side discarded. Board removals and Return overflow follow their own rules. |
-| Damage | Commit the amount. Subtract it from the defender's Shield pool first and apply any excess to Health. The board stays intact. Self-damage follows the same rule for the side taking the damage. |
+| Damage | Subtract the defender's total board Shield from the attacker's committed Power. Apply any excess to Health. Shield stays on the board. Self-damage goes directly to Health. |
 | Overload | Trigger on Destroy or Consume. Capture the removed card and its origin before resolving. Finish a nested chain before continuing with its queued siblings. If a batch removes A and B in that order, and A removes C, the triggers run A, C, B. |
 
 Invalid placement leaves the state unchanged. A Consume card without an eligible target stays in hand. An effect without an eligible target resolves without a selection and records that outcome where applicable. A mandatory target blocks further placement and End Turn until it resolves. The public combat log groups effects under their source actions and reports an opponent's hidden draws and discards by count.
 
-Passives that react to friendly plays resolve after printed Shield and any Consume Overloads, before the played rune's Cast. A played rune can trigger its own friendly-play passive.
+Passives that react to friendly plays or shielded plays resolve after placement and any Consume Overloads, before the played rune's Cast. A play is shielded when its starting Shield plus any inherited Shield is positive. A played rune can trigger its own friendly-play passive.
 
-Shield persists between turns and after the rune that granted it leaves the board. The [Shield Break decision](adr/0002-resolve-shield-breaks-during-attacks.md) describes the previous rule. See the [roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md) for why rewards preserve group size.
+Shield stays with a rune while it is on the board. Destroy removes its Shield from the board, and Return restores the rune to its printed stats on its next placement. See the [roster decision](adr/0001-draft-match-decks-from-a-fixed-run-roster.md) for why rewards preserve group size.
 
 ## Encounters and rewards
 
@@ -44,7 +44,7 @@ Shield persists between turns and after the rune that granted it leaves the boar
 
 ## Discipline balance targets
 
-Use the 4/0 and 3/4 runes as starting benchmarks. Compare the Power each rune contributes to attacks and the amount of Shield each side spends during a match.
+Use the 4/0 and 3/4 runes as starting benchmarks. Compare the Power each rune contributes to attacks and the amount of damage each side's Shield blocks during a match.
 
 ## Stage 10 · Balance playtest plan
 
@@ -54,7 +54,7 @@ Keep the seed, rules, drafted decks, and command sequence for any opening advant
 
 For Discipline comparisons, test the ten complementary splits of the starter roster at equal Health, with each side playing from both combat seats. Use 45–55% aggregate win rate per Discipline across comparable lineups as an initial target. Individual matchups may favour a particular synergy.
 
-Arena's **Balance** view on localhost shows wins and turns to win by the three-Discipline combination. Count the turn on which the match ends, including lethal Casts. Rune attack contribution is its current Power at attack commitment. Average that contribution over placements with complete attack data. Track friendly and enemy Destroy counts and removal counts by cause. Measure Shield absorption and attack damage to Health per side. Shield absorption includes self-damage.
+Arena's **Balance** view on localhost shows wins and turns to win by the three-Discipline combination. Count the turn on which the match ends, including lethal Casts. Rune attack contribution is its current Power at attack commitment. Average that contribution over placements with complete attack data. Track friendly and enemy Destroy counts and removal counts by cause. Measure attack damage blocked by Shield and attack damage to Health per side.
 
 Run `npm run balance:playtest` before changing the catalogue and again after. The runner uses the standard opening rule and runs 20 seeded pairs per split for 400 matches. Both sides use Quick Play's turn search and 75 starting Health. The search previews sequences of up to three Rune plays, including mandatory targets and the attack, then commits one command at a time. Timeouts and simultaneous defeats are draws. The terminal match turn, both decks, and the AI policy version are recorded in `logs/balance/matches.jsonl`. Local Adventure writes the same format on match completion. Arena filters by source and catalogue version and lets you select a playtest AI policy. Controlled playtest results use the current opening rules.
 

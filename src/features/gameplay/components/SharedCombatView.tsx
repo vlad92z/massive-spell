@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, us
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
-import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
@@ -64,6 +64,7 @@ function BoardRune({ card, cell, owner, animation, pulses, decorative = false }:
       <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow pulses={pulses} />
       <div aria-hidden="true" className="combat-board__rune-stats">
         <CombatStatBadge stat="power" value={cell.power} />
+        <CombatStatBadge stat="shield" value={cell.shield} />
       </div>
     </div>
   );
@@ -181,7 +182,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
 
   function counterMotion(seat: MatchSeat) {
     if (attack?.attacker === seat) return { power: attack.power };
-    if (attack?.defender === seat) return { health: attack.health, shield: attack.shield };
+    if (attack?.defender === seat) return { health: attack.health };
   }
 
   useEffect(() => {
@@ -236,7 +237,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     playedLogEntries.current = match.combatLog.length;
     for (const { events } of newEntries) {
       if (events.some((event) => event.type === 'health-damaged')) playAttackSound();
-      else if (events.some((event) => event.type === 'shield-absorbed')) playShieldSound();
+      else if (events.some((event) => event.type === 'shield-blocked')) playShieldSound();
 
       for (const event of events) {
         if (event.type === 'card-played') {
@@ -264,7 +265,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
           <CombatantPanel label="Player" name={player.name} counterMotion={counterMotion('player')} stats={{
-            health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: player.shield,
+            health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
           }} />
           {!match.result && (
             <div className="combat-actions">
@@ -307,7 +308,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                   const flares = fireFlares?.filter(({ position }) => position.row === row && position.column === column);
                   const placedHere = placed?.position.row === row && placed.position.column === column;
                   const label = card && cell && instance
-                    ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power`
+                    ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power, ${cell.shield} Shield`
                     : 'Empty square';
                   const position = { row, column };
                   return (
@@ -367,7 +368,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
         </table>
         <div className="combat-sidebar combat-opponent">
           <CombatantPanel label="Opponent" name={opponent.name} monster={monster} counterMotion={counterMotion('opponent')} stats={{
-            health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: opponent.shield,
+            health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
           }}>
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
             {previewCard && (

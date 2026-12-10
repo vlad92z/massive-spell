@@ -29,12 +29,11 @@ describe('arenaCatalog', () => {
       const plain = starterCards.slice(0, 1);
       const unique = starterCards.slice(1, 4);
       const shatter = starterCards[4];
-      const shielded = discipline.id === 'frost' || discipline.id === 'life';
+      const stats = discipline.id === 'frost' ? [2, 2] : discipline.id === 'life' ? [3, 6] : [4, 0];
       expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
       for (const card of plain) {
         expect(card.disciplineId).toBe(discipline.id);
-        expect(card.power).toBe(shielded ? 3 : 4);
-        expect(card.shield).toBe(shielded ? 6 : 0);
+        expect([card.power, card.shield]).toEqual(stats);
         expect(card.consume ?? card.cast ?? card.passive).toBeUndefined();
         listedIds.add(card.id);
       }

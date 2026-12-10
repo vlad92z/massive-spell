@@ -4,13 +4,13 @@ import type {
 } from '../types/sharedCombat';
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  getHealthResult, grantPlayerShield, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
-  resolveSeatPassives, resolveSharedMatchDamage, triggerMatchEffect, type EffectResolution,
+  getHealthResult, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
+  resolvePlayPassives, resolveSeatPassives, resolveAttackDamage, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
 import { BASE_FOCUS, canAct, canDrawMatchCard, canPlayFromHand, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, matchesCardTarget, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
-export { BASE_FOCUS, canDrawMatchCard, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, getLegalPlacementPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
+export { BASE_FOCUS, canDrawMatchCard, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
 function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: MatchEntry, catalog: CombatCatalog) {
   const knownDisciplines = new Set(catalog.disciplines.map(({ id }) => id));
@@ -48,7 +48,7 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
 
 function validateEffect(effect: CastEffect, passive = false, consumes = false) {
   if (effect.type === 'destroy-self' || effect.type === 'destroy-lowest-power' || effect.type === 'return-self' || effect.type === 'power-per-ally-self-damage'
-    || effect.type === 'scorch-fire' || effect.type === 'shield-to-power' || effect.type === 'return-highest-enemy') return;
+    || effect.type === 'scorch-fire' || effect.type === 'return-highest-enemy') return;
   if (effect.type === 'self-damage' && effect.amount === 'source-power') {
     if (!passive) throw new Error('Source Power damage requires a passive');
     return;
@@ -80,7 +80,6 @@ function createSide(entry: MatchEntry, shuffledCards: string[], openingHandSize:
     health: entry.roster.maxHealth,
     maxHealth: entry.roster.maxHealth,
     focus,
-    shield: 0,
     draftedDisciplines: [...entry.draftedDisciplines],
     hand: shuffledCards.slice(0, openingHandSize),
     drawPile: shuffledCards.slice(openingHandSize),
@@ -146,10 +145,16 @@ export function placeMatchCard(
   const cells = [...board[row]];
   const absorbedPower = target?.power ?? 0;
   const power = definition.power + absorbedPower;
-  cells[column] = { cardId, power };
+  const absorbedShield = target?.shield ?? 0;
+  const shield = definition.shield + absorbedShield;
+  cells[column] = { cardId, power, shield };
   board[row] = cells;
   if (absorbedPower > 0) recordCombatEvent(resolution, {
     type: 'power-changed', cardId, amount: absorbedPower, power, parentEventId: playEventId,
+  });
+
+  if (absorbedShield > 0) recordCombatEvent(resolution, {
+    type: 'shield-granted', cardId, position, amount: absorbedShield, shield, parentEventId: playEventId,
   });
 
   const side = afterConsume.sides[seat];
@@ -160,9 +165,8 @@ export function placeMatchCard(
       ...side, focus: side.focus - PLAY_FOCUS_COST, hand: side.hand.filter((id) => id !== cardId),
     } },
   };
-  const withShield = grantPlayerShield(placed, seat, definition.shield, resolution, playEventId);
-  const afterOverloads = batch ? resolveOverloads(withShield, batch.removed, resolution) : withShield;
-  const afterPlay = resolveSeatPassives(afterOverloads, seat, 'friendly-play', resolution, playEventId);
+  const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
+  const afterPlay = resolvePlayPassives(afterOverloads, seat, shield, resolution, playEventId);
   const cast = definition.cast && 'amount' in definition.cast && definition.cast.amount === 'consumed-power'
     ? { ...definition.cast, amount: Math.max(0, absorbedPower) }
     : definition.cast?.type === 'heal' && definition.cast.amount === 'source-power'
@@ -215,14 +219,14 @@ function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalo
   let afterAttack = afterPassives;
   if (!getHealthResult(afterPassives)) {
     if (skipAttack) recordCombatEvent(resolution, { type: 'attack-skipped' });
-    else if (preview) afterAttack = resolveSharedMatchDamage(afterPassives, defender, getBoardPower(afterPassives, seat), resolution, 'preview');
+    else if (preview) afterAttack = resolveAttackDamage(afterPassives, defender, getBoardPower(afterPassives, seat), resolution, 'preview');
     else {
       const contributors = afterPassives.board.flat().flatMap((cell) => (
         cell && afterPassives.cards[cell.cardId].owner === seat ? [{ cardId: cell.cardId, power: cell.power }] : []
       ));
       const power = contributors.reduce((total, rune) => total + rune.power, 0);
       const attackEventId = recordCombatEvent(resolution, { type: 'attack-committed', defender, power, contributors });
-      afterAttack = resolveSharedMatchDamage(afterPassives, defender, power, resolution, attackEventId);
+      afterAttack = resolveAttackDamage(afterPassives, defender, power, resolution, attackEventId);
     }
   }
 

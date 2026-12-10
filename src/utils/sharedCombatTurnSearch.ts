@@ -3,7 +3,7 @@ import { applyMatchCommand } from './sharedCombat';
 import { BASE_FOCUS, canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
 import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
 
-export const TURN_SEARCH_POLICY_VERSION = 'turn-search-v1';
+export const TURN_SEARCH_POLICY_VERSION = 'turn-search-v2';
 
 const BEAM_WIDTH = 4;
 const MAX_PLAYS = 3;
@@ -96,32 +96,39 @@ function scoreTurn(match: SharedMatch, seat: MatchSeat, enemy: MatchSeat, catalo
   let attack = 0;
   let incoming = 0;
   let passiveValue = 0;
-  let convertsShield = false;
+  let shield = 0;
+  let enemyShield = 0;
   for (const row of match.board) {
     for (const cell of row) {
       if (!cell) continue;
       const { owner, definitionId } = match.cards[cell.cardId];
       const friendly = owner === seat;
-      if (friendly) attack += cell.power;
-      else incoming += cell.power;
+      if (friendly) {
+        attack += cell.power;
+        shield += cell.shield;
+      } else {
+        incoming += cell.power;
+        enemyShield += cell.shield;
+      }
 
       const passive = catalog.cards[definitionId].passive;
       if (passive?.trigger !== 'start-turn') continue;
       const { effect } = passive;
-      if (effect.type === 'shield-to-power' && friendly) convertsShield = true;
       if (effect.type === 'self-damage') passiveValue -= (friendly ? 0.8 : -0.8)
         * (effect.amount === 'source-power' ? cell.power : effect.amount);
     }
   }
 
-  if (convertsShield) passiveValue += Math.max(0, side.shield - incoming) * 0.65;
   let handValue = 0;
   for (const cardId of side.hand) {
     const { power, shield } = catalog.cards[match.cards[cardId].definitionId];
     handValue += 0.85 + 0.12 * power + 0.06 * shield;
   }
 
-  return 2 * (attack - incoming) + (side.health - opponent.health) + 0.85 * (side.shield - opponent.shield)
+  const netAttack = Math.max(0, attack - enemyShield);
+  const netIncoming = Math.max(0, incoming - shield);
+  return 1.25 * (netAttack - netIncoming) + 0.75 * (attack - incoming) + 0.25 * (shield - enemyShield)
+    + (side.health - opponent.health)
     + handValue - DRAW_VALUE * opponent.hand.length + passiveValue - 0.9 * (opponent.focus - BASE_FOCUS);
 }
 

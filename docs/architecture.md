@@ -8,7 +8,7 @@ The main menu opens [Quick Play](../src/routes/QuickPlayScreen.tsx), where New G
 
 | State | Owner | Persistence |
 | --- | --- | --- |
-| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 46 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
+| Run, draft, match, random position, and reward choice | [`AdventureSession`](../src/utils/adventureSession.ts), held by [`SharedAdventureView`](../src/features/gameplay/components/SharedAdventureView.tsx) | Schema 47 in browser localStorage through [`soloPersistence.ts`](../src/utils/soloPersistence.ts) |
 | Quick Play draft or match and random position | [`QuickPlaySession`](../src/utils/quickPlay.ts), held by [`QuickPlayScreen`](../src/routes/QuickPlayScreen.tsx) | Separate versioned save through [`quickPlayPersistence.ts`](../src/utils/quickPlayPersistence.ts), cleared when the match ends |
 | Audio preferences and shared menu UI | [`uiStore.ts`](../src/state/stores/uiStore.ts), read through [`useUIState.ts`](../src/hooks/useUIState.ts) | Volume and mute preference have their own keys |
 | DOM focus, hand selection, map animation, rules visibility, and log playback position | The component displaying them | Component-local |
@@ -19,7 +19,7 @@ View handlers call `advanceAdventure`, `discoverAdventureRoad`, or `advanceQuick
 
 Changing serialized combat data can invalidate saves. Check the schema guards and the resume tests when changing card IDs, roster shape, pending targets, map phases, or the structure of combat events.
 
-Schema 43 active and completed matches load with 5 Focus for each side. Schemas 43 and 44 map retired runes to their Discipline's remaining definition. Schemas 43 through 45 sum the remaining Shield on the board into each owner's Shield pool. The migration preserves instance IDs, card zones, board Power, logs, pending targets, reward selections and the random position. The next save writes schema 46. A resumed match uses its saved opening rules and Focus balances. Newly created matches give the first seat 3 Focus and attack on the opening turn.
+Schema 43 active and completed matches load with 5 Focus for each side. Schemas 43 and 44 map retired runes to their Discipline's remaining definition. Schemas 43 through 45 retain their per-rune Shield. Adventure schema 46 and Quick Play schema 1 distribute remaining pooled Shield to placed runes, first up to each rune's printed Shield and then assigning any excess to the first shielded rune or first owned rune. An empty side cannot carry over a Shield pool. The migration preserves instance IDs, card zones, board Power, logs, pending targets, reward selections and the random position. The next save writes Adventure schema 47 or Quick Play schema 2. A resumed match uses its saved opening rules and Focus balances. Newly created matches give the first seat 3 Focus and attack on the opening turn.
 
 ## Combat engine
 

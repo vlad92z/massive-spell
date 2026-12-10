@@ -1,10 +1,10 @@
 import type {
-  BoardPosition, CombatCatalog, CombatEffect, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
+  BoardPosition, CardTargetFilter, CombatCatalog, CombatEffect, CombatLogEvent, EffectSource, MatchResult, MatchSeat, PassiveTrigger,
   PendingDestroy, PlacedCard, RemovalReason, RemovedCard, SharedMatch,
 } from '../types/sharedCombat';
 
 import { randomIndex } from './sharedCombatCards';
-import { getEffectTargets, getPendingTargetPositions } from './sharedCombatQueries';
+import { getBoardShield, getEffectTargets, getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
 
 export { getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
 
@@ -102,20 +102,24 @@ function changeRunePower(
   return replaceCell(match, position, { ...cell, power });
 }
 
-export function grantPlayerShield(
-  match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string,
+function grantRuneShield(
+  match: SharedMatch, position: BoardPosition, amount: number, resolution: EffectResolution, parentEventId: string,
 ): SharedMatch {
-  if (amount === 0) return match;
-  const side = match.sides[seat];
-  const shield = side.shield + amount;
-  const eventId = recordCombatEvent(resolution, { type: 'shield-granted', seat, amount, shield, parentEventId });
-  let current: SharedMatch = { ...match, sides: { ...match.sides, [seat]: { ...side, shield } } };
+  const cell = match.board[position.row]?.[position.column];
+  if (!cell || amount === 0) return match;
+  const shield = cell.shield + amount;
+  recordCombatEvent(resolution, { type: 'shield-granted', cardId: cell.cardId, position, amount, shield, parentEventId });
+  return replaceCell(match, position, { ...cell, shield });
+}
+
+function grantFilteredShield(
+  match: SharedMatch, seat: MatchSeat, filter: CardTargetFilter, amount: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  let current = match;
   match.board.forEach((cells, row) => cells.forEach((cell, column) => {
-    if (!cell || current.board[row][column]?.cardId !== cell.cardId) return;
-    const card = current.cards[cell.cardId];
-    const passive = resolution.catalog.cards[card.definitionId].passive;
-    if (card.owner === seat && passive?.trigger === 'shield-gained') {
-      current = triggerMatchEffect(current, { seat, sourceId: card.id, origin: { row, column } }, passive.effect, 'shield-gained', resolution, eventId);
+    const position = { row, column };
+    if (cell && matchesCardTarget(match, seat, position, filter, resolution.catalog)) {
+      current = grantRuneShield(current, position, amount, resolution, parentEventId);
     }
   }));
   return current;
@@ -179,13 +183,7 @@ function resolveEffect(
       const powered = targets.reduce((current, position) => changeRunePower(current, position, 1, resolution, parentEventId), match);
       if (!targets.length) return powered;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: targets.length, parentEventId });
-      return resolveSharedMatchDamage(powered, seat, targets.length, resolution, hit);
-    }
-    case 'shield-to-power': {
-      const side = match.sides[seat];
-      if (!side.shield) return match;
-      recordCombatEvent(resolution, { type: 'shield-lost', seat, amount: side.shield, shield: 0, parentEventId });
-      return changeSourcePower({ ...match, sides: { ...match.sides, [seat]: { ...side, shield: 0 } } }, source, side.shield, resolution, parentEventId);
+      return applyHealthDamage(powered, seat, targets.length, resolution, hit);
     }
     case 'return-highest-enemy': {
       const targets = getEffectTargets(match, source, { owner: 'enemy' }, resolution.catalog);
@@ -198,15 +196,23 @@ function resolveEffect(
       return returnToHand(match, tied.length === 1 ? tied[0] : tied[randomIndex(tied.length, resolution.random)], resolution, parentEventId);
     }
     case 'gain-power': {
-      const count = effect.per === 'allied-rune'
-        ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length
-        : 1;
+      let count = 1;
+      if (effect.per) {
+        count = match.board.flat().filter((cell) => cell && (
+          effect.per === 'shielded-rune' ? cell.shield > 0 : match.cards[cell.cardId].owner === seat
+        )).length;
+      }
       return changeSourcePower(match, source, effect.amount * count, resolution, parentEventId);
     }
     case 'grant-power': return getEffectTargets(match, source, effect.filter, resolution.catalog).reduce(
       (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
     );
-    case 'grant-shield': return grantPlayerShield(match, seat, effect.amount, resolution, parentEventId);
+    case 'grant-shield': {
+      if (effect.filter) return grantFilteredShield(match, seat, effect.filter, effect.amount, resolution, parentEventId);
+      if (match.board[source.origin.row]?.[source.origin.column]?.cardId !== sourceId) return match;
+      const count = effect.per === 'shielded-rune' ? match.board.flat().filter((cell) => cell && cell.shield > 0).length : 1;
+      return grantRuneShield(match, source.origin, effect.amount * count, resolution, parentEventId);
+    }
     case 'heal': {
       const amount = effect.amount * (effect.per === 'allied-rune'
         ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1);
@@ -218,13 +224,13 @@ function resolveEffect(
       const powered = changeSourcePower(match, source, amount, resolution, parentEventId);
       if (!amount) return powered;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
-      return resolveSharedMatchDamage(powered, seat, amount, resolution, hit);
+      return applyHealthDamage(powered, seat, amount, resolution, hit);
     }
     case 'self-damage': {
       const amount = effect.amount === 'source-power' ? match.board[source.origin.row]?.[source.origin.column]?.power ?? 0 : effect.amount;
       if (amount === 0) return match;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
-      return resolveSharedMatchDamage(match, seat, amount, resolution, hit);
+      return applyHealthDamage(match, seat, amount, resolution, hit);
     }
     case 'destroy-lowest-power': {
       const occupied = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => cell ? [{ row, column, power: cell.power }] : []));
@@ -322,7 +328,7 @@ export function resolveOverloads(match: SharedMatch, removed: readonly QueuedOve
 }
 
 export function resolveSeatPassives(
-  match: SharedMatch, seat: MatchSeat, trigger: 'start-turn' | 'end-turn' | 'friendly-play',
+  match: SharedMatch, seat: MatchSeat, trigger: 'start-turn' | 'end-turn',
   resolution: EffectResolution, parentEventId?: string,
 ): SharedMatch {
   let current = match;
@@ -335,6 +341,23 @@ export function resolveSeatPassives(
     current = triggerMatchEffect(
       current, { seat, sourceId: instance.id, origin: { row, column } }, passive.effect, trigger, resolution, parentEventId,
     );
+  }));
+  return current;
+}
+
+export function resolvePlayPassives(
+  match: SharedMatch, playingSeat: MatchSeat, playedShield: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  let current = match;
+  match.board.forEach((cells, row) => cells.forEach((cell, column) => {
+    if (!cell || getHealthResult(current)) return;
+    const { id, owner, definitionId } = match.cards[cell.cardId];
+    const passive = resolution.catalog.cards[definitionId].passive;
+    if (!passive) return;
+    const { trigger, effect } = passive;
+    if ((trigger === 'shielded-play' && playedShield > 0) || (trigger === 'friendly-play' && owner === playingSeat)) {
+      current = triggerMatchEffect(current, { seat: owner, sourceId: id, origin: { row, column } }, effect, trigger, resolution, parentEventId);
+    }
   }));
   return current;
 }
@@ -375,21 +398,24 @@ export function resolveTargetSelection(
     : applyDestroyBonus({ ...next, pendingTarget: null }, progress, resolution);
 }
 
-export function resolveSharedMatchDamage(
+export function resolveAttackDamage(
   match: SharedMatch, defender: MatchSeat, power: number, resolution: EffectResolution, attackEventId: string,
 ): SharedMatch {
-  const side = match.sides[defender];
-  const damage = Math.max(0, power);
-  const absorbed = Math.min(side.shield, damage);
-  const shield = side.shield - absorbed;
-  if (absorbed > 0) recordCombatEvent(resolution, {
-    type: 'shield-absorbed', defender, amount: absorbed, shieldLeft: shield, parentEventId: attackEventId,
+  if (power <= 0) return match;
+  const blocked = Math.min(power, getBoardShield(match, defender));
+  if (blocked > 0) recordCombatEvent(resolution, {
+    type: 'shield-blocked', defender, amount: blocked, parentEventId: attackEventId,
   });
+  return applyHealthDamage(match, defender, power - blocked, resolution, attackEventId);
+}
 
-  const amount = Math.min(side.health, damage - absorbed);
+function applyHealthDamage(
+  match: SharedMatch, defender: MatchSeat, damage: number, resolution: EffectResolution, parentEventId: string,
+): SharedMatch {
+  const side = match.sides[defender];
+  const amount = Math.min(side.health, Math.max(0, damage));
+  if (amount === 0) return match;
   const health = side.health - amount;
-  if (amount > 0) recordCombatEvent(resolution, {
-    type: 'health-damaged', defender, amount, healthLeft: health, parentEventId: attackEventId,
-  });
-  return { ...match, sides: { ...match.sides, [defender]: { ...side, health, shield } } };
+  recordCombatEvent(resolution, { type: 'health-damaged', defender, amount, healthLeft: health, parentEventId });
+  return { ...match, sides: { ...match.sides, [defender]: { ...side, health } } };
 }

@@ -77,17 +77,16 @@
 
 .shared-rune-card__header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
   padding: 2px 5px 2px 2px;
   text-align: left;
 }
 
-.shared-rune-card__header .combat-stat-badge--power {
+.shared-rune-card__header .combat-stat-badge {
   --badge-size: var(--power-size);
   --badge-border-width: 1px;
-  margin: -2px 0 -2px -2px;
+  margin: -2px 0;
   box-sizing: border-box;
   height: var(--badge-size);
   border-top: 0;
@@ -99,7 +98,10 @@
   font-size: calc(var(--power-size) * 0.71);
 }
 
+.shared-rune-card__header .combat-stat-badge--power { margin-left: -2px; }
+
 .shared-rune-card__title {
+  padding-left: 4px;
   font-size: var(--title-size);
   line-height: 1;
   overflow-wrap: anywhere;

@@ -52,6 +52,9 @@ export function createBalanceMatch(
         case 'self-damage-committed':
           damageSources.set(event.id, 'self-damage');
           break;
+        case 'shield-blocked':
+          shieldAbsorbed[event.defender] += event.amount;
+          break;
         case 'shield-absorbed':
           if ('defender' in event) {
             shieldAbsorbed[event.defender] += event.amount;

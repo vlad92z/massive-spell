@@ -1,4 +1,4 @@
-import type { SharedMatch } from '../types/sharedCombat';
+import type { CombatCatalog, PlacedCard, SharedMatch } from '../types/sharedCombat';
 import type { DisciplineDraft } from './disciplineDraft';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 
@@ -14,6 +14,7 @@ export function isIdList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((id) => typeof id === 'string');
 }
 
+const cardDefinitions: CombatCatalog['cards'] = catalog.cards;
 const seats = ['player', 'opponent'] as const;
 const disciplines = new Set(catalog.disciplines.map(({ id }) => id));
 const isSeat = (value: unknown) => value === 'player' || value === 'opponent';
@@ -43,6 +44,8 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
   switch (event.type) {
     case 'card-played':
       return card(event.cardId) && onBoard;
+    case 'shield-blocked':
+      return isSeat(event.defender) && isInteger(event.amount, 1);
     case 'shield-absorbed':
       return isInteger(event.amount, 1) && isInteger(event.shieldLeft)
         && (event.defender === undefined ? card(event.cardId) && onBoard : isSeat(event.defender));
@@ -52,10 +55,10 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
     case 'shield-lost':
       return isSeat(event.seat) && isInteger(event.amount, 1) && isInteger(event.shield);
     case 'card-removed':
-      return card(event.cardId) && onBoard && (event.sourceId === undefined || card(event.sourceId));
+      return card(event.cardId) && onBoard && (event.shield === undefined || isInteger(event.shield)) && (event.sourceId === undefined || card(event.sourceId));
     case 'effect-triggered':
       return card(event.cardId) && onBoard
-        && ['cast', 'start-turn', 'end-turn', 'overload', 'discard', 'shield-gained', 'life-destroyed', 'friendly-play'].includes(String(event.trigger));
+        && ['cast', 'start-turn', 'end-turn', 'overload', 'discard', 'shielded-play', 'shield-gained', 'life-destroyed', 'friendly-play'].includes(String(event.trigger));
     case 'card-returned':
       return card(event.cardId) && onBoard && isSeat(event.owner);
     case 'power-changed':
@@ -83,6 +86,57 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
     default:
       return false;
   }
+}
+
+export function migrateMatchShield(state: unknown, pooled: boolean): unknown {
+  if (!isRecord(state) || !isRecord(state.match)) return state;
+  const { match } = state;
+  if (!isRecord(match.sides) || !isRecord(match.cards) || !Array.isArray(match.board)) return state;
+  const { player, opponent } = match.sides;
+  if (!isRecord(player) || !isRecord(opponent)) return state;
+  const { shield: playerShield, ...playerSide } = player;
+  const { shield: opponentShield, ...opponentSide } = opponent;
+  const pools = { player: playerShield, opponent: opponentShield };
+  const owners = { player: [] as { cell: PlacedCard; printedShield: number }[],
+    opponent: [] as { cell: PlacedCard; printedShield: number }[] };
+
+  const board: (PlacedCard | null)[][] = [];
+  for (const row of match.board) {
+    if (!Array.isArray(row)) return state;
+    const cells: (PlacedCard | null)[] = [];
+    for (const cell of row) {
+      if (cell === null) {
+        cells.push(null);
+        continue;
+      }
+      if (!isRecord(cell) || typeof cell.cardId !== 'string' || !isInteger(cell.power, Number.MIN_SAFE_INTEGER)) return state;
+      const instance = match.cards[cell.cardId];
+      const shield = pooled ? 0 : cell.shield ?? 0;
+      if (!isRecord(instance) || (instance.owner !== 'player' && instance.owner !== 'opponent')
+        || !hasCard(instance.definitionId) || !isInteger(shield)) return state;
+      const placed = { cardId: cell.cardId, power: cell.power, shield };
+      cells.push(placed);
+      if (pooled) owners[instance.owner].push({ cell: placed, printedShield: cardDefinitions[instance.definitionId].shield });
+    }
+    board.push(cells);
+  }
+
+  if (pooled) {
+    for (const seat of seats) {
+      let remaining = pools[seat];
+      if (!isInteger(remaining)) return state;
+      const owned = owners[seat];
+      // Restore printed Shield first, then attach any excess to the first shielded rune.
+      for (const { cell, printedShield } of owned) {
+        cell.shield = Math.min(remaining, printedShield);
+        remaining -= cell.shield;
+      }
+      const recipient = owned.find(({ printedShield }) => printedShield > 0) ?? owned[0];
+      if (recipient) recipient.cell.shield += remaining;
+    }
+  }
+
+  return { ...state, match: { ...match, board, sides: { player: playerSide, opponent: opponentSide } } };
 }
 
 export function isSavedMatch(match: unknown, finished = false): match is SharedMatch {
@@ -116,13 +170,13 @@ export function isSavedMatch(match: unknown, finished = false): match is SharedM
   for (const seat of seats) {
     const side = sides[seat];
     if (!isRecord(side) || typeof side.name !== 'string' || !isInteger(side.health, finished && seat === 'opponent' ? 0 : 1)
-      || !isInteger(side.maxHealth, side.health) || !isInteger(side.focus) || !isInteger(side.shield) || !isIdList(side.draftedDisciplines)
+      || !isInteger(side.maxHealth, side.health) || !isInteger(side.focus) || side.shield !== undefined || !isIdList(side.draftedDisciplines)
       || side.draftedDisciplines.length !== 3 || !side.draftedDisciplines.every((id) => disciplines.has(id))
       || ![side.hand, side.drawPile, side.discardPile].every((zone) => isIdList(zone) && zone.every((id) => assign(id, seat)))) return false;
   }
   if (!Array.isArray(match.board) || match.board.length !== rules.rows || !match.board.every((row) =>
     Array.isArray(row) && row.length === rules.columns && row.every((cell) => cell === null
-      || (isRecord(cell) && isInteger(cell.power, Number.MIN_SAFE_INTEGER) && cell.shield === undefined && assign(cell.cardId))))
+      || (isRecord(cell) && isInteger(cell.power, Number.MIN_SAFE_INTEGER) && isInteger(cell.shield) && assign(cell.cardId))))
     || seen.size !== Object.keys(cards).length) return false;
 
   const eventIds = new Set<string>();

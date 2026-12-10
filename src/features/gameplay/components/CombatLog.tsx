@@ -13,6 +13,8 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       return 'Opening attack skipped.';
     case 'attack-committed':
       return `Attacked ${match.sides[event.defender].name} with ${event.power} Power.`;
+    case 'shield-blocked':
+      return `${match.sides[event.defender].name} blocked ${event.amount} damage with Shield.`;
     case 'shield-absorbed': {
       const recipient = 'defender' in event ? match.sides[event.defender].name : `${cardName} (${square})`;
       return `${recipient} absorbed ${event.amount} damage · ${event.shieldLeft} Shield left.`;
@@ -133,4 +135,4 @@ export function CombatLogControl({ match, catalog, disabled }: CombatLogProps & 
 }
 
 const actionLabels = { 'start-turn': 'Start Turn', 'end-turn': 'End Turn', 'place-card': 'Play', 'select-target': 'Select Target', 'draw-card': 'Draw' };
-const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload', discard: 'a discard passive', 'shield-gained': 'a Shield gain passive', 'life-destroyed': 'a Life destruction passive', 'friendly-play': 'a friendly play passive' };
+const triggerLabels = { cast: 'Cast', 'start-turn': 'Start of Turn', 'end-turn': 'End of Turn', overload: 'Overload', discard: 'a discard passive', 'shield-gained': 'a Shield gain passive', 'shielded-play': 'a shielded play passive', 'life-destroyed': 'a Life destruction passive', 'friendly-play': 'a friendly play passive' };

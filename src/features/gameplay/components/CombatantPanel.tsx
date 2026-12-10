@@ -67,7 +67,7 @@ export function CombatantPanel({ label, name, monster, stats, counterMotion, chi
   name: string;
   monster?: Pick<MonsterDefinition, 'id'>;
   stats?: { health: number; power: number; focus: number; shield: number };
-  counterMotion?: { health?: CounterMotion; power?: CounterMotion; shield?: CounterMotion };
+  counterMotion?: { health?: CounterMotion; power?: CounterMotion };
   children?: ReactNode;
 }) {
   const image = label === 'Player' ? wizardImage : monster && monsterCombatPortraits[monster.id];
@@ -83,7 +83,7 @@ export function CombatantPanel({ label, name, monster, stats, counterMotion, chi
       {stats && (
         <dl className="combatant-panel__counters">
           <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} />
-          <CombatCounter label="Shield" value={stats.shield} motion={counterMotion?.shield} />
+          <CombatCounter label="Shield" value={stats.shield} />
           <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} />
           <CombatCounter label="Focus" value={stats.focus} />
         </dl>
