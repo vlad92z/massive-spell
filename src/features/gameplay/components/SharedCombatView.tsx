@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
@@ -27,6 +27,15 @@ import './SharedCombatView.css';
 
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const cardMedia: Readonly<Record<string, { spellSound: string }>> = STARTER_CARD_MEDIA;
+const CARD_DRAG_THRESHOLD = 5;
+
+interface CardDrag {
+  cardId: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  started: boolean;
+}
 
 const arrowOffsets: Record<string, readonly [number, number]> = {
   ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
@@ -117,7 +126,11 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   handCardBoundsRef?: Ref<GetHandCardBounds>;
   request?: CombatRequestState;
 }) {
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ cardId: string; source: 'click' | 'drag' } | null>(null);
+  const selectedCardId = selection?.cardId;
+  const draggingCard = selection?.source === 'drag';
+  const cardDrag = useRef<CardDrag | null>(null);
+  const suppressDragClick = useRef(false);
   const [hoveredPosition, setHoveredPosition] = useState<BoardPosition | null>(null);
   const [focusedPosition, setFocusedPosition] = useState<BoardPosition | null>(null);
   const boardRef = useRef<HTMLTableElement>(null);
@@ -202,7 +215,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   }
 
   useEffect(() => {
-    if (boardMotion || locked) return;
+    if (boardMotion || locked || draggingCard) return;
     if (selectedCardId || pendingTarget) {
       boardRef.current?.querySelector('button')?.focus();
     } else if (restoreDrawFocus.current) {
@@ -213,7 +226,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       restoreTurnFocus.current = false;
       turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     }
-  }, [boardMotion, canDraw, canEndTurn, locked, match, selectedCardId, pendingTarget]);
+  }, [boardMotion, canDraw, canEndTurn, locked, match, selectedCardId, pendingTarget, draggingCard]);
 
   useEffect(() => {
     if (boardRef.current?.querySelector('button')) return;
@@ -225,17 +238,76 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
 
   function drawCard() {
     restoreDrawFocus.current = true;
-    setSelectedCardId(null);
+    setSelection(null);
     dispatch({ type: 'draw-card', seat: 'player' });
   }
 
-  function chooseSquare(position: BoardPosition) {
+  function trackCardPointer(cardId: string, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!canPlay || event.pointerType !== 'mouse' || event.button !== 0) return;
+    cardDrag.current = {
+      cardId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, started: false,
+    };
+  }
+
+  function cancelCardDrag() {
+    const drag = cardDrag.current;
+    cardDrag.current = null;
+    if (drag?.started) setSelection((current) => current?.source === 'drag' ? null : current);
+  }
+
+  function chooseSquare(position: BoardPosition, cardId = selectedCardId) {
     if (locked) return;
     restoreTurnFocus.current = true;
     if (pendingTarget) dispatch({ type: 'select-target', seat: 'player', position });
-    else if (selectedCardId) dispatch({ type: 'place-card', seat: 'player', cardId: selectedCardId, position });
-    setSelectedCardId(null);
+    else if (cardId) dispatch({ type: 'place-card', seat: 'player', cardId, position });
+    setSelection(null);
   }
+
+  function moveCardPointer(event: ReactPointerEvent<HTMLElement>) {
+    const drag = cardDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    if (!(event.buttons & 1) || !canPlay) {
+      cancelCardDrag();
+      return;
+    }
+    if (drag.started || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < CARD_DRAG_THRESHOLD) return;
+    drag.started = true;
+    suppressDragClick.current = true;
+    playClick();
+    setSelection({ cardId: drag.cardId, source: 'drag' });
+  }
+
+  function releaseCardPointer(event: ReactPointerEvent<HTMLElement>) {
+    const drag = cardDrag.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    cancelCardDrag();
+    if (!drag.started || !canPlay) return;
+
+    const cell = event.target instanceof Element ? event.target.closest('td') : null;
+    const row = cell?.closest('tr');
+    if (!cell || !row || row.closest('table') !== boardRef.current) return;
+
+    const position = { row: row.rowIndex, column: cell.cellIndex };
+    const legal = getLegalPlacementPositions(match, 'player', drag.cardId, SHARED_COMBAT_CATALOG);
+    if (legal.some(({ row, column }) => row === position.row && column === position.column)) {
+      chooseSquare(position, drag.cardId);
+    }
+  }
+
+  useEffect(() => {
+    // A release outside the combat view can only cancel the drag.
+    const cancel = (event: PointerEvent) => {
+      if (cardDrag.current?.pointerId === event.pointerId) cancelCardDrag();
+    };
+    window.addEventListener('pointerup', cancel);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancelCardDrag);
+    return () => {
+      window.removeEventListener('pointerup', cancel);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancelCardDrag);
+    };
+  }, []);
 
   function keepTargetFocus(event: KeyboardEvent<HTMLTableElement>) {
     if (event.key !== 'Tab' || !pendingTarget || request?.status === 'failed') return;
@@ -268,8 +340,17 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       '--board-columns': match.rules.columns, '--board-rows': match.rules.rows,
       '--rune-return-duration': `${RUNE_RETURN_MS}ms`,
     } as CSSProperties}
+      onPointerDownCapture={() => { suppressDragClick.current = false; }}
+      onPointerMove={moveCardPointer}
+      onPointerUp={releaseCardPointer}
+      onClickCapture={(event) => {
+        if (!suppressDragClick.current || event.detail === 0) return;
+        suppressDragClick.current = false;
+        event.stopPropagation();
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
+        cancelCardDrag();
         setHoveredPosition(null);
         setFocusedPosition(null);
       }}>
@@ -295,7 +376,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                   disabled={!canEndTurn}
                   onClick={() => {
                     restoreTurnFocus.current = true;
-                    setSelectedCardId(null);
+                    setSelection(null);
                     dispatch({ type: 'end-turn', seat: 'player' });
                   }}
                 />
@@ -396,7 +477,11 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       <footer>
         <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
           cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
-          onSelect={(id) => { playClick(); setSelectedCardId((current) => current === id ? null : id); }} />
+          onSelect={(cardId) => {
+            playClick();
+            setSelection((current) => current?.cardId === cardId ? null : { cardId, source: 'click' });
+          }}
+          onCardPointerDown={trackCardPointer} />
       </footer>
       {placedRune && origin && !placementLightning && (
         <div ref={flyingArtwork} className="combat-board__flying-artwork" data-projectile={projectile} aria-hidden="true">

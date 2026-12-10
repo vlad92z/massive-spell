@@ -1,3 +1,4 @@
+import type { PointerEventHandler } from 'react';
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
@@ -29,9 +30,10 @@ interface SharedRuneCardProps {
   isSelected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
+  onPointerDown?: PointerEventHandler<HTMLButtonElement>;
 }
 
-export function SharedRuneCard({ card, size, isSelected = false, disabled, onClick }: SharedRuneCardProps) {
+export function SharedRuneCard({ card, size, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const frame = {
     className: `shared-rune-card shared-rune-card--${size}`,
@@ -59,7 +61,8 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
 
   if (onClick) {
     return (
-      <button {...frame} type="button" disabled={disabled} aria-pressed={isSelected} onClick={onClick}>
+      <button {...frame} type="button" disabled={disabled} aria-pressed={isSelected} onClick={onClick}
+        onPointerDown={onPointerDown}>
         {content}
       </button>
     );

@@ -22,6 +22,7 @@
 .combat-hand > li + li { margin-inline-start: calc(-1 * var(--hand-card-overlap)); }
 .combat-hand > li[data-selected='true'] { z-index: 1; }
 .combat-hand > li:is(:hover, :focus-within) { z-index: 2; }
+.combat-hand button.shared-rune-card { user-select: none; }
 
 .combat-screen--match > footer > .combat-hand:has(> li:nth-child(5)) {
   --hand-card-overlap: calc(var(--hand-card-width) * 0.2);
