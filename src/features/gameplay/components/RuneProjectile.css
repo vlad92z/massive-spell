@@ -1,0 +1,154 @@
+.combat-board__flying-artwork[data-projectile] {
+  top: 0;
+  left: 0;
+  width: clamp(1.15rem, 4.5vmin, 3rem);
+  aspect-ratio: 1;
+}
+
+.combat-board__flying-artwork:is([data-projectile='frost'], [data-projectile='wind']) {
+  width: clamp(0.85rem, 3.35vmin, 2.25rem);
+}
+
+.combat-fireball,
+.combat-icicle,
+.combat-wind-projectile {
+  position: absolute;
+  inset: 0;
+}
+
+.combat-fireball {
+  isolation: isolate;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 64% 44%, #fffce0 5%, #fff397 22%, #ffa52d 48%, #ff490baf 64%, transparent 73%);
+}
+
+.combat-fireball::before,
+.combat-fireball::after {
+  position: absolute;
+  content: '';
+}
+
+.combat-fireball::before {
+  z-index: -1;
+  inset: -18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ff9339b0 20%, #ff501770 48%, transparent 70%);
+}
+
+.combat-fireball::after {
+  z-index: -1;
+  inset: 18% 28% 12% -135%;
+  border-radius: 70% 38% 56% 70%;
+  background:
+    radial-gradient(ellipse at 89% 46%, #fff89eaf 4%, #ff932ac0 26%, transparent 61%),
+    radial-gradient(ellipse at 75% 52%, #f97024bb 12%, #de492263 35%, transparent 73%);
+}
+
+.combat-fireball[data-discipline='void'] {
+  background: radial-gradient(ellipse at 64% 44%, #776986 5%, #302438 22%, #100b16 48%, #09070daF 64%, transparent 73%);
+}
+.combat-fireball[data-discipline='void']::before {
+  background: radial-gradient(circle, #5e496eb0 20%, #1c142670 48%, transparent 70%);
+}
+.combat-fireball[data-discipline='void']::after {
+  background: radial-gradient(ellipse at 89% 46%, #796588af 4%, #271e32c0 26%, transparent 61%),
+    radial-gradient(ellipse at 75% 52%, #24192fbb 12%, #100b1663 35%, transparent 73%);
+}
+.combat-fireball[data-discipline='life'] {
+  background: radial-gradient(ellipse at 64% 44%, #f1ffe0 5%, #c8ff97 22%, #69d84d 48%, #258f39af 64%, transparent 73%);
+}
+.combat-fireball[data-discipline='life']::before {
+  background: radial-gradient(circle, #8bea75b0 20%, #3bb95570 48%, transparent 70%);
+}
+.combat-fireball[data-discipline='life']::after {
+  background: radial-gradient(ellipse at 89% 46%, #d5ffa4af 4%, #77db5ac0 26%, transparent 61%),
+    radial-gradient(ellipse at 75% 52%, #52be60bb 12%, #24894463 35%, transparent 73%);
+}
+
+.combat-icicle {
+  filter: drop-shadow(0 0 5px #65ceffb5);
+}
+
+.combat-icicle > span {
+  position: absolute;
+  inset: 12% -34% 12% -27%;
+  background: linear-gradient(150deg, #579abc 3%, #bef5ff 32%, #f4fdff 54%, #82ccf2 56%, #4a8bbf 88%);
+  clip-path: polygon(0 53%, 14% 35%, 9% 9%, 31% 23%, 40% 15%, 57% 31%, 100% 45%, 55% 65%, 31% 90%, 29% 72%, 10% 82%);
+}
+
+.combat-icicle > span::before,
+.combat-icicle > span::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.combat-icicle > span::before {
+  background: #f3fdffdc;
+  clip-path: polygon(9% 9%, 40% 37%, 100% 45%, 36% 49%, 18% 34%);
+}
+
+.combat-icicle > span::after {
+  background: #397eb29e;
+  clip-path: polygon(0 53%, 36% 49%, 55% 65%, 31% 90%, 29% 72%, 10% 82%);
+}
+
+.combat-wind-projectile {
+  isolation: isolate;
+}
+
+.combat-wind-projectile::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 66% 49% 58% 37% / 48% 60% 33% 65%;
+  background:
+    radial-gradient(ellipse at 73% 39%, #f5fbf6e0 8%, #e0eee9a8 26%, transparent 65%),
+    radial-gradient(ellipse at 37% 68%, #e1f2ecd0 4%, #aabeb9a0 38%, transparent 71%),
+    radial-gradient(ellipse at 39% 31%, #ddebe796 12%, transparent 65%);
+  transform: skewY(-12deg);
+  animation: wind-projectile-impact 110ms ease-out var(--projectile-travel) forwards;
+  content: '';
+}
+
+.combat-wind-projectile > span {
+  --trail-bend: -3deg;
+  --trail-opacity: 0.86;
+  --trail-delay: 0ms;
+  position: absolute;
+  z-index: -1;
+  inset: 24% 20% 4% -565%;
+  border-radius: 74% 42% 63% 54% / 48% 70% 40% 34%;
+  background: radial-gradient(ellipse at 79% 52%, #e3eae5d6, #bbd0c875 46%, transparent 82%);
+  mask-image: linear-gradient(to right, transparent, #000 55%);
+  transform-origin: right center;
+  animation: wind-projectile-trail calc(var(--projectile-duration) - var(--trail-delay)) ease-out var(--trail-delay) both;
+}
+
+.combat-wind-projectile > span:nth-child(2) {
+  --trail-bend: 4deg;
+  --trail-opacity: 0.64;
+  --trail-delay: 26ms;
+  inset: 3% 32% 58% -700%;
+}
+
+.combat-wind-projectile > span:nth-child(3) {
+  --trail-bend: -5deg;
+  --trail-opacity: 0.46;
+  --trail-delay: 50ms;
+  inset: 67% 38% -7% -760%;
+}
+
+@keyframes wind-projectile-trail {
+  0% { opacity: 0; transform: translateX(0) skewY(0deg) scaleX(0.28); }
+  22% { opacity: var(--trail-opacity); }
+  62% { opacity: calc(var(--trail-opacity) * 0.76); }
+  100% { opacity: 0; transform: translateX(-4%) skewY(var(--trail-bend)) scaleX(1.08); }
+}
+
+@keyframes wind-projectile-impact {
+  to { opacity: 0; transform: skewY(-12deg) scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-board__flying-artwork[data-projectile] { display: none; }
+}

@@ -522,6 +522,7 @@ export function discoverSoloMapRoad(
   map: SoloMapState,
   target: Extract<MapTravelTarget, { kind: 'road' }>,
   random = Math.random,
+  bossChance?: number | null,
 ): MapRoadDiscoveryResult | null {
   const reachableTarget = getReachableMapTargets(map).find((candidate) => (
     createMapTravelTargetKey(candidate) === createMapTravelTargetKey(target)
@@ -549,11 +550,11 @@ export function discoverSoloMapRoad(
     neighborCoordinate.y,
     map.availableEventTokenIds,
     random,
-    hasDiscoveredBoss(map)
+    hasDiscoveredBoss(map) || bossChance === null
       ? undefined
       : {
         bossMonsterIds: region.bossMonsterIds,
-        chance: Math.min(1, (discoveredForestTileCount + 1) * 0.05),
+        chance: bossChance ?? Math.min(1, (discoveredForestTileCount + 1) * 0.05),
         excludedLocationId: destinationLocation,
       },
   );

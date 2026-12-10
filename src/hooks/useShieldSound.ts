@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import shieldSoundUrl from '../assets/sounds/shield.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useShieldSound(): () => void {
   const soundVolume = useSoundVolume();

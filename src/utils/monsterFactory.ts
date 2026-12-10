@@ -1,7 +1,16 @@
 import type { Enemy, EnemyRune, MonsterId } from '../types/game';
 import type { CardName } from './cardCatalog';
-import { MONSTER_CATALOG } from './monsterCatalog';
+import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createRuneFromCardName } from './runeEffects';
+import { createStarterRoster } from './sharedCombatCatalog';
+
+export function createMonsterRoster(monster: MonsterDefinition) {
+  return createStarterRoster(monster.name, getSharedMonsterHealth(monster), monster.sharedCombat.rosterOverrides);
+}
+
+export function getSharedMonsterHealth(monster: MonsterDefinition): number {
+  return monster.sharedCombat.maxHealth ?? monster.maxHealth;
+}
 
 export function createMonsterEnemy(monsterId: MonsterId): Enemy {
   const monster = MONSTER_CATALOG[monsterId];

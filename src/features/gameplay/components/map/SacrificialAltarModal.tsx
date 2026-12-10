@@ -95,7 +95,7 @@ export function SacrificialAltarModal(): ReactElement | null {
                 Sacrificial Altar
               </h2>
               <p id="sacrificial-altar-description" className="mt-3 text-xs text-[#b5d3bd]">
-                Sacrifice {SACRIFICIAL_ALTAR_HEALTH_COST} health to delete one card from your deck.
+                Sacrifice {SACRIFICIAL_ALTAR_HEALTH_COST} health to remove one rune from your deck.
               </p>
             </div>
             <div className="pixel-game-stat px-4 py-3 text-xs text-[#fff8d8]">

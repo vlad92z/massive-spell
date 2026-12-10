@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const clearSoloState = vi.fn();
 const saveSoloState = vi.fn();
 
-vi.mock('../../utils/soloPersistence', () => ({
+vi.mock('../../utils/legacySoloPersistence', () => ({
   clearSoloState,
   saveSoloState,
 }));

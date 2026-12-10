@@ -1,0 +1,232 @@
+.shared-rune-card {
+  --discipline-accent: #b5d3bd;
+  --card-height: 18rem;
+  --card-width: calc(var(--card-height) * 5 / 7);
+  --card-inset: 6px;
+  --power-size: clamp(1rem, var(--card-height) / 11.25, 1.625rem);
+  --title-size: 0.6875rem;
+  --effect-line-height: 1rem;
+  --effect-padding: 4.5px;
+  --effect-row-height: calc(3 * var(--effect-line-height) + 2 * var(--effect-padding) + 2px);
+  --effect-row-size: var(--effect-row-height);
+  --diamond-size: 0.625rem;
+  --metal: #727883;
+  --frame-width: 2px;
+  --frame-radius: 7px;
+  --frame-radius-alt: var(--frame-radius);
+  --frame-bottom: var(--metal);
+  --texture: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 4px);
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-rows: auto minmax(0, 1fr) repeat(2, var(--effect-row-size));
+  row-gap: 2px;
+  width: var(--card-width);
+  height: var(--card-height);
+  padding: var(--card-inset);
+  border: var(--frame-width) solid var(--metal);
+  border-bottom-color: var(--frame-bottom);
+  border-radius: var(--frame-radius) var(--frame-radius-alt);
+  background: var(--texture), linear-gradient(145deg,
+    color-mix(in srgb, var(--discipline-accent) 44%, #151b20),
+    color-mix(in srgb, var(--discipline-accent) 20%, #151b20) 55%,
+    color-mix(in srgb, var(--discipline-accent) 36%, #151b20));
+  box-shadow: inset 0 0 0 2px #0b1018, 2px 3px 0 #101014;
+  color: #fff8e4;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.shared-rune-card[data-discipline='fire'] { --discipline-accent: #fa806b; }
+.shared-rune-card[data-discipline='frost'] { --discipline-accent: #88dcff; }
+.shared-rune-card[data-discipline='wind'] { --discipline-accent: #f5f2df; }
+.shared-rune-card[data-discipline='void'] { --discipline-accent: #d5a1f9; }
+.shared-rune-card[data-discipline='life'] { --discipline-accent: #a2d88d; }
+.shared-rune-card[data-discipline='lightning'] { --discipline-accent: #ffd16e; }
+
+.shared-rune-card--compact {
+  --card-height: 13.5rem;
+  --diamond-size: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.shared-rune-card::before,
+.shared-rune-card::after {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  width: var(--diamond-size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid var(--metal);
+  background: linear-gradient(135deg, #fff8, transparent 55%, #0007), var(--discipline-accent);
+  box-shadow: 0 0 0 1px #101014;
+  content: '';
+  pointer-events: none;
+}
+
+.shared-rune-card::before { top: 0; }
+.shared-rune-card::after { top: 100%; }
+
+.shared-rune-card__box {
+  --box-border: #626874;
+  border: 1px solid var(--box-border);
+  background: #222b36;
+}
+
+.shared-rune-card__header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  padding: 2px 5px 2px 2px;
+  text-align: left;
+}
+
+.shared-rune-card__header .combat-stat-badge {
+  --badge-size: var(--power-size);
+  --badge-border-width: 1px;
+  margin: -2px 0;
+  box-sizing: border-box;
+  height: var(--badge-size);
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 1px solid transparent;
+  border-right-color: var(--box-border);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 4px #100c1580;
+  font-size: calc(var(--power-size) * 0.71);
+}
+
+.shared-rune-card__header .combat-stat-badge--power { margin-left: -2px; }
+
+.shared-rune-card__title {
+  padding-left: 4px;
+  font-size: var(--title-size);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.shared-rune-card__artwork {
+  position: relative;
+  border: 1px solid var(--metal);
+  background: #101921;
+}
+
+.shared-rune-card__effects {
+  display: grid;
+  align-content: safe center;
+  overflow: auto;
+  padding: var(--effect-padding) 4px;
+  font-family: system-ui, sans-serif;
+  line-height: var(--effect-line-height);
+  text-align: left;
+}
+
+.shared-rune-card__effects--passive { background: #161c27; }
+.shared-rune-card__effects strong { color: var(--discipline-accent); }
+
+.shared-rune-card--compact .shared-rune-card__effects { font-size: 0.65625rem; }
+
+.shared-rune-card__stat-effect {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.shared-rune-card__stat-effect .combat-stat-badge {
+  --badge-size: min(0.9375rem, var(--effect-line-height));
+  --badge-border-width: 1px;
+}
+
+button.shared-rune-card:enabled:hover:not([aria-pressed='true']) { transform: translateY(-6px); }
+button.shared-rune-card[aria-pressed='true'] { transform: translateY(-10px); }
+button.shared-rune-card:disabled { opacity: 0.6; }
+
+button.shared-rune-card[aria-pressed='true'],
+button.shared-rune-card:focus-visible {
+  outline: 3px solid var(--pixel-focus, #f2c14e);
+  outline-offset: 3px;
+}
+
+.shared-rune-card--hand {
+  --card-height: var(--hand-card-height);
+  --card-inset: clamp(4px, 0.42vw, 7px);
+  --power-size: clamp(1rem, var(--card-height) / 12.6, 1.625rem);
+  --title-size: clamp(0.6875rem, var(--card-height) * 0.055, 1.2rem);
+  --effect-line-height: clamp(0.82rem, 1.6dvh, 1.02rem);
+  --effect-padding: clamp(3.5px, 0.4dvh + 1.5px, 5.5px);
+  --metal: color-mix(in srgb, var(--discipline-accent), #6b6b70 63%);
+  --frame-width: 3px;
+  --frame-radius: 8px;
+  --frame-radius-alt: 4px;
+  --frame-bottom: color-mix(in srgb, var(--metal), black 34%);
+  border-top-color: color-mix(in srgb, var(--metal), white 22%);
+  background: repeating-linear-gradient(132deg, #fff1 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, color-mix(in srgb, var(--discipline-accent), #151b20 64%),
+      color-mix(in srgb, var(--discipline-accent), #151b20 85%) 70%), var(--combat-grain);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px #dcd5cc75, inset 0 0 0 3px #111315a8, 2px 3px 0 #101014, 0 6px 9px #0a0b0dc0;
+  font-family: var(--combat-type);
+  font-size: clamp(0.72rem, 0.85vw, 0.94rem);
+}
+
+.shared-rune-card--hand[data-discipline='fire'] { --discipline-accent: #c36c58; }
+.shared-rune-card--hand[data-discipline='frost'] { --discipline-accent: #668ec1; }
+.shared-rune-card--hand[data-discipline='wind'] { --discipline-accent: #a1b690; }
+
+.shared-rune-card--hand::before,
+.shared-rune-card--hand::after { content: none; }
+
+.shared-rune-card--back {
+  --discipline-accent: #a69d89;
+  --frame-width: 2px;
+  --frame-radius: 4px;
+  --frame-radius-alt: 3px;
+  --diamond-size: 27%;
+  display: block;
+  box-shadow: inset 0 0 0 1px #c7bca580, inset 0 0 0 3px #151619, 1px 2px 2px #101014;
+}
+
+.shared-rune-card--back::before {
+  top: 50%;
+  background: linear-gradient(135deg, #a89c80, #312d29);
+  content: '';
+}
+
+.shared-rune-card--hand .shared-rune-card__title {
+  font-family: var(--combat-type);
+  font-weight: 700;
+  text-shadow: 0 1px 2px #141013;
+}
+
+.shared-rune-card--hand .shared-rune-card__artwork {
+  border-width: 1px 0;
+  border-color: #a9aaab66;
+}
+
+.shared-rune-card--hand .shared-rune-card__box {
+  --box-border: color-mix(in srgb, var(--metal), #211d1d 42%);
+  border-radius: 3px 1px;
+  background: linear-gradient(140deg,
+    color-mix(in srgb, var(--discipline-accent), #2a2928 82%),
+    color-mix(in srgb, var(--discipline-accent), #1c1f23 91%)), var(--combat-grain);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px #131012a9;
+}
+
+.shared-rune-card--hand .shared-rune-card__effects {
+  font-family: inherit;
+  scrollbar-width: thin;
+}
+
+.shared-rune-card--hand .shared-rune-card__effects strong { color: #fff0c9; }
+
+button.shared-rune-card--hand:disabled { opacity: 0.75; }
+
+.shared-rune-card__effects .combat-stat-badge {
+  --badge-size: min(0.9375rem, var(--effect-line-height));
+  --badge-border-width: 1px;
+  vertical-align: middle;
+}

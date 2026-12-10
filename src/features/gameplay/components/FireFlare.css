@@ -1,0 +1,59 @@
+.combat-fire-flare {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  animation: fire-flare var(--flare-duration) ease-out var(--flare-delay) both;
+}
+
+.combat-fire-flare::before {
+  position: absolute;
+  inset: 18% -12% -12%;
+  background: radial-gradient(ellipse at 50% 73%, #ff9a4566, #ec4b1c36 42%, transparent 70%);
+  content: '';
+}
+
+.combat-fire-flare > span {
+  --drift: 0%;
+  --rise: -90%;
+  --stagger: 0ms;
+  position: absolute;
+  bottom: 8%;
+  width: 25%;
+  aspect-ratio: 0.55;
+  border-radius: 70% 30% 60% 40%;
+  background: radial-gradient(ellipse at 50% 70%, #fff1ad 3%, #ffb345 27%, #ed571ca8 53%, transparent 72%);
+  animation: fire-flare-wisp calc(var(--flare-duration) - var(--stagger)) ease-out
+    calc(var(--flare-delay) + var(--stagger)) both;
+}
+
+.combat-fire-flare > span:nth-child(1) { left: 10%; bottom: 7%; --drift: -36%; --rise: -55%; }
+.combat-fire-flare > span:nth-child(2) { left: 27%; bottom: 2%; width: 23%; --drift: 14%; --stagger: 64ms; }
+.combat-fire-flare > span:nth-child(3) { left: 47%; bottom: 8%; width: 28%; --drift: -18%; --rise: -102%; }
+.combat-fire-flare > span:nth-child(4) { left: 66%; width: 19%; --drift: 48%; --stagger: 42ms; }
+.combat-fire-flare > span:nth-child(n+5) {
+  width: 3%;
+  aspect-ratio: 0.74;
+  border-radius: 50%;
+  background: #ffe08e;
+  box-shadow: 0 0 4px #ff8526;
+}
+.combat-fire-flare > span:nth-child(5) { left: 23%; bottom: 47%; --drift: -330%; --rise: -1030%; --stagger: 22ms; }
+.combat-fire-flare > span:nth-child(6) { left: 53%; bottom: 53%; --drift: 260%; --rise: -970%; --stagger: 82ms; }
+.combat-fire-flare > span:nth-child(7) { left: 75%; bottom: 39%; --drift: 380%; --rise: -1340%; --stagger: 54ms; }
+
+@keyframes fire-flare {
+  0%, 100% { opacity: 0; }
+  19% { opacity: 0.85; }
+  56% { opacity: 0.65; }
+}
+
+@keyframes fire-flare-wisp {
+  0% { transform: translate(0, 8%) scale(0.52); opacity: 0; }
+  22% { opacity: 0.95; }
+  100% { transform: translate(var(--drift), var(--rise)) scale(0.45, 1.25); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-fire-flare { display: none; }
+}

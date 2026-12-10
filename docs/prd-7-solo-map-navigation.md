@@ -1,65 +1,31 @@
-# Solo Map Navigation
+# Greenwood navigation
 
-## Goal
+The Adventure map connects encounters and preserves discovered paths for backtracking. [Shared-board combat](prd-9-shared-board-combat.md) covers matches and rewards.
 
-Put a persistent traversable map between solo encounters.
+## Tile topology
 
-## Tile Model
+Tiles use integer grid coordinates and a 256×256 local coordinate space. The camp at tile `(0,0)` starts at its center, `(128,128)`, with access to all eight roads. Forest locations form the path A–B–C–D.
 
-- Infinite integer grid; start tile `(0,0)`.
-- All tiles use `tile_1.png`, native 256×256.
-- Start tile: center `(128,128)`; connects to all 8 roads; no A–D encounters.
-- Forest locations: A `(91,73)`, B `(137,100)`, C `(95,160)`, D `(156,190)`.
-- Internal graph: A–B–C–D.
-- Roads: A → left-75/top-75; B → top-195/right-75; C → left-155/bottom-75; D → right-155/bottom-195.
-- Opposites preserve coordinate: left/right 75, left/right 155, top/bottom 75, top/bottom 195.
+| Forest location | Local position | Roads |
+| --- | --- | --- |
+| A | `(91,73)` | `left-75`, `top-75` |
+| B | `(137,100)` | `top-195`, `right-75` |
+| C | `(95,160)` | `left-155`, `bottom-75` |
+| D | `(156,190)` | `right-155`, `bottom-195` |
 
-## Navigation
+Roads join opposing edges at the same offset. A frontier road reveals a neighboring tile and leads to the location on its receiving edge. Once both tiles exist, the reachable target is the connected location across the boundary. Internal moves and cross-tile moves are limited to graph neighbors. Backtracking through camp, cleared locations, and empty locations remains available.
 
-- Only graph-adjacent targets interactive.
-- Frontier road click creates missing neighbor, then arrives at receiving road’s location.
-- Existing neighbor exposes its connected location directly; no wind marker between discovered tiles.
-- Cleared locations remain traversable.
-- Camera centers player; all discovered tiles remain rendered.
+## Encounters and discovery
 
-## Markers
+- Greenwood has a finite pool of combat event tokens. Assign tokens as tiles are revealed. When the pool is exhausted, remaining positions can be empty. The active Adventure pool uses combat tokens from the region catalogue.
+- The run's win count sets the type of all uncleared ordinary encounters, including those already visible. The first three wins are against Goblin, Witch, and Shade. Subsequent ordinary encounters remain Shade.
+- After three wins, the next newly revealed tile places Golem Lord. The usual placement excludes the arrival site. When the pool is already empty, the fallback can place the boss on the arrival site. Frontier exploration remains possible until a boss has been discovered. Once the boss is placed and the pool is empty, existing routes remain traversable.
+- Arriving at an uncleared combat or boss location opens its Discipline Draft. A win marks the location cleared and advances the run before opening any reward. Confirming or skipping the reward returns to the same location. Golem Lord's defeat completes the run.
 
-- Life: player.
-- Fire: uncleared encounter.
-- Frost: cleared encounter.
-- Wind: unexplored frontier.
-- Marker center uses supplied coordinate; art displays at 32×32.
+## State and interaction
 
-## State + Flow
+Save discovered tiles, remaining tokens, cleared events, the current position, and the active encounter in the Adventure session. A road reveal can be saved before the arrival, so a reload during travel can show the revealed tile with the player still at the last committed position. Walking, camera movement, and focus stay in the UI.
 
-- Serializable tile record, encounters, player position, `soloPhase`, nullable active encounter.
-- New Run → map.
-- Cleared arrival → map movement only.
-- Uncleared arrival → Goblin encounter → reward → Return to Map.
-- Location clears only when leaving rewards.
-- Continue restores map, encounter, or reward.
-- Save schema 29; older saves invalid.
+The map distinguishes the current position, reachable locations, uncleared encounters, cleared locations, and unexplored roads. Travel locks map input during animation. Keyboard travel keeps real focus and the map restores focus to the current location when a reward closes.
 
-## Greenwood Final Boss
-
-- Each newly discovered forest tile rolls once for a boss: 5% on the first tile, then +5 percentage points per tile, capped at 100%.
-- Boss placement excludes the receiving location used to enter a newly discovered tile.
-- Only one boss is placed. Greenwood selects randomly from its boss list; currently Golem Lord only.
-- Empty tiles remain discoverable after normal events run out until the boss appears. Frontier exploration then closes once both the event pool is empty and the boss exists.
-- Golem Lord: 50 health, Life-only enemy board, `golem.png`; repeats four Barricades, three Hurl Rocks, then one Avalanche.
-- Hurl Rock costs 2 and deals 8 damage. Avalanche costs 5 and says `Destroy a rune`; Golem Lord chooses one player-wall target randomly.
-- Zero boss health or a full player wall ends the adventure immediately in victory, without card or Arcane Dust rewards.
-
-## Acceptance
-
-- Start exposes 8 roads.
-- Every road enters correct neighboring location.
-- Backtracking works internally and across tiles.
-- Discovered edges hide wind markers; duplicate tiles never created.
-- Uncleared locations launch combat; cleared locations do not.
-- Reward exit clears the active location and returns to the map.
-- Pointer travel neutral; keyboard travel keeps real focus.
-
-## Unresolved Questions
-
-- None.
+[`soloMap.ts`](../src/utils/soloMap.ts) owns topology and navigation. [`sharedAdventure.ts`](../src/utils/sharedAdventure.ts) supplies the active pool, encounter tiers, and boss unlock. [`SoloMapBoard.tsx`](../src/features/gameplay/components/map/SoloMapBoard.tsx) renders movement and markers. The [architecture guide](architecture.md) covers session persistence.

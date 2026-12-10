@@ -1,0 +1,207 @@
+:root {
+  --woodland-type: Georgia, 'Times New Roman', serif;
+  --woodland-ivory: #fff1ce;
+  --woodland-blue: #65baff;
+  --woodland-muted: #b7cbd3;
+  --woodland-line: #8ea8b53b;
+  --woodland-scene: #14212a url('../assets/combat/woodland-altar.jpg') center / cover no-repeat;
+  --woodland-slate: linear-gradient(#202f3b, #131d26);
+}
+
+.woodland-screen,
+.woodland-dialog {
+  color-scheme: dark;
+  color: var(--woodland-ivory);
+  scrollbar-color: #587183 #16232f;
+}
+
+.woodland-screen {
+  min-height: 100dvh;
+  background: var(--woodland-scene) fixed;
+}
+
+.woodland-screen h1,
+.woodland-screen h2,
+.woodland-screen h3,
+.woodland-screen h4,
+.woodland-dialog h2,
+.woodland-dialog h3,
+.woodland-dialog h4,
+.woodland-heading,
+.woodland-button {
+  font-family: var(--woodland-type);
+  font-weight: 700;
+}
+
+.woodland-heading { text-shadow: 0 2px 4px #070e15; }
+
+.woodland-panel,
+.woodland-button {
+  border: 3px solid #817a72;
+  border-color: #9c9388 #766b60 #544a41 #8a7f72;
+  border-radius: 0.5rem;
+  background: var(--woodland-slate);
+  box-shadow: inset 0 0 0 1px #10161e, 0 4px 10px #060e17a6;
+}
+
+.woodland-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  min-height: 2.75rem;
+  padding: 0.4em 0.9em;
+  color: var(--woodland-ivory);
+  font-size: 1rem;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 2px 2px #080f18;
+}
+
+.woodland-button--primary {
+  background: linear-gradient(#1c516c, #143448);
+  box-shadow: inset 0 0 0 1px var(--woodland-blue), 0 4px 10px #060e17a6;
+}
+
+.woodland-button:not(:disabled):is(:hover, [aria-pressed='true']) {
+  background: linear-gradient(#28495d, #192d3e);
+}
+
+.woodland-button--primary:not(:disabled):hover { background: linear-gradient(#245e7c, #163c53); }
+.woodland-button:disabled { opacity: 0.6; }
+
+.woodland-screen :is(button, a, select, summary):focus-visible,
+.woodland-dialog :is(button, input):focus-visible,
+.woodland-button:focus-visible,
+.woodland-button[data-active='true'],
+.arena-enemy[data-active='true'] {
+  outline: 2px solid var(--woodland-blue);
+  outline-offset: 3px;
+}
+
+.woodland-muted { color: var(--woodland-muted); }
+
+.woodland-surface {
+  border: 1px solid var(--woodland-line);
+  border-radius: 0.45rem;
+  background: #0c1721ad;
+}
+
+.woodland-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.6rem, 2vw, 1.5rem);
+  background: #060c15bb;
+  backdrop-filter: blur(3px);
+}
+
+.woodland-dialog {
+  max-height: 90dvh;
+}
+
+.woodland-menu {
+  --menu-padding: 5rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--menu-padding) 1.5rem calc(var(--menu-padding) + 5dvh);
+}
+
+.woodland-menu--main { --menu-padding: clamp(1.5rem, 7dvh, 4rem); }
+
+.woodland-menu__toolbar {
+  position: absolute;
+  inset: clamp(0.75rem, 2.5vw, 2.25rem) clamp(0.75rem, 2.5vw, 2.25rem) auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.woodland-menu__body {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 36rem);
+  gap: clamp(1.5rem, 6.5dvh, 4rem);
+  text-align: center;
+}
+
+.woodland-menu--main .woodland-menu__body { gap: clamp(1.4rem, 4.5dvh, 3rem); }
+
+.woodland-menu__emblem {
+  position: relative;
+  display: block;
+  width: clamp(3rem, 12dvh, 7.5rem);
+  aspect-ratio: 1;
+  margin: 0 auto clamp(0.3rem, 1.5dvh, 0.9rem);
+}
+
+.woodland-menu__emblem .discipline-rune-art { background: none; }
+
+.woodland-menu__title {
+  font-size: clamp(2.75rem, min(4.5vw, 9dvh), 4.75rem);
+  line-height: 0.96;
+}
+
+.woodland-menu--main .woodland-menu__title {
+  font-size: clamp(3.05rem, min(8.1vw, 14dvh), 8.25rem);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+}
+
+.woodland-menu__actions {
+  display: grid;
+  gap: clamp(0.65rem, 1.75dvh, 1.15rem);
+  width: min(100%, clamp(19rem, 26.5vw, 27.5rem));
+}
+
+.woodland-menu__actions .woodland-button {
+  flex-direction: column;
+  width: 100%;
+  min-height: clamp(3rem, 8.4dvh, 5rem);
+  font-size: clamp(1.15rem, min(2.7vw, 4.35dvh), 2.6rem);
+}
+
+.woodland-menu--main .woodland-menu__actions .woodland-button {
+  height: clamp(3rem, 8.4dvh, 5rem);
+  padding-block: 0;
+}
+
+.woodland-menu__actions .click-sound-button__description {
+  color: #bbdce9;
+  font-size: 0.63em;
+}
+
+.woodland-menu__actions .woodland-button:has(.click-sound-button__description) {
+  padding-block: 0.35em;
+}
+
+.arena-enemy {
+  display: grid;
+  overflow: hidden;
+  grid-template-rows: auto 1fr;
+  text-align: left;
+}
+
+.arena-enemy:hover { border-color: #a4b2ba #677888 #536071 #8495a4; }
+
+.arena-enemy__portrait {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: radial-gradient(ellipse at 50% 60%, #304554, #121b26 72%);
+  border-bottom: 1px solid #aab1b254;
+}
+
+.arena-balance-table tbody tr:nth-child(even) { background: #8dbbd90a; }
+
+.arena-balance-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #253745;
+  box-shadow: 0 1px 0 #607681;
+}

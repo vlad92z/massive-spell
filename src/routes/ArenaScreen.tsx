@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ClickSoundButton } from '../components/ClickSoundButton';
+import { Link } from 'react-router-dom';
 import { ArenaEnemyOverlay } from '../features/arena/components/ArenaEnemyOverlay';
+import { monsterCombatPortraits } from '../features/gameplay/components/combatPortraits';
 import { useClickSound } from '../hooks/useClickSound';
 import type { MonsterId } from '../types/game';
 import { getArenaMonsterDetails } from '../utils/arenaCatalog';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
+import { getSharedMonsterHealth } from '../utils/monsterFactory';
 
 const monsters = Object.values(MONSTER_CATALOG);
 
-export function ArenaScreen() {
-  const navigate = useNavigate();
+export function ArenaBestiary() {
   const playClickSound = useClickSound();
   const [selectedMonsterId, setSelectedMonsterId] = useState<MonsterId | null>(null);
   const [activeMonsterId, setActiveMonsterId] = useState<MonsterId | null>(null);
@@ -32,6 +32,7 @@ export function ArenaScreen() {
 
   const openMonster = useCallback((monsterId: MonsterId) => {
     playClickSound();
+    monsterButtonRefs.current[monsterId]?.focus();
     setSelectedMonsterId(monsterId);
   }, [playClickSound]);
 
@@ -53,8 +54,10 @@ export function ArenaScreen() {
     const monsterIds = monsters.map(({ id }) => id);
     const focusedMonsterId = monsterIds.find((monsterId) => (
       monsterButtonRefs.current[monsterId] === document.activeElement
-    )) ?? activeMonsterId;
-    const currentIndex = focusedMonsterId === null ? -1 : monsterIds.indexOf(focusedMonsterId);
+    ));
+    if (!focusedMonsterId && event.target instanceof HTMLElement && event.target.closest('a, button')) return;
+    const selection = focusedMonsterId ?? activeMonsterId;
+    const currentIndex = selection === null ? -1 : monsterIds.indexOf(selection);
 
     if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
       event.preventDefault();
@@ -69,11 +72,11 @@ export function ArenaScreen() {
 
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
       event.preventDefault();
-      if (focusedMonsterId === null) {
+      if (selection === null) {
         focusMonster(monsterIds[0]);
         playClickSound();
       } else {
-        openMonster(focusedMonsterId);
+        openMonster(selection);
       }
     }
   }, [activeMonsterId, focusMonster, openMonster, playClickSound, selectedMonsterId]);
@@ -84,28 +87,14 @@ export function ArenaScreen() {
   }, [handleGridKeyDown]);
 
   return (
-    <main className="pixel-screen min-h-screen px-6 py-8 font-pixel md:px-10 md:py-10">
+    <main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10">
+      <div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button" onClick={playClickSound}>Back</Link></div>
       <div className="mx-auto w-full max-w-6xl">
-        <header className="pixel-panel p-2">
-          <div className="pixel-panel-inset flex flex-wrap items-center justify-between gap-5 px-6 py-6 md:px-8">
-            <div>
-              <div className="mb-2 text-[10px] uppercase tracking-[0.24em] text-[#f2c14e]">Enemy Catalogue</div>
-              <h1 className="font-pixel text-3xl uppercase tracking-[0.12em] text-[#fff8d8] [text-shadow:3px_3px_0_#141313] md:text-4xl">
-                Arena
-              </h1>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.1em] text-[#b5d3bd]">
-                Inspect turn cycles and possible loot
-              </p>
-            </div>
-            <ClickSoundButton
-              title="Back to Menu"
-              action={() => navigate('/')}
-              className="pixel-game-button px-5 py-4 text-xs tracking-[0.1em]"
-            />
-          </div>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="woodland-heading text-4xl sm:text-5xl">Bestiary</h1>
         </header>
 
-        <section aria-label="Enemies" className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-6">
+        <section aria-label="Enemies" className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-5">
           {monsters.map((monster) => (
             <button
               key={monster.id}
@@ -121,42 +110,21 @@ export function ArenaScreen() {
               }}
               onPointerDown={() => setActiveMonsterId(null)}
               data-active={activeMonsterId === monster.id ? 'true' : undefined}
-              className="pixel-game-panel group flex min-h-105 flex-col p-5 text-left focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#fff8d8] data-[active=true]:outline-4 data-[active=true]:outline-offset-4 data-[active=true]:outline-[#ffdc52]"
+              className="woodland-panel arena-enemy"
               aria-label={`View ${monster.name} details`}
             >
-              <div className="flex items-start justify-between gap-4">
-                <h2 className="pixel-section-title text-xl">{monster.name}</h2>
-                {monster.isBoss && (
-                  <span className="pixel-game-stat bg-[#8d3030] px-2.5 py-2 text-[9px] uppercase tracking-[0.12em] text-[#fff8d8]">
-                    Boss
-                  </span>
-                )}
-              </div>
-
-              <div className="flex min-h-0 flex-1 items-center justify-center py-5">
-                <img
-                  src={monster.imageSrc}
-                  alt={monster.name}
-                  className="h-64 w-full object-contain [image-rendering:pixelated] drop-shadow-[7px_7px_0_#141313] group-hover:translate-y-[-4px]"
-                />
-              </div>
-
-              <div className="mt-auto w-full">
-                <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.1em] text-[#fff8d8]">
-                  <span>Health</span>
-                  <span>{monster.maxHealth} / {monster.maxHealth}</span>
-                </div>
-                <div className="pixel-health-track" aria-label={`${monster.maxHealth} of ${monster.maxHealth} health`}>
-                  <div className="pixel-health-fill w-full" />
+              <img src={monsterCombatPortraits[monster.id]} alt="" className="arena-enemy__portrait" />
+              <div className="space-y-1 px-4 py-3">
+                <h2 className="text-2xl">{monster.name}</h2>
+                <div className="woodland-muted flex items-center justify-between gap-2 text-sm">
+                  <span>{getSharedMonsterHealth(monster)} HP</span>
+                  {monster.isBoss && <span className="text-[#ffc4a3]">Boss</span>}
                 </div>
               </div>
             </button>
           ))}
         </section>
 
-        <p className="mt-6 text-center text-[10px] uppercase tracking-[0.1em] text-[#b5d3bd]">
-          Arrow keys select · Enter opens
-        </p>
       </div>
 
       {selectedDetails && (

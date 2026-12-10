@@ -12,6 +12,7 @@ interface CardViewProps {
   runeTypes: RuneType[];
   variant?: TooltipCardVariant;
   size?: 'default' | 'hand' | 'compact';
+  className?: string;
   isSelected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -25,6 +26,7 @@ export function CardView({
   runeTypes,
   variant = 'default',
   size = 'default',
+  className = '',
   isSelected = false,
   disabled = false,
   onClick,
@@ -63,7 +65,7 @@ export function CardView({
   const titleClassName = isSmallCard
     ? `px-2 py-1 font-pixel text-[10px] leading-tight ${titleTextColor}`
     : `px-3 py-2 font-pixel text-sm leading-tight ${titleTextColor}`;
-  const className = `pixel-game-card flex flex-col rounded-[2px] ${sizeClassName} ${selectedClassName} ${interactiveClassName}`;
+  const cardClassName = `pixel-game-card flex flex-col rounded-[2px] ${sizeClassName} ${selectedClassName} ${interactiveClassName} ${className}`;
 
   const content = (
     <>
@@ -108,14 +110,14 @@ export function CardView({
 
   if (onClick) {
     return (
-      <button type="button" disabled={disabled} onClick={onClick} aria-pressed={isSelected} data-selected={isSelected ? 'true' : undefined} className={className} style={{ backgroundColor: cardBackgroundColor }}>
+      <button type="button" disabled={disabled} onClick={onClick} aria-pressed={isSelected} data-selected={isSelected ? 'true' : undefined} className={cardClassName} style={{ backgroundColor: cardBackgroundColor }}>
         {content}
       </button>
     );
   }
 
   return (
-    <div className={className} style={{ backgroundColor: cardBackgroundColor }}>
+    <div className={cardClassName} style={{ backgroundColor: cardBackgroundColor }}>
       {content}
     </div>
   );

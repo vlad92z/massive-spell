@@ -1,23 +1,22 @@
-import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
+import { QuickPlayScreen } from './routes/QuickPlayScreen'
 import { SoloStartScreen } from './routes/SoloStartScreen'
-import { ArenaScreen } from './routes/ArenaScreen'
-import { useUIActions } from './hooks/useGameActions'
-import { useAppAudioState, useGameStarted } from './hooks/useGameState'
+import { ArenaBestiary } from './routes/ArenaScreen'
+import { ArenaMenu } from './routes/ArenaMenu'
+import { ArenaLibrary } from './features/arena/components/ArenaLibrary'
+import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
+import type { CombatEngine } from './types/combatEngine'
+import { localCombatEngine } from './utils/localCombatEngine'
 
-function App() {
+const ArenaBalance = import.meta.env.DEV
+  ? lazy(() => import('./features/arena/components/ArenaBalance').then((module) => ({ default: module.ArenaBalance })))
+  : null
+
+function App({ combatEngine = localCombatEngine }: { combatEngine?: CombatEngine }) {
   const { isMusicMuted, soundVolume, hasMusicSessionStarted } = useAppAudioState()
-  const { markMusicSessionStarted } = useUIActions()
-  const gameStarted = useGameStarted()
-
-  useEffect(() => {
-    if (gameStarted) {
-      markMusicSessionStarted()
-    }
-  }, [gameStarted, markMusicSessionStarted])
-  
   // Play background music everywhere
   useBackgroundMusic(hasMusicSessionStarted && !isMusicMuted, soundVolume)
 
@@ -53,8 +52,12 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<MainMenu />} />
-        <Route path="/solo" element={<SoloStartScreen />} />
-        <Route path="/arena" element={<ArenaScreen />} />
+        <Route path="/quick-play" element={<QuickPlayScreen combatEngine={combatEngine} />} />
+        <Route path="/solo" element={<SoloStartScreen combatEngine={combatEngine} />} />
+        <Route path="/arena" element={<ArenaMenu />} />
+        <Route path="/arena/bestiary" element={<ArenaBestiary />} />
+        <Route path="/arena/library" element={<ArenaLibrary />} />
+        {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={<main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10"><div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button">Back</Link></div><div className="mx-auto max-w-7xl space-y-6"><h1 className="woodland-heading text-4xl sm:text-5xl">Balance</h1><p role="status" className="woodland-muted text-sm">Loading balance data…</p></div></main>}><ArenaBalance /></Suspense>} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

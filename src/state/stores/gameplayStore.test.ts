@@ -94,7 +94,7 @@ describe('gameplayStore current combat', () => {
       soloMap: {
         ...state.soloMap,
         availableEventTokenIds: getRegionDefinition('greenwood').eventTokens
-          .filter((token) => token.kind === 'combat')
+          .filter((token) => token.kind === 'combat' && token.monsterId === 'goblin')
           .map((token) => token.id),
       },
     }));
@@ -465,6 +465,7 @@ describe('gameplayStore current combat', () => {
     store.setState((state) => ({
       ...state,
       hand: [],
+      enemyQueuedRunes: [{ ...createTestRune('enemy-strike', 'Life', 6), damage: 6 }],
       player: { ...state.player, deck: [], wall: createShieldWall(10), health: 10 },
       enemy: { id: 'goblin', name: 'Goblin', imageSrc: '', health: 10, maxHealth: 10 },
     }));
@@ -484,6 +485,7 @@ describe('gameplayStore current combat', () => {
     store.setState((state) => ({
       ...state,
       hand: [],
+      enemyQueuedRunes: [{ ...createTestRune('enemy-strike', 'Life', 6), damage: 6 }],
       player: { ...state.player, deck: [], wall: createShieldWall(3), health: 10 },
       enemy: { id: 'goblin', name: 'Goblin', imageSrc: '', health: 10, maxHealth: 10 },
     }));
@@ -612,7 +614,9 @@ describe('gameplayStore current combat', () => {
     expect(nextState.soloMap.activeEncounter).toMatchObject({ tileKey: '1,0', locationId: 'B' });
     expect(nextState.soloMap.tiles['1,0'].events.B?.cleared).toBe(false);
     expect(nextState.combatPhase).toBe('player-turn');
-    expect(nextState.enemy?.maxHealth).toBe(20);
+    const nextMonsterId = mapState.soloMap.tiles['1,0'].events.B?.monsterId;
+    expect(nextMonsterId).toBeDefined();
+    expect(nextState.enemy).toMatchObject(createMonsterEnemy(nextMonsterId!));
     expect(nextState.suppressedRunes).toEqual([]);
     expect(nextState.discardPile).toEqual([]);
     expect([...nextState.hand, ...nextState.player.deck].map((rune) => rune.id).sort()).toEqual(
@@ -805,28 +809,23 @@ describe('gameplayStore current combat', () => {
     expect(store.getState().arcaneDust).toBe(10);
   });
 
-  it.each<[RuneType, number]>([
-    ['Fire', 0],
-    ['Life', 1],
-    ['Wind', 2],
-    ['Frost', 3],
-    ['Void', 4],
-    ['Lightning', 5],
-  ])('increments %s rune sound signal after completing a matching row-one slot', (runeType, col) => {
-    const store = createGameplayStoreInstance();
-    const rune = createTestRune(`${runeType.toLowerCase()}-1`, runeType, 0);
+  it.each(['Firebolt', 'Barricade', 'Tornado', 'FrostShield', 'ShadowBolt', 'LightningBolt'] as const)(
+    'increments the canonical sound signal for %s after placement', (cardName) => {
+      const store = createGameplayStoreInstance();
+      const rune = createRuneFromCardName({ id: 'cast-rune', cardName });
 
-    store.setState((state) => ({
-      ...state,
-      hand: [rune],
-      selectedHandRuneId: rune.id,
-      enemy: { id: 'goblin', name: 'Goblin', imageSrc: '', health: 10, maxHealth: 10 },
-    }));
+      store.setState((state) => ({
+        ...state,
+        hand: [rune],
+        selectedHandRuneId: rune.id,
+        enemy: { id: 'goblin', name: 'Goblin', imageSrc: '', health: 10, maxHealth: 10 },
+      }));
 
-    store.getState().castRuneToWall(0, col);
+      store.getState().castRuneToWall(0, 0);
 
-    expect(store.getState().runeSoundSignals[runeType]).toBe(1);
-  });
+      expect(store.getState().runeSoundSignals).toEqual({ [CARD_DEFINITIONS[cardName].spellSound]: 1 });
+    },
+  );
 
   it('signals Barricade by its canonical stone sound', () => {
     const store = createGameplayStoreInstance();
@@ -878,6 +877,7 @@ describe('gameplayStore current combat', () => {
       rarity: 'common',
       cardImageSrc: 'fire-card.png',
       tokenImageSrc: 'fire-token.png',
+      spellSound: CARD_DEFINITIONS.Firebolt.spellSound,
       castEffectRefs: [createEffectRef('cast.shield', { amount: 3 })],
       passiveEffectRefs: [],
     };
@@ -893,22 +893,26 @@ describe('gameplayStore current combat', () => {
 
     const state = store.getState();
     expect(totalShield(state.player.wall)).toBe(3);
-    expect(state.runeSoundSignals.Fire).toBe(1);
-    expect(state.runeSoundSignals.Frost).toBe(0);
+    expect(state.runeSoundSignals).toEqual({ [CARD_DEFINITIONS.Firebolt.spellSound]: 1 });
   });
 
   it('increments rune sound signal when a completed rune passive triggers', () => {
     const store = createGameplayStoreInstance();
     const wall = createEmptyWall();
     wall[0][3] = {
-    ...wall[0][3],
+      ...wall[0][3],
       id: 'completed-frost',
       runeTypes: ['Frost'],
       rarity: 'epic',
+      spellSound: CARD_DEFINITIONS.FrostShield.spellSound,
       castEffectRefs: [],
       passiveEffectRefs: [createEffectRef('passive.shieldBoost', { amount: 5 })],
     };
-    const fireRune = createTestRune('fire-1', 'Fire', 0);
+    const fireRune: Rune = {
+      ...createTestRune('fire-1', 'Fire', 0),
+      spellSound: CARD_DEFINITIONS.Firebolt.spellSound,
+      castEffectRefs: [createEffectRef('cast.shield', { amount: 3 })],
+    };
 
     store.setState((state) => ({
       ...state,
@@ -921,8 +925,11 @@ describe('gameplayStore current combat', () => {
     store.getState().castRuneToWall(0, 0);
 
     const state = store.getState();
-    expect(state.runeSoundSignals.Fire).toBe(1);
-    expect(state.runeSoundSignals.Frost).toBe(1);
+    expect(totalShield(state.player.wall)).toBe(8);
+    expect(state.runeSoundSignals).toEqual({
+      [CARD_DEFINITIONS.Firebolt.spellSound]: 1,
+      [CARD_DEFINITIONS.FrostShield.spellSound]: 1,
+    });
   });
 
   it('increments rune sound signal when a completed rune is retriggered', () => {
@@ -933,6 +940,7 @@ describe('gameplayStore current combat', () => {
       id: 'completed-frost',
       runeTypes: ['Frost'],
       rarity: 'common',
+      spellSound: CARD_DEFINITIONS.FrostShield.spellSound,
       castEffectRefs: [createEffectRef('cast.damage', { amount: 2 })],
       passiveEffectRefs: [],
     };
@@ -943,6 +951,7 @@ describe('gameplayStore current combat', () => {
       rarity: 'common',
       cardImageSrc: 'void-card.png',
       tokenImageSrc: 'void-token.png',
+      spellSound: CARD_DEFINITIONS.VoidTendrils.spellSound,
       castEffectRefs: [createEffectRef('cast.retriggerAdjacent')],
       passiveEffectRefs: [],
     };
@@ -959,8 +968,10 @@ describe('gameplayStore current combat', () => {
 
     const state = store.getState();
     expect(state.enemy?.health).toBe(8);
-    expect(state.runeSoundSignals.Void).toBe(1);
-    expect(state.runeSoundSignals.Frost).toBe(1);
+    expect(state.runeSoundSignals).toEqual({
+      [CARD_DEFINITIONS.VoidTendrils.spellSound]: 1,
+      [CARD_DEFINITIONS.FrostShield.spellSound]: 1,
+    });
   });
 
   it('opens deck draft from lethal end-turn pulse before enemy attacks', () => {

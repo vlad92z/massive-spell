@@ -1,295 +1,227 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlacedCard } from '../types/sharedCombat';
+import { advanceAdventure, createAdventureSession, type AdventureSession } from './adventureSession';
+import { getDraftOptions } from './disciplineDraft';
+import { applyMatchCommand } from './sharedCombat';
+import { getPendingTargetPositions } from './sharedCombatEffects';
+import { EFFECT_TEST_CATALOG } from './sharedCombatEffects.fixture';
+import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { loadSoloState, saveSoloState, SOLO_STATE_VERSION } from './soloPersistence';
 
+const storageKey = 'necromancer-solo-state';
 const storage = new Map<string, string>();
-const localStorageMock = {
-  getItem: vi.fn((key: string) => storage.get(key) ?? null),
-  setItem: vi.fn((key: string, value: string) => {
-    storage.set(key, value);
-  }),
-  removeItem: vi.fn((key: string) => {
-    storage.delete(key);
-  }),
-};
+const catalog = SHARED_COMBAT_CATALOG;
 
-describe('soloPersistence', () => {
-  beforeEach(() => {
-    storage.clear();
-    localStorageMock.getItem.mockClear();
-    localStorageMock.setItem.mockClear();
-    localStorageMock.removeItem.mockClear();
-    vi.stubGlobal('window', { localStorage: localStorageMock });
-  });
+function firstDraft() {
+  return advanceAdventure(createAdventureSession(42), { type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' } });
+}
 
-  it('saves and loads versioned solo state payloads', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState, saveSoloState, SOLO_STATE_VERSION } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true };
+function firstMatch() {
+  let session = firstDraft();
+  while (session.draft?.activeSeat) {
+    const [disciplineId] = getDraftOptions(session.draft, 'player');
+    session = advanceAdventure(session, { type: 'pick', disciplineId });
+  }
+  return advanceAdventure(session, { type: 'start-match' });
+}
 
-    saveSoloState(state);
+function chooseTarget(session: AdventureSession) {
+  const [position] = getPendingTargetPositions(session.match!, catalog);
+  return advanceAdventure(session, { type: 'combat', command: { type: 'select-target', seat: 'player', position } });
+}
 
-    const rawPayload = storage.get('necromancer-solo-state');
-    expect(rawPayload).toBeDefined();
-    expect(JSON.parse(rawPayload as string)).toMatchObject({
-      version: SOLO_STATE_VERSION,
-      state: {
-        gameStarted: true,
-        soloPhase: 'map',
-        soloMap: {
-          playerPosition: { tileKey: '0,0', locationId: 'start' },
-        },
-      },
-    });
-    expect(loadSoloState()).toMatchObject({
-      gameStarted: true,
-    });
-  });
+function pendingScorchFromOldCatalogue() {
+  const session = firstMatch();
+  const match = session.match!;
+  const { player, opponent } = match.sides;
+  const scorch = [...player.hand, ...player.drawPile].find((id) => match.cards[id].definitionId === 'cinder')!;
+  const target = opponent.hand[0];
+  const hand = player.hand.includes(scorch) ? player.hand : [scorch, ...player.hand.slice(1)];
+  const drawPile = player.drawPile.map((id) => id === scorch ? player.hand[0] : id);
+  const board: (PlacedCard | null)[][] = match.board.map((row) => [...row]);
+  board[0][0] = { cardId: target, power: 1, shield: 2 };
+  const staged = { ...match, board, rules: { ...match.rules, firstTurnFocus: undefined, skipOpeningAttack: true },
+    cards: { ...match.cards, [scorch]: { ...match.cards[scorch], definitionId: 'scorch' } }, sides: {
+    player: { ...player, hand, drawPile, focus: 5 }, opponent: { ...opponent, hand: opponent.hand.slice(1) },
+  } };
+  const previousCatalogue = { ...catalog, cards: { ...catalog.cards, scorch: {
+    id: 'scorch', name: 'Scorch', disciplineId: 'fire', power: 2, shield: 0,
+    cast: { type: 'destroy', selection: 'manual', count: 1, filter: { owner: 'enemy', maxPower: { value: 2, inclusive: true } } },
+  } } } as const;
+  return { ...session, match: applyMatchCommand(staged, {
+    type: 'place-card', seat: 'player', cardId: scorch, position: { row: 0, column: 1 },
+  }, previousCatalogue, () => 0.99) };
+}
 
-  it('invalidates current-version saves with a legacy 6 by 6 spell wall', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { createEmptySpellWall } = await import('./spellWall');
-    const { loadSoloState, SOLO_STATE_VERSION } = await import('./soloPersistence');
-    const state = initializeSoloGame();
-    state.player.wall = createEmptySpellWall(6);
+function reload(session: AdventureSession) {
+  saveSoloState(session);
+  const restored = loadSoloState();
+  expect(restored).toEqual(session);
+  return restored!;
+}
 
-    storage.set('necromancer-solo-state', JSON.stringify({ version: SOLO_STATE_VERSION, state }));
+beforeEach(() => {
+  storage.clear();
+  vi.stubGlobal('window', { localStorage: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  } });
+});
 
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Adventure save and resume', () => {
+  it('invalidates older schemas, malformed saves and broken phase references', () => {
+    storage.set(storageKey, JSON.stringify({ version: 42, state: createAdventureSession(42) }));
+    expect(loadSoloState()).toBeNull();
+    expect(storage.has(storageKey)).toBe(false);
+    storage.set(storageKey, '{');
+    expect(loadSoloState()).toBeNull();
+    storage.set(storageKey, JSON.stringify({ version: SOLO_STATE_VERSION, state: { ...firstDraft(), draft: null } }));
     expect(loadSoloState()).toBeNull();
   });
 
-  it('invalidates current-version saves whose wall cells predate token shields', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState, SOLO_STATE_VERSION } = await import('./soloPersistence');
-    const state = initializeSoloGame();
-    const legacyCell = { ...state.player.wall[0]![0] } as Record<string, unknown>;
-    delete legacyCell.shield;
-    state.player.wall[0]![0] = legacyCell as unknown as typeof state.player.wall[number][number];
-
-    storage.set('necromancer-solo-state', JSON.stringify({ version: SOLO_STATE_VERSION, state }));
-
-    expect(loadSoloState()).toBeNull();
-  });
-
-  it('persists a serializable pending rune target and continuation', async () => {
-    const { createEffectRef } = await import('./effectCatalog');
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { createRuneFromCardName } = await import('./runeEffects');
-    const { createRuneRemovalEffectRef } = await import('./runeRemoval');
-    const { loadSoloState, saveSoloState } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true };
-    const castRune = createRuneFromCardName({ id: 'pending-cast', cardName: 'Firebolt' });
-    const effectRef = createRuneRemovalEffectRef({
-      kind: 'destroy',
-      trigger: 'onCast',
-      selection: 'manual',
-      targetOwner: 'opponent',
-      count: 2,
-      payload: createEffectRef('cast.damage', { amount: 5 }),
-    });
-    state.pendingCombatResolution = {
-      target: {
-        sourceOwner: 'player',
-        sourceRuneId: castRune.id,
-        sourcePosition: { row: 0, col: 0 },
-        effectRef,
-      },
-      continuation: {
-        kind: 'cast',
-        castRune,
-        sourcePosition: { row: 0, col: 0 },
-        remainingEffectRefs: [],
-      },
-    };
-
-    saveSoloState(state);
-
-    expect(loadSoloState()?.pendingCombatResolution).toEqual(state.pendingCombatResolution);
-  });
-
-  it('restores generated tiles, cleared encounters, and player position', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { completeActiveMapEncounter, travelOnSoloMap } = await import('./soloMap');
-    const { getRegionDefinition } = await import('./regionCatalog');
-    const { loadSoloState, saveSoloState } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true };
-    state.soloMap.availableEventTokenIds = getRegionDefinition('greenwood').eventTokens
-      .filter((token) => token.kind === 'combat').map((token) => token.id);
-    const arrival = travelOnSoloMap(state.soloMap, {
-      kind: 'road',
-      tileKey: '0,0',
-      roadId: 'right-75',
-    });
-    state.soloMap = completeActiveMapEncounter(arrival.map);
-
-    saveSoloState(state);
-
-    expect(loadSoloState()?.soloMap).toMatchObject({
-      playerPosition: { tileKey: '1,0', locationId: 'A' },
-      activeEncounter: null,
-      tiles: {
-        '1,0': {
-          events: {
-            A: { cleared: true },
-          },
-        },
-      },
-    });
-  });
-
-  it('restores an unresolved Sacrificial Altar on the map', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState, saveSoloState } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true };
-    state.soloMap.tiles['1,0'] = {
-      key: '1,0',
-      x: 1,
-      y: 0,
-      kind: 'forest',
-      events: {
-        A: {
-          id: '1,0:A',
-          locationId: 'A',
-          tokenId: 'greenwood-sacrificial-altar-1',
-          kind: 'sacrificial-altar',
-          cleared: false,
-        },
-      },
-    };
-    state.soloMap.playerPosition = { tileKey: '1,0', locationId: 'A' };
-
-    saveSoloState(state);
-
-    expect(loadSoloState()?.soloMap.tiles['1,0'].events.A).toMatchObject({
-      kind: 'sacrificial-altar',
-      cleared: false,
-    });
-  });
-
-  it('restores a discovered Greenwood boss event', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState, saveSoloState } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true };
-    state.soloMap.tiles['1,0'] = {
-      key: '1,0',
-      x: 1,
-      y: 0,
-      kind: 'forest',
-      events: {
-        B: {
-          id: '1,0:B',
-          locationId: 'B',
-          tokenId: null,
-          kind: 'boss',
-          monsterId: 'golem-lord',
-          cleared: false,
-        },
-      },
-    };
-
-    saveSoloState(state);
-
-    expect(loadSoloState()?.soloMap.tiles['1,0'].events.B).toMatchObject({
-      kind: 'boss',
-      monsterId: 'golem-lord',
-      cleared: false,
-    });
-  });
-
-  it.each(['encounter', 'reward'] as const)('restores an active map encounter during the %s phase', async (soloPhase) => {
-    const { createDeckDraftState } = await import('./deckDrafting');
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { travelOnSoloMap } = await import('./soloMap');
-    const { getRegionDefinition } = await import('./regionCatalog');
-    const { loadSoloState, saveSoloState } = await import('./soloPersistence');
-    const state = { ...initializeSoloGame(), gameStarted: true, soloPhase };
-    state.soloMap.availableEventTokenIds = getRegionDefinition('greenwood').eventTokens
-      .filter((token) => token.kind === 'combat').map((token) => token.id);
-    const arrival = travelOnSoloMap(state.soloMap, {
-      kind: 'road',
-      tileKey: '0,0',
-      roadId: 'right-75',
-    });
-    state.soloMap = arrival.map;
-    if (soloPhase === 'reward') {
-      state.combatPhase = 'victory';
-      state.deckDraftState = createDeckDraftState(state.player.id, state.enemy);
+  it('restores the map and draft picks without rerunning draft choices or dealing twice', () => {
+    reload(createAdventureSession(42));
+    const once = advanceAdventure(firstDraft(), { type: 'pick', disciplineId: 'fire' });
+    expect(once.draft?.picked.player).toEqual(['fire']);
+    expect(once.draft?.picked.opponent).toHaveLength(1);
+    let restored = reload(once);
+    while (restored.draft?.activeSeat) {
+      const [disciplineId] = getDraftOptions(restored.draft, 'player');
+      restored = advanceAdventure(restored, { type: 'pick', disciplineId });
     }
+    const started = advanceAdventure(reload(restored), { type: 'start-match' });
+    expect(started.match?.sides.player.hand).toHaveLength(5);
+    expect(started.match?.sides.opponent.hand).toHaveLength(5);
+    expect(advanceAdventure(reload(started), { type: 'start-match' }).match).toEqual(started.match);
+  });
 
-    saveSoloState(state);
+  it('resolves a saved Scorch Destroy after the catalogue changes and preserves the next commands', () => {
+    const pending = pendingScorchFromOldCatalogue();
+    expect(pending.match?.pendingTarget?.kind).toBe('destroy');
+    storage.set(storageKey, JSON.stringify({ version: 44, state: pending }));
+    const restored = loadSoloState()!;
+    const source = pending.match!.pendingTarget!.sourceId;
+    expect(restored.match?.cards[source].definitionId).toBe('cinder');
+    expect(restored.match?.board[0][0]?.shield).toBe(2);
+    expect(advanceAdventure(restored, { type: 'combat', command: { type: 'end-turn', seat: 'player' } })).toBe(restored);
+    expect(advanceAdventure(restored, { type: 'combat', command: { type: 'draw-card', seat: 'player' } })).toBe(restored);
+    const selected = chooseTarget(restored);
+    expect(selected).not.toBe(restored);
+    expect(selected.match?.board[0][0]).toBeNull();
+    expect(selected.match?.board[0][1]?.power).toBe(2);
+    const next = { type: 'combat', command: { type: 'end-turn', seat: 'player' } } as const;
+    const ended = advanceAdventure(reload(selected), next);
+    expect(ended).toEqual(advanceAdventure(selected, next));
+    expect(ended.match?.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'attack-skipped' }));
+  });
 
-    expect(loadSoloState()).toMatchObject({
-      soloPhase,
-      soloMap: {
-        activeEncounter: {
-          tileKey: '1,0',
-          locationId: 'A',
-        },
-        tiles: {
-          '1,0': {
-            events: {
-              A: { cleared: false },
-            },
-          },
-        },
-      },
+  it('gives schema 43 matches their initial Focus without dealing again or replaying a pending Cast', () => {
+    const pending = pendingScorchFromOldCatalogue();
+    expect(pending.match?.pendingTarget?.kind).toBe('destroy');
+    const withoutFocus = (side: NonNullable<AdventureSession['match']>['sides']['player']) => ({ ...side, focus: undefined });
+    const legacy = { ...pending, match: { ...pending.match, sides: {
+      player: withoutFocus(pending.match!.sides.player), opponent: withoutFocus(pending.match!.sides.opponent),
+    } } };
+    storage.set(storageKey, JSON.stringify({ version: 43, state: legacy }));
+    const resumed = loadSoloState()!;
+    const source = pending.match!.pendingTarget!.sourceId;
+    expect(resumed.match?.cards[source].definitionId).toBe('cinder');
+    expect(resumed.match?.board[0][0]).toEqual({ cardId: pending.match?.board[0][0]?.cardId, power: 1, shield: 2 });
+    expect(resumed.match?.board[0][1]).toEqual(pending.match?.board[0][1]);
+    expect(resumed.match?.sides).toEqual({
+      player: { ...pending.match!.sides.player, focus: 5 }, opponent: { ...pending.match!.sides.opponent, focus: 5 },
     });
+    expect(resumed.match?.combatLog).toEqual(pending.match?.combatLog);
+    expect(resumed.randomState).toBe(pending.randomState);
+    expect(chooseTarget(resumed).match?.pendingTarget).toBeNull();
   });
 
-  it('invalidates old raw GameState payloads', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { hasSavedSoloState, loadSoloState } = await import('./soloPersistence');
-    storage.set('necromancer-solo-state', JSON.stringify(initializeSoloGame()));
-
-    expect(loadSoloState()).toBeNull();
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('necromancer-solo-state');
-    expect(hasSavedSoloState()).toBe(false);
+  it('restores spent Focus and the paid Draw log', () => {
+    const drawn = advanceAdventure(firstMatch(), { type: 'combat', command: { type: 'draw-card', seat: 'player' } });
+    expect(drawn.match?.sides.player.focus).toBe(2);
+    expect(drawn.match?.combatLog.at(-1)?.action).toBe('draw-card');
+    reload(drawn);
   });
 
-  it('invalidates schema 28 payloads', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState } = await import('./soloPersistence');
-    storage.set('necromancer-solo-state', JSON.stringify({ version: 28, state: initializeSoloGame() }));
-
-    expect(loadSoloState()).toBeNull();
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('necromancer-solo-state');
+  it('restores Unmake’s Power and the discard trigger after an overflowing Draw', () => {
+    const session = firstMatch();
+    const match = session.match!;
+    const unmake = Object.values(match.cards).find(({ definitionId }) => definitionId === 'void-shard')!;
+    const { player } = match.sides;
+    const owner = match.sides[unmake.owner];
+    const playerCards = [...player.hand, ...player.drawPile].filter((id) => id !== unmake.id);
+    const board = match.board.map((row) => [...row]);
+    board[0][0] = { cardId: unmake.id, power: 1, shield: 0 };
+    const ready = { ...match, board, cards: { ...match.cards, [unmake.id]: { ...unmake, definitionId: 'unmake' } }, sides: { ...match.sides,
+      [unmake.owner]: { ...owner, hand: owner.hand.filter((id) => id !== unmake.id), drawPile: owner.drawPile.filter((id) => id !== unmake.id) },
+      player: { ...player, hand: playerCards.slice(0, match.rules.handLimit), drawPile: playerCards.slice(match.rules.handLimit) },
+    } };
+    const previous = { ...catalog, cards: { ...catalog.cards, unmake: EFFECT_TEST_CATALOG.cards.unmake } };
+    const drawn = applyMatchCommand(ready, { type: 'draw-card', seat: 'player' }, previous, () => 0.99);
+    storage.set(storageKey, JSON.stringify({ version: 44, state: { ...session, match: drawn } }));
+    const resumed = loadSoloState()!;
+    expect(resumed.match?.cards[unmake.id].definitionId).toBe('void-shard');
+    expect(resumed.match?.board[0][0]?.power).toBe(2);
+    expect(resumed.match?.combatLog.at(-1)?.events).toContainEqual(expect.objectContaining({ type: 'effect-triggered', trigger: 'discard' }));
+    reload(resumed);
   });
 
-  it('invalidates schema 38 payloads from the skippable removal model', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState } = await import('./soloPersistence');
-    storage.set('necromancer-solo-state', JSON.stringify({ version: 38, state: initializeSoloGame() }));
+  it('commits each opponent action separately and resumes from the next action', () => {
+    const start = firstMatch();
+    const opponentStep = { type: 'opponent-step' } as const;
+    expect(advanceAdventure(start, opponentStep)).toBe(start);
 
-    expect(loadSoloState()).toBeNull();
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('necromancer-solo-state');
+    const opponentTurn = advanceAdventure(start, { type: 'combat', command: { type: 'end-turn', seat: 'player' } });
+    expect(opponentTurn.match?.activeSeat).toBe('opponent');
+    expect(opponentTurn.match?.combatLog.some(({ action, seat }) => action === 'place-card' && seat === 'opponent')).toBe(false);
+    const placed = advanceAdventure(reload(opponentTurn), opponentStep);
+    expect(placed).toEqual(advanceAdventure(opponentTurn, opponentStep));
+    expect(placed.match?.combatLog).toHaveLength(opponentTurn.match!.combatLog.length + 1);
+    expect(placed.match?.combatLog.at(-1)).toMatchObject({ action: 'place-card', seat: 'opponent' });
+    expect(placed.match?.activeSeat).toBe('opponent');
+    expect(advanceAdventure(reload(placed), opponentStep)).toEqual(advanceAdventure(placed, opponentStep));
+
+    const match = placed.match!;
+    const readyToDraw = { ...placed, match: { ...match, sides: {
+      ...match.sides, opponent: { ...match.sides.opponent, focus: 1 },
+    } } };
+    const drawn = advanceAdventure(reload(readyToDraw), opponentStep);
+    expect(drawn.match?.sides.opponent.hand).toHaveLength(match.sides.opponent.hand.length + 1);
+    expect(drawn.match?.combatLog.at(-1)).toMatchObject({ action: 'draw-card', seat: 'opponent' });
+    expect(drawn.match?.activeSeat).toBe('opponent');
+    expect(advanceAdventure(reload(drawn), opponentStep).match?.activeSeat).toBe('player');
   });
 
-  it('invalidates schema 19 combat-only saves', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState } = await import('./soloPersistence');
-    const legacyState = { ...initializeSoloGame() } as Record<string, unknown>;
-    delete legacyState.soloMap;
-    delete legacyState.soloPhase;
-    storage.set('necromancer-solo-state', JSON.stringify({ version: 19, state: legacyState }));
-
-    expect(loadSoloState()).toBeNull();
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('necromancer-solo-state');
-  });
-
-  it('invalidates old versioned payloads with legacy rune effect fields', async () => {
-    const { initializeSoloGame } = await import('./gameInitialization');
-    const { loadSoloState } = await import('./soloPersistence');
-    const legacyState = initializeSoloGame();
-    const legacyRune = {
-      ...legacyState.player.deck[0],
-      effects: {
-        cast: [{ type: 'Damage', amount: 1, rarity: 'common' }],
-        passive: [],
-      },
+  it('resumes an unconfirmed replacement and commits the reward once', () => {
+    const session = firstMatch();
+    const match = session.match!;
+    const [attacker, ...hand] = match.sides.player.hand;
+    const board = match.board.map((row) => [...row]);
+    board[0][0] = { cardId: attacker, power: 4, shield: 0 };
+    const staged = { ...match, completedTurns: 2, board, sides: { ...match.sides,
+      player: { ...match.sides.player, hand }, opponent: { ...match.sides.opponent, health: 1 },
+    } };
+    const command = { type: 'end-turn', seat: 'player' } as const;
+    const won = advanceAdventure({ ...session, match: staged }, { type: 'combat', command });
+    expect(won.run.phase).toBe('map');
+    const id = 'fire-1';
+    const savedReward = {
+      ...won, run: { ...won.run, phase: 'reward', offers: ['wildfire'] },
+      match: applyMatchCommand(staged, command, catalog, () => 0.99),
+      reward: { offerId: 'wildfire', replacementId: id },
     };
-    legacyState.player.deck = [legacyRune as typeof legacyState.player.deck[number], ...legacyState.player.deck.slice(1)];
-
-    storage.set('necromancer-solo-state', JSON.stringify({ version: 2, state: legacyState }));
-
-    expect(loadSoloState()).toBeNull();
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('necromancer-solo-state');
+    storage.set(storageKey, JSON.stringify({ version: 44, state: savedReward }));
+    const selected = loadSoloState()!;
+    expect(selected.reward).toEqual({ offerId: 'cinder', replacementId: id });
+    expect(selected.run.offers).toEqual(['cinder']);
+    const swapped = advanceAdventure(reload(selected), { type: 'confirm-reward' });
+    expect(swapped.run.phase).toBe('map');
+    expect(swapped.run.wins).toBe(1);
+    expect(swapped.run.roster.disciplines.flatMap(({ cards }) => cards).find((card) => card.id === id)?.definitionId).toBe('cinder');
+    expect(reload(swapped).reward).toEqual({ offerId: null, replacementId: null });
+    expect(advanceAdventure(swapped, { type: 'confirm-reward' })).toBe(swapped);
   });
 });

@@ -1,35 +1,21 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useClickSound } from '../../../hooks/useClickSound';
-import type { Rune } from '../../../types/game';
+import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { ArenaMonsterDetails } from '../../../utils/arenaCatalog';
-import { buildRuneTooltipCards } from '../../../utils/tooltipCards';
-import { CardView } from '../../gameplay/components/Player/CardView';
+import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
+import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
+import { SharedRuneCard } from '../../gameplay/components/SharedRuneCard';
 
 interface ArenaEnemyOverlayProps {
   details: ArenaMonsterDetails;
   onClose: () => void;
 }
 
-interface ArenaRuneRowProps {
-  runes: Rune[];
-}
-
-function ArenaRuneRow({ runes }: ArenaRuneRowProps) {
-  const cards = buildRuneTooltipCards(runes);
-
+function ArenaRuneRow({ cards }: { cards: CombatCardDefinition[] }) {
   return (
-    <div className="flex min-w-max gap-3 pb-2">
-      {cards.map((card) => (
-        <CardView
-          key={card.id}
-          title={card.title}
-          imageSrc={card.imageSrc}
-          manaCost={card.manaCost}
-          description={card.description}
-          runeTypes={card.runeTypes}
-          variant={card.variant}
-          size="compact"
-        />
+    <div className="flex min-w-max gap-4 p-2">
+      {cards.map((card, index) => (
+        <SharedRuneCard key={`${card.id}-${index}`} card={card} size="compact" />
       ))}
     </div>
   );
@@ -103,7 +89,7 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
 
   return (
     <div
-      className="pixel-modal-backdrop fixed inset-0 z-1000 flex items-center justify-center px-5 py-6"
+      className="woodland-dialog-backdrop"
       onClick={handleBackdropClick}
     >
       <div
@@ -111,63 +97,58 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="pixel-modal flex max-h-[90vh] w-[min(1120px,94vw)] flex-col overflow-hidden p-2 font-pixel"
+        className="woodland-panel woodland-dialog flex w-full max-w-5xl flex-col overflow-hidden"
         onKeyDown={handleKeyDown}
       >
-        <div className="pixel-modal__inner flex min-h-0 flex-1 flex-col p-5 md:p-7">
-          <header className="flex items-start justify-between gap-5 border-b-4 border-[#141313] pb-5">
+        <div className="flex min-h-0 flex-1 flex-col p-4 md:p-6">
+          <header className="flex items-start justify-between gap-4 border-b border-(--woodland-line) pb-4">
             <div>
-              <div className="mb-2 text-[10px] uppercase tracking-[0.2em] text-[#f2c14e]">
-                {details.monster.isBoss ? 'Boss' : 'Enemy'}
-              </div>
-              <h2 id={titleId} className="pixel-section-title text-2xl md:text-3xl">
+              <h2 id={titleId} className="woodland-heading text-3xl md:text-4xl">
                 {details.monster.name}
               </h2>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.12em] text-[#b5d3bd]">
-                Turn cycle repeats after Turn {details.turns.length}
+              <p className="woodland-muted mt-1 text-sm">
+                {getSharedMonsterHealth(details.monster)} HP · <span className="capitalize">{details.monster.sharedCombat.difficulty}</span>
               </p>
             </div>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={handleClose}
-              className="pixel-game-button px-4 py-3 text-xs tracking-[0.12em]"
+              className="woodland-button"
             >
               Close
             </button>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto pr-2 pt-6">
-            <section aria-labelledby={`${titleId}-turns`}>
-              <h3 id={`${titleId}-turns`} className="mb-4 text-sm uppercase tracking-[0.18em] text-[#fff8d8]">
-                Turn Cards
-              </h3>
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-2 pt-5">
+            <section aria-labelledby={`${titleId}-roster`}>
+              <h3 id={`${titleId}-roster`} className="mb-2 text-xl">Discipline Roster</h3>
+              <p className="woodland-muted mb-3 text-sm">Preferred picks · {details.monster.sharedCombat.preferredDisciplines.map(disciplineName).join(', ')}</p>
+              <ul className="mb-4 space-y-1 text-sm text-[#ffd59e]">
+                {describeDraftRestrictions(details.monster.sharedCombat.draftOverrides).map((text) => <li key={text}>{text}</li>)}
+              </ul>
               <div className="space-y-5">
-                {details.turns.map((turn, turnIndex) => (
-                  <div key={turnIndex} className="pixel-game-panel-inset p-4">
-                    <h4 className="mb-3 text-xs uppercase tracking-[0.16em] text-[#f2c14e]">
-                      Turn {turnIndex + 1}
-                    </h4>
-                    <div className="overflow-x-auto">
-                      <ArenaRuneRow runes={turn} />
-                    </div>
+                {details.roster.map(({ discipline, cards }) => (
+                  <div key={discipline} className="woodland-surface p-3">
+                    <h4 className="text-lg">{discipline}</h4>
+                    <div className="overflow-x-auto"><ArenaRuneRow cards={cards} /></div>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section aria-labelledby={`${titleId}-loot`} className="border-t-4 border-[#141313] pt-6">
-              <h3 id={`${titleId}-loot`} className="mb-4 text-sm uppercase tracking-[0.18em] text-[#fff8d8]">
+            <section aria-labelledby={`${titleId}-loot`} className="border-t border-(--woodland-line) pt-5">
+              <h3 id={`${titleId}-loot`} className="mb-3 text-xl">
                 Possible Loot
               </h3>
-              {details.loot.length > 0 ? (
+              {details.loot === null ? (
+                <p className="woodland-muted text-sm">One reward option from each Discipline you drafted.</p>
+              ) : details.loot.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <ArenaRuneRow runes={details.loot} />
+                  <ArenaRuneRow cards={details.loot} />
                 </div>
               ) : (
-                <div className="pixel-game-panel-inset border-dashed px-6 py-8 text-center text-xs uppercase tracking-[0.14em] text-[#b5d3bd]">
-                  No card loot
-                </div>
+                <p className="woodland-muted text-sm">No runes available as loot.</p>
               )}
             </section>
           </div>

@@ -54,7 +54,6 @@ import {
   navigateToSoloRun,
 } from '../../systems/gameplayOrchestrator';
 import { trackGameplayDefeat, trackGameplayNewGame } from '../../systems/gameplayAnalytics';
-import { attachGameplayPersistence } from './gameplayPersistence';
 import { replaceGameplayState } from './gameplayState';
 import { useUIStore } from './uiStore';
 import { chooseRandomRunePosition, getRuneRemovalCandidates, isRuneRemovalEffectRef, runeFromWallCell } from '../../utils/runeRemoval';
@@ -1267,7 +1266,6 @@ replaceGameplayState(useGameplayStore.getState());
 useGameplayStore.subscribe((state) => {
   replaceGameplayState(state);
 });
-attachGameplayPersistence();
 
 export function createGameplayStoreInstance() {
   const store = create<GameplayStore>((set) => gameplayStoreConfig(set));

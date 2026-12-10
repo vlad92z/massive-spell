@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import attackSoundUrl from '../assets/sounds/attack.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useEnemyAttackSound(): () => void {
   const soundVolume = useSoundVolume();

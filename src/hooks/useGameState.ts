@@ -42,14 +42,6 @@ export function useActiveElement() {
   return useUIStore((state) => state.activeElement);
 }
 
-export function useSoundVolume() {
-  return useUIStore((state) => state.soundVolume);
-}
-
-export function useShowSettingsOverlay() {
-  return useUIStore((state) => state.showSettingsOverlay);
-}
-
 export function useArtefactInventoryState() {
   return useArtefactStore(
     useShallow((state) => ({
@@ -63,26 +55,6 @@ export function useSoloStartArtefactState() {
   return useArtefactStore(
     useShallow((state) => ({
       selectedArtefactIds: state.selectedArtefactIds,
-    })),
-  );
-}
-
-export function useAppAudioState() {
-  return useUIStore(
-    useShallow((state) => ({
-      isMusicMuted: state.isMusicMuted,
-      soundVolume: state.soundVolume,
-      hasMusicSessionStarted: state.hasMusicSessionStarted,
-    })),
-  );
-}
-
-export function useMenuSettingsState() {
-  return useUIStore(
-    useShallow((state) => ({
-      showSettingsOverlay: state.showSettingsOverlay,
-      soundVolume: state.soundVolume,
-      isMusicMuted: state.isMusicMuted,
     })),
   );
 }
@@ -191,3 +163,5 @@ export function useGameplaySummaryState() {
     })),
   );
 }
+
+export { useSoundVolume, useShowSettingsOverlay, useAppAudioState, useMenuSettingsState } from './useUIState';

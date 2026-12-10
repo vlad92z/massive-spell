@@ -3,29 +3,30 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createRuneFromPool } from './runeEffects';
+import { createRuneFromCardName } from './runeEffects';
 import { buildRuneTooltipCards } from './tooltipCards';
 
 describe('tooltipCards', () => {
   it('uses shared effect-only rune descriptions in tooltip cards', () => {
-    const commonRune = createRuneFromPool({ id: 'fire-common', runeType: 'Fire', rarity: 'common', random: () => 0 });
-    const rareRune = createRuneFromPool({ id: 'void-rare', runeType: 'Void', rarity: 'rare', random: () => 0 });
+    const firebolt = createRuneFromCardName({ id: 'fire', cardName: 'Firebolt' });
+    const tendrils = createRuneFromCardName({ id: 'void', cardName: 'VoidTendrils' });
 
-    const cards = buildRuneTooltipCards([commonRune, rareRune], rareRune.id);
+    const cards = buildRuneTooltipCards([firebolt, tendrils], tendrils.id);
 
     expect(cards[0]).toMatchObject({
       runeType: 'Void',
       runeTypes: ['Void'],
-      title: rareRune.name,
-      runeRarity: 'rare',
-      imageSrc: rareRune.cardImageSrc,
+      title: tendrils.name,
+      runeRarity: tendrils.rarity,
+      imageSrc: tendrils.cardImageSrc,
     });
+    expect(cards[1]?.title).toBe(firebolt.name);
     expect(cards[0]?.description).not.toContain('Requires');
     expect(cards[1]?.description).not.toContain('Requires');
   });
 
   it('preserves every rune type for multi-type card presentation', () => {
-    const rune = createRuneFromPool({ id: 'fire-wind', runeType: 'Fire', rarity: 'common', random: () => 0 });
+    const rune = createRuneFromCardName({ id: 'fire-wind', cardName: 'Firebolt' });
     rune.runeTypes = ['Fire', 'Wind'];
 
     expect(buildRuneTooltipCards([rune])[0]?.runeTypes).toEqual(['Fire', 'Wind']);

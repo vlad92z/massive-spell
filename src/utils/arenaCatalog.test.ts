@@ -1,30 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import type { MonsterId } from '../types/game';
-import { getArenaMonsterDetails } from './arenaCatalog';
+import { getArenaLibrary, getArenaMonsterDetails } from './arenaCatalog';
 import { MONSTER_CATALOG } from './monsterCatalog';
+import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 describe('arenaCatalog', () => {
-  it('maps every catalogue monster to its ordered turns and complete loot pool', () => {
-    Object.values(MONSTER_CATALOG).forEach((monster) => {
-      const details = getArenaMonsterDetails(monster.id as MonsterId);
-
-      expect(details.monster).toBe(monster);
-      expect(details.turns.map((turn) => turn.map((rune) => rune.name))).toEqual(
-        monster.turnCycle.map((turn) => turn.map(({ cardName }) => cardName)),
-      );
-      expect(details.loot.map((rune) => rune.name)).toEqual(monster.rewardCardNames);
-    });
+  it('uses the updated names for the renamed runes', () => {
+    const names = {
+      cinder: 'Firebolt', pyre: 'Pyroblast', 'fire-shatter': 'Enflame',
+      'ice-block': 'Frost Armor', rimeguard: 'Ice Block', 'frost-blast': 'Ice Gorge',
+      'frost-shatter': 'Crystallize', whirlwind: 'Equilibrium', 'wind-shatter': 'Tempest',
+      'void-shard': 'Shadowbolt', 'void-blast': 'Dark Matter', spark: 'Lightning Bolt',
+      'lightning-shatter': 'Thunder Strike', circuit: 'Short Circuit', shock: 'Spark',
+      charge: 'Power Source',
+    } as const;
+    for (const [id, name] of Object.entries(names)) {
+      expect(SHARED_COMBAT_CATALOG.cards[id as keyof typeof SHARED_COMBAT_CATALOG.cards].name).toBe(name);
+    }
   });
 
-  it('shows the Golem Lord three-turn cycle with no card loot', () => {
-    const details = getArenaMonsterDetails('golem-lord');
+  it('lists five distinct runes per Discipline', () => {
+    const library = getArenaLibrary();
+    expect(library.map(({ discipline }) => discipline)).toEqual(SHARED_COMBAT_CATALOG.disciplines);
 
-    expect(details.turns).toHaveLength(3);
-    expect(details.turns.map((turn) => turn.map((rune) => rune.name))).toEqual([
-      ['Barricade', 'Barricade', 'Barricade', 'Barricade'],
-      ['Hurl Rock', 'Hurl Rock', 'Hurl Rock'],
-      ['Avalanche'],
+    const listedIds = new Set<string>();
+    for (const { discipline, starterCards, rewardCards } of library) {
+      expect(starterCards).toHaveLength(5);
+      expect(rewardCards).toEqual([]);
+      const plain = starterCards.slice(0, 1);
+      const unique = starterCards.slice(1, 4);
+      const shatter = starterCards[4];
+      const stats = discipline.id === 'frost' ? [2, 5] : discipline.id === 'life' ? [2, 5] : [5, 0];
+      expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
+      for (const card of plain) {
+        expect(card.disciplineId).toBe(discipline.id);
+        expect([card.power, card.shield]).toEqual(stats);
+        expect(card.consume ?? card.cast ?? card.passive).toBeUndefined();
+        listedIds.add(card.id);
+      }
+      for (const card of unique) {
+        expect(card.disciplineId).toBe(discipline.id);
+        expect(card.id).not.toBe(plain[0].id);
+        listedIds.add(card.id);
+      }
+      expect(shatter).toMatchObject({ disciplineId: discipline.id, shield: 0 });
+      listedIds.add(shatter.id);
+    }
+    expect(listedIds).toEqual(new Set(Object.keys(SHARED_COMBAT_CATALOG.cards)));
+  });
+
+  it('shows the six five-card Disciplines and shared combat metadata for each encounter', () => {
+    for (const monster of Object.values(MONSTER_CATALOG)) {
+      const details = getArenaMonsterDetails(monster.id);
+      expect(details.monster).toBe(monster);
+      expect(details.roster).toHaveLength(6);
+      expect(details.roster.every(({ cards }) => cards.length === 5)).toBe(true);
+      expect(details.monster.sharedCombat.preferredDisciplines).toHaveLength(3);
+    }
+    expect(getArenaMonsterDetails('goblin').loot).toEqual([]);
+    expect(getArenaMonsterDetails('shade').loot).toEqual([]);
+  });
+
+  it('shows Golem Lord’s baseline roster, encounter restrictions and empty loot pool', () => {
+    const details = getArenaMonsterDetails('golem-lord');
+    expect(details.roster.find(({ discipline }) => discipline === 'Frost')?.cards.map(({ name }) => name)).toEqual([
+      'Ice Block', 'Frost Nova', 'Ice Gorge', 'Frost Armor', 'Crystallize',
     ]);
+    expect(details.monster.sharedCombat.draftOverrides).toEqual({ forced: { opponent: ['frost'] }, blocked: { player: ['life'] } });
     expect(details.loot).toEqual([]);
   });
 });

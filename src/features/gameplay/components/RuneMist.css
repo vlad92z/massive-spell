@@ -1,0 +1,48 @@
+.combat-rune-mist {
+  --mist-particle: radial-gradient(ellipse at 43% 60%, #050507 19%, #17161a 42%, #47444f80 61%, transparent 75%);
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.combat-rune-mist[data-discipline='life'] {
+  --mist-particle: radial-gradient(ellipse at 43% 60%, #e3ffb9c7 8%, #b9ef96a6 32%, #8dd66675 52%, #72b45034 65%, transparent 78%);
+}
+
+.combat-rune-mist[data-hand] {
+  --mist-initial-opacity: 0.55;
+  --mist-initial-scale: 0.55;
+  position: fixed;
+  z-index: 5;
+  inset: auto;
+}
+
+.combat-rune-mist > span {
+  position: absolute;
+  opacity: 0;
+  border-radius: 50%;
+  background: var(--mist-particle);
+  animation-name: rune-mist-puff;
+  animation-delay: calc(var(--mist-delay) + var(--puff-delay));
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+
+@keyframes rune-mist-puff {
+  0% {
+    opacity: calc(var(--mist-initial-opacity, 0) * var(--puff-opacity));
+    transform: translate(-50%, -50%) rotate(0deg) scale(var(--mist-initial-scale, 0.25));
+  }
+  18% { opacity: var(--puff-opacity); }
+  52% { opacity: calc(var(--puff-opacity) * 0.65); }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--drift-x)), calc(-50% + var(--drift-y)))
+      rotate(var(--puff-rotation)) scale(var(--puff-spread));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-rune-mist { display: none; }
+}

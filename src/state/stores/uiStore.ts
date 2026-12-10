@@ -52,12 +52,12 @@ const getInitialVolume = (): number => {
 
 const getInitialMusicMuted = (): boolean => {
   if (typeof window === 'undefined') {
-    return false;
+    return true;
   }
-  return window.localStorage.getItem('musicMuted') === 'true';
+  return window.localStorage.getItem('musicMuted') !== 'false';
 };
 
-export const useUIStore = create<UIStore>((set) => ({
+export const useUIStore = create<UIStore>((set, get) => ({
   // Initial state
   showRulesOverlay: false,
   activeRuneZoneOverlay: null,
@@ -114,7 +114,8 @@ export const useUIStore = create<UIStore>((set) => ({
   },
 
   toggleMusicMuted: () => {
-    set((state) => ({ isMusicMuted: !state.isMusicMuted }));
+    const { isMusicMuted, setMusicMuted } = get();
+    setMusicMuted(!isMusicMuted);
   },
 
   markMusicSessionStarted: () => {

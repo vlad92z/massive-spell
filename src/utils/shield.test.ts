@@ -32,9 +32,9 @@ function placeRune(player: ReturnType<typeof createPlayer>, rune: Rune, row: num
 
 describe('token shields', () => {
   it('uses canonical Shield wording for shield cards and Frost Potion', () => {
-    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'frost', cardName: 'FrostShield' }))).toBe('• Shield 3');
-    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'barricade', cardName: 'Barricade' }))).toBe('• Shield 5');
-    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'hide', cardName: 'Hide' }))).toContain('shield 2');
+    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'frost', cardName: 'FrostShield' })).split('\n')).toContain('• Shield 3');
+    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'barricade', cardName: 'Barricade' }))).toBe('• Shield 2 for every adjacent rune');
+    expect(getRuneEffectDescription(createRuneFromCardName({ id: 'hide', cardName: 'Hide' }))).toMatch(/shield 3/i);
     expect(getEffectDescription(ARTEFACTS.potion.passiveEffectRefs[0]!)).toBe('Double all shield gained');
   });
 

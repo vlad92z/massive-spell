@@ -25,7 +25,7 @@ function place(player: ReturnType<typeof createPlayer>, rune: Rune, row: number,
 describe('retuned cards', () => {
   it('defines every requested canonical effect', () => {
     expect(CARD_DEFINITIONS.Barricade.castEffectRefs).toEqual([{ effectId: 'cast.shieldAdjacent', params: { amount: 1 } }]);
-    expect(CARD_DEFINITIONS.Firebolt.castEffectRefs).toEqual([{ effectId: 'cast.damageBoard', params: { amount: 1 } }]);
+    expect(CARD_DEFINITIONS.Firebolt.castEffectRefs).toEqual([{ effectId: 'cast.damageBoard', params: { amount: 2 } }]);
     expect(CARD_DEFINITIONS.VoidTendrils.castEffectRefs[0]).toMatchObject({ effectId: 'rune.consume', payload: { effectId: 'cast.damage', params: { amount: 12 } } });
     expect(CARD_DEFINITIONS.ThrowRock.castEffectRefs).toEqual([{ effectId: 'cast.synergy', params: { amount: 1, synergyType: 'Life' } }]);
     expect(CARD_DEFINITIONS.Hide.castEffectRefs[0]).toMatchObject({ effectId: 'rune.consume', runeType: 'Life', payload: { effectId: 'cast.shield', params: { amount: 3 } } });
@@ -53,7 +53,7 @@ describe('retuned cards', () => {
     expect(result.enemy?.health).toBe(createMonsterEnemy('goblin').health - 2);
   });
 
-  it('makes Firebolt deal one damage for every rune in the completed wall', () => {
+  it('makes Firebolt deal two damage for every rune in the completed wall', () => {
     const base = createPlayer('player', 'Player', 20, [], 20);
     const first = place(base, createRuneFromCardName({ id: 'barricade', cardName: 'Barricade' }), 0, 0);
     const second = place(first.player, createRuneFromCardName({ id: 'frost-shield', cardName: 'FrostShield' }), 0, 1);
@@ -66,7 +66,7 @@ describe('retuned cards', () => {
       sourcePosition: firebolt.completedPosition!,
     });
 
-    expect(result.enemy?.health).toBe(enemy.health - 3);
+    expect(result.enemy?.health).toBe(enemy.health - 6);
   });
 
   it('consumes a Lightning Bolt for 12 damage, but does not trigger it when destroyed', () => {

@@ -1,0 +1,63 @@
+import type { CharacterRoster, MatchCommand, MatchRules, SharedMatch } from '../../types/sharedCombat';
+import { createRandomStream } from '../../utils/randomStream';
+import { createSharedMatch } from '../../utils/sharedCombat';
+import { canDrawMatchCard, getLegalPlacementPositions, getPendingTargetPositions } from '../../utils/sharedCombatQueries';
+import { createStarterRoster, SHARED_COMBAT_CATALOG } from '../../utils/sharedCombatCatalog';
+import { chooseSharedOpponentCommand } from '../../utils/sharedCombatOpponent';
+import { createSharedCombatStore } from './sharedCombatStore';
+import type { EncounterDraft } from '../../utils/encounterDraft';
+export { createEncounterDraft as createCombatPreviewDraft, pickEncounterDiscipline as pickCombatPreviewDiscipline } from '../../utils/encounterDraft';
+
+export const PREVIEW_MATCHUPS = {
+  'fire-frost': { label: 'Fire vs Frost', player: ['fire', 'wind', 'life'], opponent: ['frost', 'void', 'lightning'] },
+  'fire-lightning': { label: 'Fire vs Lightning', player: ['fire', 'wind', 'life'], opponent: ['lightning', 'frost', 'void'] },
+  'frost-wind': { label: 'Frost vs Wind', player: ['frost', 'fire', 'life'], opponent: ['wind', 'void', 'lightning'] },
+} as const;
+
+export type PreviewMatchup = keyof typeof PREVIEW_MATCHUPS;
+
+function createPreviewRoster(name: string, maxHealth: number, picks: readonly string[]): CharacterRoster {
+  const roster = createStarterRoster(name, maxHealth);
+  return {
+    ...roster,
+    disciplines: [
+      ...picks.map((id) => roster.disciplines.find((group) => group.disciplineId === id)!),
+      ...roster.disciplines.filter((group) => !picks.includes(group.disciplineId)),
+    ],
+  };
+}
+
+function choosePreviewOpponentCommand(match: SharedMatch): MatchCommand {
+  if (match.pendingTarget) {
+    const [position] = getPendingTargetPositions(match, SHARED_COMBAT_CATALOG);
+    return { type: 'select-target', seat: 'opponent', position };
+  }
+  for (const cardId of match.sides.opponent.hand) {
+    const [position] = getLegalPlacementPositions(match, 'opponent', cardId, SHARED_COMBAT_CATALOG);
+    if (position) return { type: 'place-card', seat: 'opponent', cardId, position };
+  }
+  if (match.sides.opponent.hand.length < match.rules.handLimit && canDrawMatchCard(match, 'opponent')) {
+    return { type: 'draw-card', seat: 'opponent' };
+  }
+  return { type: 'end-turn', seat: 'opponent' };
+}
+
+export function createCombatPreviewStore(matchup: PreviewMatchup = 'fire-frost') {
+  const picks = PREVIEW_MATCHUPS[matchup];
+  const match = createSharedMatch({
+    player: { roster: createPreviewRoster('Arcane Apprentice', 75, picks.player), draftedDisciplines: picks.player },
+    opponent: { roster: createPreviewRoster('Goblin', 18, picks.opponent), draftedDisciplines: picks.opponent },
+  }, SHARED_COMBAT_CATALOG, () => 0.99);
+  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, createRandomStream(42).next, choosePreviewOpponentCommand);
+}
+
+export function createDraftedCombatPreviewStore(session: EncounterDraft, seed = 42, rules?: Partial<MatchRules>) {
+  if (session.draft.activeSeat !== null) throw new Error('Finish the Discipline draft before starting combat');
+  const random = createRandomStream(seed).next;
+  const match = createSharedMatch({
+    player: { roster: session.player, draftedDisciplines: session.draft.picked.player },
+    opponent: { roster: session.opponent, draftedDisciplines: session.draft.picked.opponent },
+  }, SHARED_COMBAT_CATALOG, random, rules);
+  const tactics = session.monster.sharedCombat.difficulty === 'introductory' ? 0.5 : 1.25;
+  return createSharedCombatStore(match, SHARED_COMBAT_CATALOG, random, (state) => chooseSharedOpponentCommand(state, SHARED_COMBAT_CATALOG, tactics));
+}

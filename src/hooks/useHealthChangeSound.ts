@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react';
 import damageSoundUrl from '../assets/sounds/damage.mp3';
 import healSoundUrl from '../assets/sounds/heal.mp3';
-import { useSoundVolume } from './useGameState';
+import { useSoundVolume } from './useUIState';
 
 export function useHealthChangeSound(health: number, forcedHealSignal?: number | null): void {
   const soundVolume = useSoundVolume();
