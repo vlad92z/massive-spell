@@ -5,7 +5,7 @@ import type { DisciplineDraft } from '../../../utils/disciplineDraft';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
 import { disciplineName } from '../../../utils/draftDescriptions';
-import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
 import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
@@ -16,6 +16,13 @@ import './DisciplineDraftView.css';
 
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
+const cardMedia: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD_MEDIA;
+
+function DisciplineArtwork({ discipline }: { discipline: string }) {
+  const card = Object.values(cardDefinitions).find((entry) => entry.disciplineId === discipline && cardMedia[entry.id]);
+  return card ? <img className="discipline-draft__image" src={cardMedia[card.id].cardImageSrc} alt="" />
+    : <DisciplineRuneArt discipline={discipline} />;
+}
 
 function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number }) {
   return (
@@ -25,7 +32,7 @@ function DraftPicks({ picks, quota }: { picks: readonly string[]; quota: number 
         const label = pick ? disciplineName(pick) : 'Empty draft slot';
         return (
           <li key={index} className="discipline-draft__slot combat-slate-socket" title={pick ? label : undefined}>
-            {pick && <DisciplineRuneArt discipline={pick} />}
+            {pick && <DisciplineArtwork discipline={pick} />}
             <span className="sr-only">{label}</span>
           </li>
         );
@@ -112,7 +119,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
                     onPick(disciplineId);
                   }}>
                   <span className="discipline-draft__art combat-slate-socket">
-                    <DisciplineRuneArt discipline={disciplineId} />
+                    <DisciplineArtwork discipline={disciplineId} />
                   </span>
                   <span className="discipline-draft__name">{name}</span>
                   {status && !owner && <span className="discipline-draft__status">{status}</span>}

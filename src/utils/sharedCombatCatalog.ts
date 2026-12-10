@@ -1,3 +1,33 @@
+import fireboltSymbol from '../assets/combat/rune-symbols/fire_firebolt.svg';
+import scorchSymbol from '../assets/combat/rune-symbols/fire_scorch.svg';
+import pyroblastSymbol from '../assets/combat/rune-symbols/fire_pyroblast.svg';
+import burnSymbol from '../assets/combat/rune-symbols/fire_burn.svg';
+import enflameSymbol from '../assets/combat/rune-symbols/fire_enflame.svg';
+import iceBlockSymbol from '../assets/combat/rune-symbols/frost_ice_block.svg';
+import frostNovaSymbol from '../assets/combat/rune-symbols/frost_frost_nova.svg';
+import iceGorgeSymbol from '../assets/combat/rune-symbols/frost_ice_gorge.svg';
+import frostArmorSymbol from '../assets/combat/rune-symbols/frost_frost_armor.svg';
+import crystallizeSymbol from '../assets/combat/rune-symbols/frost_crystallize.svg';
+import gustSymbol from '../assets/combat/rune-symbols/wind_gust.svg';
+import windstormSymbol from '../assets/combat/rune-symbols/wind_windstorm.svg';
+import equilibriumSymbol from '../assets/combat/rune-symbols/wind_equilibrium.svg';
+import tailwindSymbol from '../assets/combat/rune-symbols/wind_tailwind.svg';
+import tempestSymbol from '../assets/combat/rune-symbols/wind_tempest.svg';
+import shadowboltSymbol from '../assets/combat/rune-symbols/void_shadowbolt.svg';
+import supernovaSymbol from '../assets/combat/rune-symbols/void_supernova.svg';
+import darkMatterSymbol from '../assets/combat/rune-symbols/void_dark_matter.svg';
+import darknessSymbol from '../assets/combat/rune-symbols/void_darkness.svg';
+import voidTendrilsSymbol from '../assets/combat/rune-symbols/void_void_tendrils.svg';
+import sproutSymbol from '../assets/combat/rune-symbols/life_sprout.svg';
+import regrowthSymbol from '../assets/combat/rune-symbols/life_regrowth.svg';
+import healingRainSymbol from '../assets/combat/rune-symbols/life_healing_rain.svg';
+import restoreSymbol from '../assets/combat/rune-symbols/life_restore.svg';
+import wildGrowthSymbol from '../assets/combat/rune-symbols/life_wild_growth.svg';
+import lightningBoltSymbol from '../assets/combat/rune-symbols/lightning_lightningbolt.svg';
+import sparkSymbol from '../assets/combat/rune-symbols/lightning_spark.svg';
+import powerSourceSymbol from '../assets/combat/rune-symbols/lightning_power_source.svg';
+import shortCircuitSymbol from '../assets/combat/rune-symbols/lightning_short_circuit.svg';
+import thunderStrikeSymbol from '../assets/combat/rune-symbols/lightning_thunder_strike.svg';
 import fireboltArt from '../assets/combat/rune-backgrounds/fire/firebolt.jpg';
 import scorchArt from '../assets/combat/rune-backgrounds/fire/scorch.jpg';
 import pyroblastArt from '../assets/combat/rune-backgrounds/fire/pyroblast.jpg';
@@ -93,37 +123,37 @@ export const SHARED_COMBAT_CATALOG = STARTER_COMBAT_CATALOG;
 type CardId = keyof typeof SHARED_COMBAT_CATALOG.cards;
 
 export const STARTER_CARD_MEDIA = {
-  cinder: { cardImageSrc: fireboltArt, spellSound: fireSound },
-  scorch: { cardImageSrc: scorchArt, spellSound: fireSound },
-  pyre: { cardImageSrc: pyroblastArt, spellSound: fireSound },
-  burn: { cardImageSrc: burnArt, spellSound: fireSound },
-  'fire-shatter': { cardImageSrc: enflameArt, spellSound: fireSound },
-  rimeguard: { cardImageSrc: iceBlockArt, spellSound: frostSound },
-  'frost-nova': { cardImageSrc: frostNovaArt, spellSound: lifeSound },
-  'frost-blast': { cardImageSrc: iceGorgeArt, spellSound: frostSound },
-  'ice-block': { cardImageSrc: frostArmorArt, spellSound: frostSound },
-  'frost-shatter': { cardImageSrc: crystallizeArt, spellSound: lifeSound },
-  gust: { cardImageSrc: gustArt, spellSound: windSound },
-  windstorm: { cardImageSrc: windstormArt, spellSound: windSound },
-  whirlwind: { cardImageSrc: equilibriumArt, spellSound: windSound },
-  tailwind: { cardImageSrc: tailwindArt, spellSound: windSound },
-  'wind-shatter': { cardImageSrc: tempestArt, spellSound: windSound },
-  'void-shard': { cardImageSrc: shadowboltArt, spellSound: voidSound },
-  supernova: { cardImageSrc: supernovaArt, spellSound: voidBlastSound },
-  'void-blast': { cardImageSrc: darkMatterArt, spellSound: voidSound },
-  darkness: { cardImageSrc: darknessArt, spellSound: voidBlastSound },
-  'void-shatter': { cardImageSrc: voidTendrilsArt, spellSound: voidBlastSound },
-  sprout: { cardImageSrc: sproutArt, spellSound: lifeSound },
-  regrowth: { cardImageSrc: regrowthArt, spellSound: lifeSound },
-  'healing-rain': { cardImageSrc: healingRainArt, spellSound: lifeSound },
-  restore: { cardImageSrc: restoreArt, spellSound: lifeSound },
-  'life-shatter': { cardImageSrc: wildGrowthArt, spellSound: lifeSound },
-  spark: { cardImageSrc: lightningBoltArt, spellSound: lightningSound },
-  shock: { cardImageSrc: sparkArt, spellSound: lightningSound },
-  charge: { cardImageSrc: powerSourceArt, spellSound: lightningSound },
-  circuit: { cardImageSrc: shortCircuitArt, spellSound: lightningSound },
-  'lightning-shatter': { cardImageSrc: thunderStrikeArt, spellSound: lightningSound },
-} satisfies Record<CardId, { cardImageSrc: string; spellSound: string }>;
+  cinder: { cardImageSrc: fireboltArt, symbolImageSrc: fireboltSymbol, spellSound: fireSound },
+  scorch: { cardImageSrc: scorchArt, symbolImageSrc: scorchSymbol, spellSound: fireSound },
+  pyre: { cardImageSrc: pyroblastArt, symbolImageSrc: pyroblastSymbol, spellSound: fireSound },
+  burn: { cardImageSrc: burnArt, symbolImageSrc: burnSymbol, spellSound: fireSound },
+  'fire-shatter': { cardImageSrc: enflameArt, symbolImageSrc: enflameSymbol, spellSound: fireSound },
+  rimeguard: { cardImageSrc: iceBlockArt, symbolImageSrc: iceBlockSymbol, spellSound: frostSound },
+  'frost-nova': { cardImageSrc: frostNovaArt, symbolImageSrc: frostNovaSymbol, spellSound: lifeSound },
+  'frost-blast': { cardImageSrc: iceGorgeArt, symbolImageSrc: iceGorgeSymbol, spellSound: frostSound },
+  'ice-block': { cardImageSrc: frostArmorArt, symbolImageSrc: frostArmorSymbol, spellSound: frostSound },
+  'frost-shatter': { cardImageSrc: crystallizeArt, symbolImageSrc: crystallizeSymbol, spellSound: lifeSound },
+  gust: { cardImageSrc: gustArt, symbolImageSrc: gustSymbol, spellSound: windSound },
+  windstorm: { cardImageSrc: windstormArt, symbolImageSrc: windstormSymbol, spellSound: windSound },
+  whirlwind: { cardImageSrc: equilibriumArt, symbolImageSrc: equilibriumSymbol, spellSound: windSound },
+  tailwind: { cardImageSrc: tailwindArt, symbolImageSrc: tailwindSymbol, spellSound: windSound },
+  'wind-shatter': { cardImageSrc: tempestArt, symbolImageSrc: tempestSymbol, spellSound: windSound },
+  'void-shard': { cardImageSrc: shadowboltArt, symbolImageSrc: shadowboltSymbol, spellSound: voidSound },
+  supernova: { cardImageSrc: supernovaArt, symbolImageSrc: supernovaSymbol, spellSound: voidBlastSound },
+  'void-blast': { cardImageSrc: darkMatterArt, symbolImageSrc: darkMatterSymbol, spellSound: voidSound },
+  darkness: { cardImageSrc: darknessArt, symbolImageSrc: darknessSymbol, spellSound: voidBlastSound },
+  'void-shatter': { cardImageSrc: voidTendrilsArt, symbolImageSrc: voidTendrilsSymbol, spellSound: voidBlastSound },
+  sprout: { cardImageSrc: sproutArt, symbolImageSrc: sproutSymbol, spellSound: lifeSound },
+  regrowth: { cardImageSrc: regrowthArt, symbolImageSrc: regrowthSymbol, spellSound: lifeSound },
+  'healing-rain': { cardImageSrc: healingRainArt, symbolImageSrc: healingRainSymbol, spellSound: lifeSound },
+  restore: { cardImageSrc: restoreArt, symbolImageSrc: restoreSymbol, spellSound: lifeSound },
+  'life-shatter': { cardImageSrc: wildGrowthArt, symbolImageSrc: wildGrowthSymbol, spellSound: lifeSound },
+  spark: { cardImageSrc: lightningBoltArt, symbolImageSrc: lightningBoltSymbol, spellSound: lightningSound },
+  shock: { cardImageSrc: sparkArt, symbolImageSrc: sparkSymbol, spellSound: lightningSound },
+  charge: { cardImageSrc: powerSourceArt, symbolImageSrc: powerSourceSymbol, spellSound: lightningSound },
+  circuit: { cardImageSrc: shortCircuitArt, symbolImageSrc: shortCircuitSymbol, spellSound: lightningSound },
+  'lightning-shatter': { cardImageSrc: thunderStrikeArt, symbolImageSrc: thunderStrikeSymbol, spellSound: lightningSound },
+} satisfies Record<CardId, { cardImageSrc: string; symbolImageSrc: string; spellSound: string }>;
 
 export const ADVENTURE_REWARD_CARD_IDS: readonly CardId[] = [];
 
