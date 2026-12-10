@@ -396,12 +396,14 @@ describe('Adventure route', () => {
     expect(getHandBounds).toHaveBeenCalledWith('player', before.sides.player.hand.indexOf(tendrils), 'card');
     expect(landed).toMatch(/aria-label="Player rune, Void Tendrils, 1 Power, 0 Shield"[^]*?class="combat-rune-mist" data-discipline="void"[^]*?<\/td>/);
     expect(landed).toContain('data-hand="true" style="left:30px;top:50px;width:70px;height:100px;');
-    expect(landed).not.toContain('combat-board__flying-artwork');
+    expect(landed).toContain('data-projectile="void"');
 
     const after = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position: victim }, catalog, () => 0);
     const destruction = getCombatBoardMotion(pending, after, getHandBounds);
     expect(destruction?.removed).toMatchObject([{ cardId: cinder, sourceId: tendrils, position: victim, smoke: true }]);
-    expect(destruction?.duration).toBeGreaterThanOrEqual(RUNE_MIST_MS);
+    expect(destruction?.targetProjectiles).toMatchObject([{ discipline: 'void', from: { row: 0, column: 1 }, to: victim }]);
+    expect(destruction?.removed[0].delay).toBe(RUNE_TRAVEL_MS);
+    expect(destruction?.duration).toBeGreaterThanOrEqual(RUNE_TRAVEL_MS + RUNE_MIST_MS);
     const resolved = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={destruction} />);
     expect(resolved.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0]).toContain('class="combat-rune-mist" data-discipline="void"');
     expect(resolved.match(/class="combat-rune-mist"/g)).toHaveLength(1);
@@ -457,7 +459,7 @@ describe('Adventure route', () => {
       .toContain('class="combat-rune-mist" data-discipline="life"');
     expect(html.match(/<td aria-label="(?:Player|Opponent) rune, Regrowth[^]*?<\/td>/)?.[0])
       .toContain('class="combat-rune-artwork__pulse" data-tone="life"');
-    expect(html).not.toContain('combat-board__flying-artwork');
+    expect(html).toContain('data-projectile="life"');
 
     const after = applyMatchCommand(landed, { type: 'end-turn', seat }, catalog, () => 0);
     const turnMotion = getCombatBoardMotion(landed, after);

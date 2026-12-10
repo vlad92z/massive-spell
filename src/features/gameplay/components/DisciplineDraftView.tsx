@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useClickSound } from '../../../hooks/useClickSound';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { CharacterRoster, CombatCatalog } from '../../../types/sharedCombat';
 import type { DisciplineDraft } from '../../../utils/disciplineDraft';
@@ -50,6 +51,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
   actions: ReactNode;
   request?: CombatRequestState;
 }) {
+  const playClick = useClickSound();
   const [hoveredDiscipline, setHoveredDiscipline] = useState<string | null>(null);
   const [focusedDiscipline, setFocusedDiscipline] = useState<string | null>(null);
   const choicesRef = useRef<HTMLDivElement>(null);
@@ -115,6 +117,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
                   onBlur={() => setFocusedDiscipline(null)}
                   onKeyDown={(event) => moveFocus(event, index)}
                   onClick={() => {
+                    playClick();
                     advanceFocus.current = true;
                     onPick(disciplineId);
                   }}>
@@ -142,7 +145,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
           cards={preview?.cards.map(({ id, definitionId }) => ({ id, card: cardDefinitions[definitionId] })) ?? []} />
         {draft.activeSeat === null && (
           <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
-            aria-disabled={locked || undefined} onClick={() => { if (!locked) onStart(); }}>Start</button>
+            aria-disabled={locked || undefined} onClick={() => { if (!locked) { playClick(); onStart(); } }}>Start</button>
         )}
       </footer>
     </main>

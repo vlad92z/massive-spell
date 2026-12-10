@@ -4,7 +4,9 @@ import './RuneProjectile.css';
 
 export function RuneProjectile({ discipline }: { discipline: ProjectileDiscipline }) {
   switch (discipline) {
-    case 'fire': return <span className="combat-fireball" />;
+    case 'fire':
+    case 'void':
+    case 'life': return <span className="combat-fireball" data-discipline={discipline} />;
     case 'frost': return <span className="combat-icicle"><span /></span>;
     case 'wind': return (
       <span className="combat-wind-projectile" style={{

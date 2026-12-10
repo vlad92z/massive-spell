@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useClickSound } from '../hooks/useClickSound';
 import { useNavigate } from 'react-router-dom';
 import { ClickSoundButton } from '../components/ClickSoundButton';
 import { DisciplineDraftView } from '../features/gameplay/components/DisciplineDraftView';
@@ -78,9 +79,10 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
   const { draft, match } = session;
   const playAgain = useRef<HTMLButtonElement>(null);
   const finished = !!match?.result && !boardMotion;
-  useEffect(() => {
-    if (finished) playAgain.current?.focus();
-  }, [finished]);
+  const startAgain = () => {
+    trackEvent('Quick Play Draft Started');
+    commit(createQuickPlaySession());
+  };
 
   const exit = <ClickSoundButton title="Back" action={onExit} />;
 
@@ -91,11 +93,53 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
     <SharedCombatView match={match} boardMotion={boardMotion} handCardBoundsRef={handCardBoundsRef} request={request} dispatch={act} actions={(
       <>
         {exit}
-        {finished && <button ref={playAgain} type="button" onClick={() => {
-          trackEvent('Quick Play Draft Started');
-          commit(createQuickPlaySession());
-        }}>Play Again</button>}
+        {finished && <FinishedMatchActions refocusRef={playAgain} winner={match.result!.winner}
+          timeout={match.result!.reason === 'timeout'} onPlayAgain={startAgain} />}
       </>
     )} />
   );
+}
+
+function FinishedMatchActions({ refocusRef, winner, timeout, onPlayAgain }: {
+  refocusRef: React.RefObject<HTMLButtonElement | null>;
+  winner: 'player' | 'opponent' | null;
+  timeout: boolean;
+  onPlayAgain: () => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const playClick = useClickSound();
+  const result = winner === 'player' ? 'Victory' : winner === 'opponent' ? 'Defeat' : 'Draw';
+
+  useEffect(() => {
+    if (open) dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    else refocusRef.current?.focus();
+  }, [open, refocusRef]);
+
+  function trapTab(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab') return;
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+
+  const start = () => { playClick(); onPlayAgain(); };
+  return <>
+    <button ref={refocusRef} type="button" className="woodland-button" onClick={start}>Play Again</button>
+    {open && <div className="woodland-dialog-backdrop">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="quick-play-result"
+        className="woodland-panel woodland-dialog w-full max-w-xl p-8 text-center sm:p-12" onKeyDown={trapTab}>
+        <h2 id="quick-play-result" className="woodland-heading text-5xl sm:text-6xl">{result}</h2>
+        {timeout && <p className="woodland-muted mt-3">Round limit reached</p>}
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <button type="button" className="woodland-button woodland-button--primary" onClick={start}>Play Again</button>
+          <button type="button" className="woodland-button" onClick={() => { playClick(); setOpen(false); }}>Dismiss</button>
+        </div>
+      </div>
+    </div>}
+  </>;
 }

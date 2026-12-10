@@ -68,9 +68,9 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
   }
 }
 
-const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'On discard', 'shielded-play': 'When a rune with Shield is played', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
+const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'Discard', 'shielded-play': 'When a rune with Shield is played', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
 
-export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
+export function describeSharedCombatEffects({ id, consume, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];
   if (cast) castEffects.push(describeEffect(cast));
 
@@ -78,7 +78,7 @@ export function describeSharedCombatEffects({ consume, cast, passive }: CombatCa
     consume: consume && (Object.keys(consume).length === 0 ? 'a rune'
       : `a ${[consume.owner, STARTER_COMBAT_CATALOG.disciplines.find(({ id }) => id === consume.disciplineId)?.name, 'rune'].filter(Boolean).join(' ')}`),
     castEffects,
-    passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
+    passive: passive && { trigger: passiveLabels[passive.trigger], text: id === 'supernova' && passive.trigger === 'discard' && passive.effect.type === 'gain-power' ? 'Gain 2 Power' : describeEffect(passive.effect) },
   };
 }
 

@@ -202,14 +202,6 @@
   font: 700 clamp(0.5rem, var(--slot-size) * 0.19, 1rem) / 1 var(--combat-type);
 }
 
-.combat-board__target span {
-  max-width: 100%;
-  padding: 0.28em 0.35em;
-  border-radius: 2px;
-  background: #18140eed;
-  overflow-wrap: anywhere;
-}
-
 .combat-board__target:hover,
 .combat-board__target:focus-visible {
   outline: 2px solid #ffe298;

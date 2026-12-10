@@ -23,7 +23,7 @@ export interface CounterMotion {
 
 export type HandCardBounds = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 export type GetHandCardBounds = (seat: MatchSeat, index: number, part?: 'card' | 'artwork') => HandCardBounds | undefined;
-export type ProjectileDiscipline = 'fire' | 'frost' | 'wind';
+export type ProjectileDiscipline = 'fire' | 'frost' | 'wind' | 'void' | 'life';
 export type MistDiscipline = 'void' | 'life';
 export interface RunePulse { id: string; delay: number; duration: number; tone: keyof typeof RUNE_PULSE_MS }
 export interface LightningArcMotion {
@@ -163,7 +163,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
   const discipline = getCardDefinition(after, placed?.cardId)?.disciplineId;
   const placementMist: MistDiscipline | undefined = discipline === 'void' || discipline === 'life' ? discipline : undefined;
   const placementLightning = discipline === 'lightning';
-  const projectile: ProjectileDiscipline | undefined = discipline === 'fire' || discipline === 'frost' || discipline === 'wind' ? discipline : undefined;
+  const projectile: ProjectileDiscipline | undefined = discipline === 'fire' || discipline === 'frost' || discipline === 'wind' || discipline === 'void' || discipline === 'life' ? discipline : undefined;
   const handMist: { cardId: string; bounds: HandCardBounds; discipline: MistDiscipline }[] = [];
   let origin: HandCardBounds | undefined;
   if (placed) {
@@ -173,9 +173,8 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     if (placementMist) {
       const bounds = getHandBounds?.(owner, index, 'card');
       if (bounds) handMist.push({ cardId, bounds, discipline: placementMist });
-    } else {
-      origin = getHandBounds?.(owner, index);
     }
+    origin = getHandBounds?.(owner, index);
   }
   const lightningArcs: LightningArcMotion[] = [];
   if (placed && placementLightning && origin) {
@@ -194,11 +193,24 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
   }
 
   const lightningArrivals = new Map<string, number>();
+  const targetProjectiles: { id: string; from: BoardPosition; to: BoardPosition; delay: number; discipline: 'void' | 'life' }[] = [];
   const removed = events.flatMap((event, index) => {
     if (event.type !== 'card-removed') return [];
     let delay = effectDelay(index) + (placed && event.reason !== 'consume' ? RUNE_FADE_MS : 0);
     const sourceDiscipline = getCardDefinition(after, event.sourceId)?.disciplineId;
     const smoke = event.reason === 'destroy' && sourceDiscipline === 'void';
+    if (event.reason === 'destroy' && (sourceDiscipline === 'void' || sourceDiscipline === 'life') && event.sourceId) {
+      const trigger = event.parentEventId ? eventsById.get(event.parentEventId) : undefined;
+      const source = trigger?.type === 'effect-triggered' ? trigger.position
+        : before.pendingTarget?.sourceId === event.sourceId ? before.pendingTarget.origin : positions.get(event.sourceId);
+      if (source && (source.row !== event.position.row || source.column !== event.position.column)) {
+        const incoming = trigger?.parentEventId ? lightningArrivals.get(trigger.parentEventId) : undefined;
+        const projectileDelay = Math.max(delay, incoming ?? 0);
+        targetProjectiles.push({ id: event.id, from: source, to: event.position, delay: projectileDelay, discipline: sourceDiscipline });
+        delay = projectileDelay + RUNE_TRAVEL_MS;
+        lightningArrivals.set(event.id, delay);
+      }
+    }
     if (event.reason === 'destroy' && sourceDiscipline === 'lightning' && event.sourceId) {
       const trigger = event.parentEventId ? eventsById.get(event.parentEventId) : undefined;
       const source = trigger?.type === 'effect-triggered' ? trigger.position
@@ -228,7 +240,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     ...returns.map(({ delay }) => delay + RUNE_RETURN_MS),
     ...lightningArcs.map(({ delay }) => delay + LIGHTNING_ARC_MS),
   );
-  return { placed, removed, origin, landingDelay, placementMist, placementLightning, handMist, projectile, fireFlares, runePulses, returns, lightningArcs, attack, duration };
+  return { placed, removed, origin, landingDelay, placementMist, placementLightning, handMist, projectile, fireFlares, runePulses, returns, lightningArcs, targetProjectiles, attack, duration };
 }
 
 export type CombatBoardMotion = NonNullable<ReturnType<typeof getCombatBoardMotion>>;

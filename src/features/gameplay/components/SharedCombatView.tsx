@@ -3,6 +3,7 @@ import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, 
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
 import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { useClickSound } from '../../../hooks/useClickSound';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
@@ -74,7 +75,7 @@ function artworkFrame({ left, top, width, height }: HandCardBounds) {
   return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
 }
 
-function animateProjectile(element: HTMLElement, origin: HandCardBounds, destination: HandCardBounds, discipline: ProjectileDiscipline) {
+function animateProjectile(element: HTMLElement, origin: HandCardBounds, destination: HandCardBounds, discipline: ProjectileDiscipline, delay = 0) {
   const startX = origin.left + origin.width / 2;
   const startY = origin.top + origin.height / 2;
   const endX = destination.left + destination.width / 2;
@@ -88,7 +89,24 @@ function animateProjectile(element: HTMLElement, origin: HandCardBounds, destina
     { transform: transform(startX, startY, 0.62), opacity: 0.85, easing: 'cubic-bezier(0.35, 0.1, 0.65, 1)' },
     { transform: transform(endX, endY, 1), opacity: 1, offset: RUNE_TRAVEL_MS / duration },
     { transform: transform(endX, endY, wind ? 1 : 1.45), opacity: wind ? 1 : 0 },
-  ], { duration, fill: 'both' });
+  ], { duration, delay, fill: 'both' });
+}
+
+function TargetProjectile({ motion, getSocket }: {
+  motion: CombatBoardMotion['targetProjectiles'][number];
+  getSocket: (position: BoardPosition) => Element | null | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const source = getSocket(motion.from)?.getBoundingClientRect();
+    const destination = getSocket(motion.to)?.getBoundingClientRect();
+    if (!ref.current || !source || !destination) return;
+    const animation = animateProjectile(ref.current, source, destination, motion.discipline, motion.delay);
+    return () => animation?.cancel();
+  }, [getSocket, motion]);
+  return <div ref={ref} className="combat-board__flying-artwork" data-projectile={motion.discipline} aria-hidden="true">
+    <RuneProjectile discipline={motion.discipline} />
+  </div>;
 }
 
 export function SharedCombatView({ match, dispatch, actions, boardMotion, handCardBoundsRef, request }: {
@@ -112,6 +130,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const restoreTurnFocus = useRef(match.activeSeat === 'opponent');
   const restoreDrawFocus = useRef(false);
   const playedLogEntries = useRef(match.combatLog.length);
+  const playClick = useClickSound();
   const playAttackSound = useEnemyAttackSound();
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
@@ -143,7 +162,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
   const {
     attack, placed, origin, landingDelay = 0, placementMist, placementLightning, handMist,
-    projectile, fireFlares, runePulses, returns, lightningArcs,
+    projectile, fireFlares, runePulses, returns, lightningArcs, targetProjectiles,
   } = boardMotion ?? {};
   const placedRune = placed ? match.cards[placed.cardId] : undefined;
   const returnDelays = new Map(returns?.filter(({ destination }) => destination === 'hand').map(({ cardId, delay }) => [cardId, delay]));
@@ -179,7 +198,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   }, [placed, origin, projectile, getSocket]);
 
   function counterMotion(seat: MatchSeat) {
-    if (attack?.attacker === seat) return { power: attack.power };
     if (attack?.defender === seat) return { health: attack.health };
   }
 
@@ -351,7 +369,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                             onKeyDown={(event) => moveBoardFocus(event, row, column)}
                             onClick={() => chooseSquare(position)}
                           >
-                            <span>{boardAction}</span>
                           </button>
                         )}
                       </div>
@@ -379,7 +396,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       <footer>
         <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
           cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
-          onSelect={(id) => setSelectedCardId((current) => current === id ? null : id)} />
+          onSelect={(id) => { playClick(); setSelectedCardId((current) => current === id ? null : id); }} />
       </footer>
       {placedRune && origin && !placementLightning && (
         <div ref={flyingArtwork} className="combat-board__flying-artwork" data-projectile={projectile} aria-hidden="true">
@@ -387,6 +404,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
         </div>
       )}
       {handMist?.map(({ cardId, bounds, discipline }) => <RuneMist key={cardId} bounds={bounds} discipline={discipline} />)}
+      {targetProjectiles?.map((motion) => <TargetProjectile key={motion.id} motion={motion} getSocket={getSocket} />)}
       {lightningArcs?.map((arc) => <LightningArc key={arc.id} arc={arc} getSocket={getSocket} />)}
     </main>
   );

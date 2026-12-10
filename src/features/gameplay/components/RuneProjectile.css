@@ -44,6 +44,27 @@
     radial-gradient(ellipse at 75% 52%, #f97024bb 12%, #de492263 35%, transparent 73%);
 }
 
+.combat-fireball[data-discipline='void'] {
+  background: radial-gradient(ellipse at 64% 44%, #776986 5%, #302438 22%, #100b16 48%, #09070daF 64%, transparent 73%);
+}
+.combat-fireball[data-discipline='void']::before {
+  background: radial-gradient(circle, #5e496eb0 20%, #1c142670 48%, transparent 70%);
+}
+.combat-fireball[data-discipline='void']::after {
+  background: radial-gradient(ellipse at 89% 46%, #796588af 4%, #271e32c0 26%, transparent 61%),
+    radial-gradient(ellipse at 75% 52%, #24192fbb 12%, #100b1663 35%, transparent 73%);
+}
+.combat-fireball[data-discipline='life'] {
+  background: radial-gradient(ellipse at 64% 44%, #f1ffe0 5%, #c8ff97 22%, #69d84d 48%, #258f39af 64%, transparent 73%);
+}
+.combat-fireball[data-discipline='life']::before {
+  background: radial-gradient(circle, #8bea75b0 20%, #3bb95570 48%, transparent 70%);
+}
+.combat-fireball[data-discipline='life']::after {
+  background: radial-gradient(ellipse at 89% 46%, #d5ffa4af 4%, #77db5ac0 26%, transparent 61%),
+    radial-gradient(ellipse at 75% 52%, #52be60bb 12%, #24894463 35%, transparent 73%);
+}
+
 .combat-icicle {
   filter: drop-shadow(0 0 5px #65ceffb5);
 }

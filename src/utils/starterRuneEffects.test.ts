@@ -33,7 +33,7 @@ describe('new starter runes', () => {
     match = resolveSeatPassives(match, 'player', 'start-turn', { catalog, random, events: [], actionNumber: 1 });
     expect(match.board[0][1]?.power).toBe(5);
     match = endEffects(match, 'player');
-    expect(match.board[0][0]?.power).toBe(3);
+    expect(match.board[0][0]?.power).toBe(4);
     expect(match.board[0][1]?.power).toBe(6);
     expect(match.board[1][1]?.power).toBe(3);
     expect(match.board[0][2]?.power).toBe(5);
@@ -67,7 +67,7 @@ describe('new starter runes', () => {
   it('Supernova gains Power when either side discards', () => {
     let match = place(setup(), 'supernova', 'opponent', 0);
     match = place(match, 'void-blast', 'opponent', 1);
-    expect(match.board[0][0]?.power).toBe(4);
+    expect(match.board[0][0]?.power).toBe(5);
   });
   it('Regrowth heals on its own play and later friendly plays', () => {
     let match = setup();

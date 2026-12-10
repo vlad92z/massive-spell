@@ -39,7 +39,7 @@ describe('updated runes', () => {
     expect(result.sides.player.health).toBe(91);
   });
 
-  it('Void Tendrils makes both sides discard and triggers Supernova twice', () => {
+  it('Void Tendrils makes its owner discard and triggers Supernova once', () => {
     let match = createQuickPlayMatch(['fire', 'void', 'life'], 'player', random);
     const tendrils = Object.values(match.cards).find((card) => card.owner === 'player' && card.definitionId === 'void-shatter')!.id;
     const supernova = Object.values(match.cards).find((card) => card.owner === 'player' && card.definitionId === 'supernova')!.id;
@@ -48,7 +48,7 @@ describe('updated runes', () => {
       sides: { ...match.sides, player: { ...player, hand: player.hand.filter((id) => id !== tendrils && id !== supernova), drawPile: player.drawPile.filter((id) => id !== tendrils && id !== supernova) } } };
     const result = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, random);
     expect(result.sides.player.hand).toHaveLength(match.sides.player.hand.length - 1);
-    expect(result.sides.opponent.hand).toHaveLength(match.sides.opponent.hand.length - 1);
-    expect(result.board[0][1]?.power).toBe(7);
+    expect(result.sides.opponent.hand).toHaveLength(match.sides.opponent.hand.length);
+    expect(result.board[0][1]?.power).toBe(6);
   });
 });
