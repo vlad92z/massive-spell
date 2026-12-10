@@ -22,6 +22,7 @@ import { RuneTargetMessage } from './RuneTargetMessage';
 import { RuneProjectile } from './RuneProjectile';
 import { SharedRuneCard } from './SharedRuneCard';
 import { RUNE_FADE_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds, type ProjectileDiscipline, type RunePulse } from './combatBoardMotion';
+import type { TurnPlayback } from './combatTurnPlayback';
 import './CombatScene.css';
 import './SharedCombatView.css';
 
@@ -118,6 +119,17 @@ function TargetProjectile({ motion, getSocket }: {
   </div>;
 }
 
+function useTurnFrame(playback: TurnPlayback | null | undefined) {
+  const [progress, setProgress] = useState<{ playback: TurnPlayback; frame: TurnPlayback['frames'][number] | null }>();
+  useLayoutEffect(() => {
+    if (!playback) return;
+    const timers = playback.frames.slice(1).map((frame) => window.setTimeout(() => setProgress({ playback, frame }), frame.delay));
+    timers.push(window.setTimeout(() => setProgress({ playback, frame: null }), playback.handoffDelay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [playback]);
+  return playback && (progress?.playback === playback ? progress.frame : playback.frames[0]);
+}
+
 export function SharedCombatView({ match, dispatch, actions, boardMotion, handCardBoundsRef, request }: {
   match: SharedMatch;
   dispatch: (command: MatchCommand) => void;
@@ -147,7 +159,17 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const playAttackSound = useEnemyAttackSound();
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
-  const { player, opponent } = match.sides;
+  const sounds = useRef({ playAttackSound, playShieldSound, playRuneSound });
+  useLayoutEffect(() => {
+    sounds.current = { playAttackSound, playShieldSound, playRuneSound };
+  }, [playAttackSound, playRuneSound, playShieldSound]);
+  const turnPlayback = boardMotion?.turnPlayback;
+  const turnFrame = useTurnFrame(turnPlayback);
+  const visibleMatch = turnFrame ? { ...match, board: turnFrame.board, sides: turnFrame.sides } : match;
+  const { player, opponent } = visibleMatch.sides;
+  const playerHand = turnFrame && turnPlayback ? turnPlayback.hands.player : player.hand;
+  const opponentHand = turnFrame && turnPlayback ? turnPlayback.hands.opponent : opponent.hand;
+  const activeSeat = turnFrame || match.result ? null : match.activeSeat;
   const pendingTarget = match.pendingTarget?.seat === 'player' ? match.pendingTarget : null;
   const locked = !!request && request.status !== 'idle';
   const canEndTurn = !locked && !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
@@ -156,7 +178,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const canFocusRune = !selectedCardId && !pendingTarget;
   const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
-  const previewCell = previewPosition && match.board[previewPosition.row]?.[previewPosition.column];
+  const previewCell = previewPosition && visibleMatch.board[previewPosition.row]?.[previewPosition.column];
   const previewCard = previewCell && cardDefinitions[match.cards[previewCell.cardId].definitionId];
   const legalPositions = pendingTarget
     ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
@@ -211,7 +233,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   }, [placed, origin, projectile, getSocket]);
 
   function counterMotion(seat: MatchSeat) {
-    if (attack?.defender === seat) return { health: attack.health };
+    if (attack?.defender === seat && (!turnPlayback || turnFrame?.attacking)) return { health: attack.health };
   }
 
   useEffect(() => {
@@ -323,17 +345,27 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   useEffect(() => {
     const newEntries = match.combatLog.slice(playedLogEntries.current);
     playedLogEntries.current = match.combatLog.length;
+    const timers: number[] = [];
+    const playDamageCue = (damage: boolean) => {
+      const sound = damage ? sounds.current.playAttackSound : sounds.current.playShieldSound;
+      sound();
+    };
     for (const { events } of newEntries) {
-      if (events.some((event) => event.type === 'health-damaged')) playAttackSound();
-      else if (events.some((event) => event.type === 'shield-blocked')) playShieldSound();
-
+      const damageCues = new Map<number, boolean>();
       for (const event of events) {
-        if (event.type === 'card-played') {
-          playRuneSound(cardMedia[match.cards[event.cardId].definitionId].spellSound);
+        if (event.type === 'card-played') sounds.current.playRuneSound(cardMedia[match.cards[event.cardId].definitionId].spellSound);
+        if (event.type === 'health-damaged' || event.type === 'shield-blocked') {
+          const delay = turnPlayback ? boardMotion?.eventDelays.get(event.id) ?? 0 : 0;
+          damageCues.set(delay, event.type === 'health-damaged' || damageCues.get(delay) === true);
         }
       }
+      for (const [delay, damage] of damageCues) {
+        if (delay === 0) playDamageCue(damage);
+        else timers.push(window.setTimeout(() => playDamageCue(damage), delay));
+      }
     }
-  }, [match.cards, match.combatLog, playAttackSound, playRuneSound, playShieldSound]);
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [boardMotion, match.cards, match.combatLog, turnPlayback]);
 
   return (
     <main className="combat-screen combat-screen--match" style={{
@@ -361,8 +393,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       </header>
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
-          <CombatantPanel label="Player" name={player.name} counterMotion={counterMotion('player')} stats={{
-            health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
+          <CombatantPanel label="Player" name={player.name} active={activeSeat === 'player'} immediateCounters={!!turnPlayback} counterMotion={counterMotion('player')} stats={{
+            health: player.health, power: getBoardPower(visibleMatch, 'player'), focus: player.focus, shield: getBoardShield(visibleMatch, 'player'),
           }} />
           {!match.result && (
             <div className="combat-actions">
@@ -391,7 +423,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
         </div>
         <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="combat-board combat-metal-frame">
           <tbody>
-            {match.board.map((cells, row) => (
+            {visibleMatch.board.map((cells, row) => (
               <tr key={row}>
                 {cells.map((cell, column) => {
                   const legal = !boardMotion && legalPositions.some((position) => position.row === row && position.column === column);
@@ -424,23 +456,24 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                           const animation = rune.cardId === placed?.cardId
                             ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both, ${fadeOut} forwards`
                             : `${fadeOut} both`;
-                          return <BoardRune key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
+                          return <BoardRune key={rune.id} cell={cell?.cardId === rune.cardId ? cell : rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
                             owner={rune.owner} animation={animation} pulses={pulsesFor(rune.cardId)} decorative />;
                         })}
                         {returnedHere?.map((rune) => (
                           <div key={rune.id} className="combat-board__return" data-rune-return="out" style={{ animationDelay: `${rune.delay}ms` }}>
-                            <BoardRune cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
+                            <BoardRune cell={cell?.cardId === rune.cardId ? cell : rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
                               animation={placed?.cardId === rune.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined}
                               pulses={pulsesFor(rune.cardId)} decorative />
                           </div>
                         ))}
-                        {card && cell && instance && (
+                        {card && cell && instance && !removed?.some(({ cardId }) => cardId === cell.cardId)
+                          && !returnedHere?.some(({ cardId }) => cardId === cell.cardId) && (
                           <BoardRune key={cell.cardId} card={card} cell={cell} owner={instance.owner} pulses={pulsesFor(cell.cardId)}
                             animation={placed?.cardId === cell.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined} />
                         )}
                         {placementMist && placedHere && <RuneMist key={placed.id} discipline={placementMist} delay={landingDelay} />}
                         {removed?.map((rune) => rune.smoke && <RuneMist key={rune.id} discipline="void" delay={rune.delay} />)}
-                        {flares?.map((flare) => <FireFlare key={flare.id} delay={flare.delay} />)}
+                        {flares?.map(({ id, delay, duration }) => <FireFlare key={id} delay={delay} duration={duration} />)}
                         {legal && (
                           <button
                             type="button"
@@ -461,8 +494,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           </tbody>
         </table>
         <div className="combat-sidebar combat-opponent">
-          <CombatantPanel label="Opponent" name={opponent.name} monster={monster} counterMotion={counterMotion('opponent')} stats={{
-            health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
+          <CombatantPanel label="Opponent" name={opponent.name} monster={monster} active={activeSeat === 'opponent'} immediateCounters={!!turnPlayback} counterMotion={counterMotion('opponent')} stats={{
+            health: opponent.health, power: getBoardPower(visibleMatch, 'opponent'), focus: opponent.focus, shield: getBoardShield(visibleMatch, 'opponent'),
           }}>
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
             {previewCard && (
@@ -471,12 +504,12 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
               </div>
             )}
           </CombatantPanel>
-          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponent.hand.map((id) => ({ id }))} returnDelays={returnDelays} />
+          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponentHand.map((id) => ({ id }))} returnDelays={returnDelays} />
         </div>
       </div>
       <footer>
         <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
-          cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
+          cards={playerHand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
           onSelect={(cardId) => {
             playClick();
             setSelection((current) => current?.cardId === cardId ? null : { cardId, source: 'click' });
@@ -488,7 +521,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           {projectile ? <RuneProjectile discipline={projectile} /> : <CombatRuneArtwork cardId={placedRune.definitionId} owner={placedRune.owner} />}
         </div>
       )}
-      {handMist?.map(({ cardId, bounds, discipline }) => <RuneMist key={cardId} bounds={bounds} discipline={discipline} />)}
+      {handMist?.map(({ cardId, bounds, discipline, delay }) => <RuneMist key={cardId} bounds={bounds} discipline={discipline} delay={delay} />)}
       {targetProjectiles?.map((motion) => <TargetProjectile key={motion.id} motion={motion} getSocket={getSocket} />)}
       {lightningArcs?.map((arc) => <LightningArc key={arc.id} arc={arc} getSocket={getSocket} />)}
     </main>

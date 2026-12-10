@@ -19,6 +19,13 @@
   grid-area: opponent;
 }
 
+.combatant-panel[aria-current='true'] {
+  border-color: color-mix(in srgb, var(--portrait-accent), white 18%) var(--portrait-accent)
+    color-mix(in srgb, var(--portrait-accent), black 35%) color-mix(in srgb, var(--portrait-accent), black 10%);
+  box-shadow: inset 0 0 0 1px #bdb0a256, inset 0 0 0 3px #100f12b5,
+    0 0 0 1px #171313, 0 0 0.8rem color-mix(in srgb, var(--portrait-accent), transparent 55%);
+}
+
 .combatant-panel__portrait {
   overflow: hidden;
   aspect-ratio: 1;

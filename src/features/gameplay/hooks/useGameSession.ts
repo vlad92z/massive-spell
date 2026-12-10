@@ -87,7 +87,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
   }, [boardMotion]);
 
   const match = session.match;
-  const opponentPaused = requestStatus !== 'idle' || (waitForMotion && !!boardMotion);
+  const opponentPaused = requestStatus !== 'idle' || !!boardMotion?.turnPlayback || (waitForMotion && !!boardMotion);
   useEffect(() => {
     if (opponentPaused || match?.activeSeat !== 'opponent' || match.result) return;
     const timer = window.setTimeout(() => void act(opponentAction), opponentDelay);

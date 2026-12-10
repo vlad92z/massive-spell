@@ -58,6 +58,12 @@
   --rune-pulse-glow: #71d744;
 }
 
+.combat-rune-artwork__pulse[data-tone='owner'] {
+  --rune-pulse-color: color-mix(in srgb, var(--rune-symbol-color), white 55%);
+  --rune-pulse-light: var(--rune-pulse-color);
+  --rune-pulse-glow: var(--rune-symbol-color);
+}
+
 .combat-rune-artwork__pulse::after { background-color: var(--rune-pulse-color); }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -9,17 +9,18 @@ import './CombatantPanel.css';
 
 const reelDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
-function CombatCounter({ label, value, motion }: {
+function CombatCounter({ label, value, motion, immediate }: {
   label: 'Health' | 'Power' | 'Focus' | 'Shield';
   value: number;
   motion?: CounterMotion;
+  immediate?: boolean;
 }) {
   const counter = useMotionValue(value);
   const [displayed, setDisplayed] = useState(value);
   useMotionValueEvent(counter, 'change', setDisplayed);
 
   useLayoutEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if ((immediate && !motion) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       counter.set(value);
       return;
     }
@@ -31,7 +32,7 @@ function CombatCounter({ label, value, motion }: {
       ? { duration: motion.duration / 1000, delay: motion.delay / 1000, ease: 'linear' }
       : { duration: 0.36, ease: 'easeOut' });
     return () => animation.stop();
-  }, [counter, motion, value]);
+  }, [counter, immediate, motion, value]);
 
   const magnitude = Math.abs(displayed);
   const digitCount = String(Math.floor(Math.max(magnitude, Math.abs(motion?.to ?? value)))).length;
@@ -62,18 +63,20 @@ function CombatCounter({ label, value, motion }: {
   );
 }
 
-export function CombatantPanel({ label, name, monster, stats, counterMotion, children }: {
+export function CombatantPanel({ label, name, monster, stats, active, immediateCounters, counterMotion, children }: {
   label: 'Player' | 'Opponent';
   name: string;
   monster?: Pick<MonsterDefinition, 'id'>;
   stats?: { health: number; power: number; focus: number; shield: number };
+  active?: boolean;
+  immediateCounters?: boolean;
   counterMotion?: { health?: CounterMotion; power?: CounterMotion };
   children?: ReactNode;
 }) {
   const image = label === 'Player' ? wizardImage : monster && monsterCombatPortraits[monster.id];
 
   return (
-    <section aria-label={label} className="combatant-panel combat-metal-frame" data-side={label.toLowerCase()}>
+    <section aria-label={label} aria-current={active || undefined} className="combatant-panel combat-metal-frame" data-side={label.toLowerCase()}>
       {image && (
         <div className="combatant-panel__portrait">
           <img src={image} alt="" />
@@ -82,10 +85,10 @@ export function CombatantPanel({ label, name, monster, stats, counterMotion, chi
       <h2 className="combatant-panel__name" title={name}>{name}</h2>
       {stats && (
         <dl className="combatant-panel__counters">
-          <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} />
-          <CombatCounter label="Shield" value={stats.shield} />
-          <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} />
-          <CombatCounter label="Focus" value={stats.focus} />
+          <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} immediate={immediateCounters} />
+          <CombatCounter label="Shield" value={stats.shield} immediate={immediateCounters} />
+          <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} immediate={immediateCounters} />
+          <CombatCounter label="Focus" value={stats.focus} immediate={immediateCounters} />
         </dl>
       )}
       {children}

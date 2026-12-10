@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { SharedRuneCard } from '../features/gameplay/components/SharedRuneCard';
-import { FIRE_FLARE_MS, FROST_PULSE_MS, getCombatBoardMotion, LIGHTNING_REACH_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
+import { END_TURN_EFFECT_PAUSE_MS, END_TURN_FLASH_MS, getCombatBoardMotion, LIGHTNING_REACH_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
@@ -282,7 +282,7 @@ describe('Adventure route', () => {
     expect(motion?.runePulses).toMatchObject([{ cardId: before.board[0][1]?.cardId, delay: 0 }]);
     const html = renderCombat(after, motion);
     const armor = html.match(/<td aria-label="Player rune, Frost Armor,[^]*?<\/td>/)?.[0];
-    expect(armor).toContain(`combat-rune-artwork__pulse" data-tone="frost" aria-hidden="true" style="animation-delay:0ms;animation-duration:${FROST_PULSE_MS}ms"`);
+    expect(armor).toContain(`combat-rune-artwork__pulse" data-tone="frost" aria-hidden="true" style="animation-delay:0ms;animation-duration:${END_TURN_FLASH_MS}ms"`);
     expect(renderCombat(after)).not.toContain('combat-rune-artwork__pulse');
   });
 
@@ -372,9 +372,66 @@ describe('Adventure route', () => {
     const after = applyMatchCommand(before, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     expect(after.sides.player.health).toBe(0);
     const motion = getCombatBoardMotion(before, after);
-    expect(motion).toMatchObject({ attack: null, duration: FIRE_FLARE_MS, fireFlares: [{ cardId: burn, position, delay: 0 }] });
+    expect(motion).toMatchObject({ attack: null, duration: END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS,
+      fireFlares: [{ cardId: burn, position, delay: 0, duration: END_TURN_FLASH_MS }] });
     const html = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={motion} />);
-    expect(html.match(/<td aria-label="Player rune, Burn, 4 Power, 0 Shield"[^]*?<\/td>/)?.[0]).toContain('combat-fire-flare');
+    expect(html.match(/<td aria-label="Player rune, Burn, [^"]+"[^]*?<\/td>/)?.[0]).toContain('combat-fire-flare');
+  });
+
+  it.each(['player', 'opponent'] as const)('plays %s end-turn effects in board order before attacking', (seat) => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const defender = seat === 'player' ? 'opponent' : 'player';
+    const activeEntry = { roster: createStarterRoster('Active', 75), draftedDisciplines: ['fire', 'frost', 'lightning'] };
+    const defendingEntry = { roster: createStarterRoster('Defending', 75), draftedDisciplines: ['life', 'wind', 'void'] };
+    const opening = createSharedMatch({ [seat]: activeEntry, [defender]: defendingEntry } as Record<MatchSeat, typeof activeEntry>,
+      catalog, () => 0.99, { firstSeat: seat, firstTurnFocus: 12, openingHandSize: 15, handLimit: 15 });
+    const armor = playStarterRune(opening, seat, 'ice-block', { row: 1, column: 0 });
+    const charge = playStarterRune(armor, seat, 'charge', { row: 0, column: 2 });
+    const firebolt = playStarterRune(charge, seat, 'cinder', { row: 1, column: 1 });
+    const before = playStarterRune(firebolt, seat, 'scorch', { row: 0, column: 0 });
+    const after = applyMatchCommand(before, { type: 'end-turn', seat }, catalog, () => 0);
+    const motion = getCombatBoardMotion(before, after)!;
+    const step = END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS;
+    const frames = motion.turnPlayback!.frames;
+
+    expect(motion.runePulses.map(({ cardId, delay }) => [cardId, delay])).toEqual([
+      [before.board[0][0]?.cardId, 0], [before.board[0][2]?.cardId, step], [before.board[1][0]?.cardId, 2 * step],
+    ]);
+    expect(frames.map(({ board, sides, delay, attacking }) => ({ delay, attacking,
+      firebolt: board[1][1]?.power, charge: board[0][2]?.power, shield: board[1][1]?.shield, health: sides[defender].health,
+    }))).toEqual([
+      { delay: 0, attacking: false, firebolt: 6, charge: 2, shield: 0, health: 75 },
+      { delay: step, attacking: false, firebolt: 6, charge: 3, shield: 0, health: 75 },
+      { delay: 2 * step, attacking: false, firebolt: 6, charge: 3, shield: 1, health: 75 },
+      { delay: 3 * step, attacking: true, firebolt: 6, charge: 3, shield: 1, health: after.sides[defender].health },
+    ]);
+    expect(motion.attack?.power.delay).toBe(3 * step);
+    expect(motion.turnPlayback?.handoffDelay).toBe(3 * step + motion.attack!.power.duration);
+    const activeLabel = seat === 'player' ? 'Player' : 'Opponent';
+    const defendingLabel = seat === 'player' ? 'Opponent' : 'Player';
+    expect(renderCombat(before)).toContain(`aria-label="${activeLabel}" aria-current="true"`);
+    expect(renderCombat(after, motion)).not.toContain('aria-current="true"');
+    expect(renderCombat(after)).toContain(`aria-label="${defendingLabel}" aria-current="true"`);
+  });
+
+  it('finishes an end-turn projectile and its Overload return before the next rune triggers', () => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const opening = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'frost', 'void'] },
+      opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: ['wind', 'lightning', 'life'] },
+    }, catalog, () => 0.99, { firstSeat: 'opponent', openingHandSize: 15, handLimit: 15 });
+    const enemyRune = playStarterRune(opening, 'opponent', 'windstorm', { row: 0, column: 3 });
+    const playerTurn = applyMatchCommand(enemyRune, { type: 'end-turn', seat: 'opponent' }, catalog, () => 0);
+    const darkness = playStarterRune(playerTurn, 'player', 'darkness', { row: 0, column: 0 });
+    const before = playStarterRune(darkness, 'player', 'ice-block', { row: 1, column: 0 });
+    const after = applyMatchCommand(before, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
+    const motion = getCombatBoardMotion(before, after)!;
+    const nextEffect = RUNE_TRAVEL_MS + RUNE_RETURN_MS + END_TURN_EFFECT_PAUSE_MS;
+
+    expect(motion.targetProjectiles).toMatchObject([{ delay: 0 }]);
+    expect(motion.returns).toMatchObject([{ delay: RUNE_TRAVEL_MS, cardId: before.board[0][0]?.cardId }]);
+    expect(motion.runePulses).toContainEqual(expect.objectContaining({ cardId: before.board[1][0]?.cardId, delay: nextEffect }));
+    expect(motion.attack?.power.delay).toBe(nextEffect + END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS);
   });
 
   it('puffs at the hand and landing square for a Void play, then at its selected Destroy target', () => {
@@ -502,7 +559,7 @@ describe('Adventure route', () => {
       health: { from: 18, to: 16, delay: (motion?.attack?.power.duration ?? 0) * 6 / 8 },
     });
     expect(attacked.board[0][0]?.shield).toBe(6);
-    expect(motion?.duration).toBeGreaterThan(motion?.attack?.power.duration ?? 0);
+    expect(motion?.duration).toBe(motion?.attack?.power.duration);
     expect(renderCombat(attacked)).toMatch(/>Power<\/dt><dd><span class="sr-only">8<\/span>/);
   });
 

@@ -1,5 +1,6 @@
 import type { BoardPosition, CombatCatalog, MatchSeat, SharedMatch } from '../../../types/sharedCombat';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { getTurnPlayback } from './combatTurnPlayback';
 
 export const RUNE_FADE_MS = 300;
 export const RUNE_TRAVEL_MS = 400;
@@ -9,7 +10,9 @@ export const FROST_PULSE_MS = 600;
 export const RUNE_RETURN_MS = 820;
 export const LIGHTNING_REACH_MS = 120;
 export const LIGHTNING_ARC_MS = 280;
-const RUNE_PULSE_MS = { frost: FROST_PULSE_MS, lightning: 480, life: 520 };
+export const END_TURN_FLASH_MS = 160;
+export const END_TURN_EFFECT_PAUSE_MS = 100;
+const RUNE_PULSE_MS = { frost: FROST_PULSE_MS, lightning: 480, life: 520, owner: END_TURN_FLASH_MS };
 const MIST_PLACEMENT_DELAY_MS = 140;
 const ATTACK_DAMAGE_MS = 800;
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
@@ -68,7 +71,6 @@ function getAttackMotion(before: SharedMatch, events: CombatEvents) {
   return {
     attacker,
     defender,
-    index: attackIndex,
     power: powerMotion,
     health: healthMotion,
   };
@@ -89,13 +91,13 @@ function getFireFlares(
   after: SharedMatch, events: CombatEvents, effectDelay: EffectDelay,
   eventsById: ReadonlyMap<string, CombatEvents[number]>, positions: ReadonlyMap<string, BoardPosition>,
 ) {
-  const flares = new Map<string, { id: string; cardId: string; delay: number }>();
+  const flares = new Map<string, { id: string; cardId: string; delay: number; duration: number }>();
   events.forEach((event, index) => {
+    const source = event.parentEventId ? eventsById.get(event.parentEventId) : undefined;
     let cardId: string;
     if (event.type === 'power-changed' && event.amount > 0 && getCardDefinition(after, event.cardId)?.disciplineId === 'fire') {
       cardId = event.cardId;
-    } else if (event.type === 'self-damage-committed' && event.amount > 0 && event.parentEventId) {
-      const source = eventsById.get(event.parentEventId);
+    } else if (event.type === 'self-damage-committed' && event.amount > 0) {
       if (source?.type !== 'effect-triggered' || source.trigger !== 'end-turn' || after.cards[source.cardId]?.definitionId !== 'burn') return;
       cardId = source.cardId;
     } else {
@@ -103,9 +105,10 @@ function getFireFlares(
     }
 
     const delay = effectDelay(index);
+    const duration = source?.type === 'effect-triggered' && source.trigger === 'end-turn' ? END_TURN_FLASH_MS : FIRE_FLARE_MS;
     // A Scorch buff and Burn's self-damage can light the same rune during one end turn.
     const key = `${cardId}:${delay}`;
-    if (!flares.has(key)) flares.set(key, { id: event.id, cardId, delay });
+    if (!flares.has(key)) flares.set(key, { id: event.id, cardId, delay, duration });
   });
   return Array.from(flares.values()).flatMap((flare) => {
     const position = positions.get(flare.cardId);
@@ -124,11 +127,13 @@ function getRunePulses(match: SharedMatch, events: CombatEvents, placed: PlayEve
     if (definition?.disciplineId === 'frost') tone = 'frost';
     else if (trigger.type === 'effect-triggered' && definition?.disciplineId === 'life') tone = 'life';
     else if (trigger.type === 'effect-triggered' && definition?.id === 'charge' && trigger.trigger === 'end-turn') tone = 'lightning';
+    else if (trigger.type === 'effect-triggered' && trigger.trigger === 'end-turn') tone = 'owner';
     else return;
     const delay = effectDelay(index) + (placed?.cardId === trigger.cardId ? RUNE_FADE_MS / 2 : 0);
     const key = `${trigger.cardId}:${delay}`;
+    const duration = trigger.type === 'effect-triggered' && trigger.trigger === 'end-turn' ? END_TURN_FLASH_MS : RUNE_PULSE_MS[tone];
     if (!pulses.has(key)) pulses.set(key, {
-      id: trigger.id, cardId: trigger.cardId, delay, tone, duration: RUNE_PULSE_MS[tone],
+      id: trigger.id, cardId: trigger.cardId, delay, tone, duration,
     });
   });
   return [...pulses.values()];
@@ -155,6 +160,7 @@ function getRuneReturns(before: SharedMatch, after: SharedMatch, events: CombatE
 export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, getHandBounds?: GetHandCardBounds) {
   const entries = after.combatLog.slice(before.combatLog.length);
   const events = entries.flatMap(({ events }) => events);
+  const endTurn = entries[0]?.action === 'end-turn' ? entries[0] : undefined;
   const placed = events.find((event) => event.type === 'card-played');
   const attack = getAttackMotion(before, events);
   const eventsById = new Map(events.map((event) => [event.id, event]));
@@ -164,7 +170,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
   const placementMist: MistDiscipline | undefined = discipline === 'void' || discipline === 'life' ? discipline : undefined;
   const placementLightning = discipline === 'lightning';
   const projectile: ProjectileDiscipline | undefined = discipline === 'fire' || discipline === 'frost' || discipline === 'wind' || discipline === 'void' || discipline === 'life' ? discipline : undefined;
-  const handMist: { cardId: string; bounds: HandCardBounds; discipline: MistDiscipline }[] = [];
+  const handMist: { cardId: string; bounds: HandCardBounds; discipline: MistDiscipline; delay: number }[] = [];
   let origin: HandCardBounds | undefined;
   if (placed) {
     const { cardId } = placed;
@@ -172,7 +178,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     const index = before.sides[owner].hand.indexOf(cardId);
     if (placementMist) {
       const bounds = getHandBounds?.(owner, index, 'card');
-      if (bounds) handMist.push({ cardId, bounds, discipline: placementMist });
+      if (bounds) handMist.push({ cardId, bounds, discipline: placementMist, delay: 0 });
     }
     origin = getHandBounds?.(owner, index);
   }
@@ -181,66 +187,85 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     lightningArcs.push({ id: placed.id, from: { bounds: origin }, to: placed.position, delay: 0 });
   }
   const landingDelay = origin ? (placementLightning ? LIGHTNING_REACH_MS : RUNE_TRAVEL_MS) : handMist.length ? MIST_PLACEMENT_DELAY_MS : 0;
-  const effectDelay: EffectDelay = (index) => attack && index > attack.index ? attack.power.duration : landingDelay;
-
-  // Only the player's discarded cards are visible. An opponent card puffs when its play reveals it.
-  if (getHandBounds && events.some((event) => event.type === 'cards-discarded' && event.seat === 'player')) {
-    before.sides.player.hand.forEach((cardId, index) => {
-      if (cardId === placed?.cardId || after.sides.player.hand.includes(cardId) || getCardDefinition(after, cardId)?.disciplineId !== 'void') return;
-      const bounds = getHandBounds('player', index, 'card');
-      if (bounds) handMist.push({ cardId, bounds, discipline: 'void' });
-    });
-  }
-
-  const lightningArrivals = new Map<string, number>();
+  const eventDelays = new Map<string, number>();
+  const effectDelay: EffectDelay = (index) => eventDelays.get(events[index].id) ?? landingDelay;
+  let effectStart = 0;
+  let nextEffectStart = 0;
+  const turnHandoff = () => Math.max(nextEffectStart, attack ? attack.power.delay + ATTACK_DAMAGE_MS : 0);
   const targetProjectiles: { id: string; from: BoardPosition; to: BoardPosition; delay: number; discipline: 'void' | 'life' }[] = [];
   const removed = events.flatMap((event, index) => {
+    const duringEndTurn = endTurn && index < endTurn.events.length;
+    if (duringEndTurn && event.type === 'effect-triggered' && event.trigger === 'end-turn') {
+      effectStart = nextEffectStart;
+      nextEffectStart += END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS;
+    }
+    if (duringEndTurn && (event.type === 'attack-committed' || event.type === 'attack-skipped')) {
+      effectStart = nextEffectStart;
+      if (attack) attack.power.delay = effectStart;
+    }
+    const parentDelay = event.parentEventId ? eventDelays.get(event.parentEventId) ?? 0 : 0;
+    let delay = duringEndTurn ? Math.max(effectStart, parentDelay) : endTurn ? turnHandoff() : landingDelay;
+    if (duringEndTurn && event.type === 'card-returned') {
+      nextEffectStart = Math.max(nextEffectStart, delay + RUNE_RETURN_MS + END_TURN_EFFECT_PAUSE_MS);
+    }
+    eventDelays.set(event.id, delay);
     if (event.type !== 'card-removed') return [];
-    let delay = effectDelay(index) + (placed && event.reason !== 'consume' ? RUNE_FADE_MS : 0);
+    delay += placed && event.reason !== 'consume' ? RUNE_FADE_MS : 0;
     const sourceDiscipline = getCardDefinition(after, event.sourceId)?.disciplineId;
     const smoke = event.reason === 'destroy' && sourceDiscipline === 'void';
-    if (event.reason === 'destroy' && (sourceDiscipline === 'void' || sourceDiscipline === 'life') && event.sourceId) {
-      const trigger = event.parentEventId ? eventsById.get(event.parentEventId) : undefined;
-      const source = trigger?.type === 'effect-triggered' ? trigger.position
-        : before.pendingTarget?.sourceId === event.sourceId ? before.pendingTarget.origin : positions.get(event.sourceId);
-      if (source && (source.row !== event.position.row || source.column !== event.position.column)) {
-        const incoming = trigger?.parentEventId ? lightningArrivals.get(trigger.parentEventId) : undefined;
-        const projectileDelay = Math.max(delay, incoming ?? 0);
-        targetProjectiles.push({ id: event.id, from: source, to: event.position, delay: projectileDelay, discipline: sourceDiscipline });
-        delay = projectileDelay + RUNE_TRAVEL_MS;
-        lightningArrivals.set(event.id, delay);
-      }
-    }
-    if (event.reason === 'destroy' && sourceDiscipline === 'lightning' && event.sourceId) {
+    if (event.reason === 'destroy' && event.sourceId) {
       const trigger = event.parentEventId ? eventsById.get(event.parentEventId) : undefined;
       const source = trigger?.type === 'effect-triggered' ? trigger.position
         : before.pendingTarget?.sourceId === event.sourceId ? before.pendingTarget.origin : positions.get(event.sourceId);
       if (source) {
-        const incoming = trigger?.parentEventId ? lightningArrivals.get(trigger.parentEventId) : undefined;
-        const arcDelay = Math.max(delay, incoming ?? 0);
-        lightningArcs.push({ id: event.id, from: { position: source }, to: event.position, delay: arcDelay });
-        delay = arcDelay + LIGHTNING_REACH_MS;
-        lightningArrivals.set(event.id, delay);
+        const causeDelay = trigger?.parentEventId ? eventDelays.get(trigger.parentEventId) ?? 0 : 0;
+        if (sourceDiscipline === 'lightning') {
+          const arcDelay = Math.max(delay, causeDelay);
+          lightningArcs.push({ id: event.id, from: { position: source }, to: event.position, delay: arcDelay });
+          delay = arcDelay + LIGHTNING_REACH_MS;
+        } else if ((sourceDiscipline === 'void' || sourceDiscipline === 'life')
+          && (source.row !== event.position.row || source.column !== event.position.column)) {
+          const projectileDelay = Math.max(delay, causeDelay);
+          targetProjectiles.push({ id: event.id, from: source, to: event.position, delay: projectileDelay, discipline: sourceDiscipline });
+          delay = projectileDelay + RUNE_TRAVEL_MS;
+        }
       }
+    }
+    eventDelays.set(event.id, delay);
+    if (duringEndTurn) {
+      nextEffectStart = Math.max(nextEffectStart, delay + END_TURN_EFFECT_PAUSE_MS);
     }
     return [{ ...event, shield: event.shield ?? 0, delay, smoke }];
   });
+
+  // Only the player's discarded cards are visible. An opponent card puffs when its play reveals it.
+  const discard = events.find((event) => event.type === 'cards-discarded' && event.seat === 'player');
+  if (getHandBounds && discard) {
+    before.sides.player.hand.forEach((cardId, index) => {
+      if (cardId === placed?.cardId || after.sides.player.hand.includes(cardId) || getCardDefinition(after, cardId)?.disciplineId !== 'void') return;
+      const bounds = getHandBounds('player', index, 'card');
+      if (bounds) handMist.push({ cardId, bounds, discipline: 'void', delay: endTurn ? eventDelays.get(discard.id) ?? 0 : 0 });
+    });
+  }
   const fireFlares = getFireFlares(after, events, effectDelay, eventsById, positions);
   const runePulses = getRunePulses(after, events, placed, effectDelay);
   const returns = getRuneReturns(before, after, events, placed, effectDelay);
-  if (!placed && !removed.length && !attack && !handMist.length && !fireFlares.length && !runePulses.length && !returns.length) return null;
+  const handoffDelay = turnHandoff();
+  const turnPlayback = endTurn && handoffDelay > 0
+    ? getTurnPlayback(before, endTurn.events, eventDelays, handoffDelay, positions) : null;
+  if (!placed && !removed.length && !attack && !handMist.length && !fireFlares.length && !runePulses.length && !returns.length && !turnPlayback) return null;
 
   const duration = Math.max(
-    attack ? ATTACK_DAMAGE_MS + RUNE_FADE_MS : landingDelay + RUNE_FADE_MS,
+    turnPlayback ? handoffDelay : landingDelay + RUNE_FADE_MS,
     placementMist ? landingDelay + RUNE_MIST_MS : 0,
-    handMist.length ? RUNE_MIST_MS : 0,
+    ...handMist.map(({ delay }) => delay + RUNE_MIST_MS),
     ...removed.map(({ delay, smoke }) => delay + (smoke ? RUNE_MIST_MS : RUNE_FADE_MS)),
-    ...fireFlares.map(({ delay }) => delay + FIRE_FLARE_MS),
+    ...fireFlares.map(({ delay, duration }) => delay + duration),
     ...runePulses.map(({ delay, duration }) => delay + duration),
     ...returns.map(({ delay }) => delay + RUNE_RETURN_MS),
     ...lightningArcs.map(({ delay }) => delay + LIGHTNING_ARC_MS),
   );
-  return { placed, removed, origin, landingDelay, placementMist, placementLightning, handMist, projectile, fireFlares, runePulses, returns, lightningArcs, targetProjectiles, attack, duration };
+  return { placed, removed, origin, landingDelay, placementMist, placementLightning, handMist, projectile, fireFlares, runePulses, returns, lightningArcs, targetProjectiles, attack, duration, turnPlayback, eventDelays };
 }
 
 export type CombatBoardMotion = NonNullable<ReturnType<typeof getCombatBoardMotion>>;
