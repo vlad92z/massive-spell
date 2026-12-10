@@ -7,6 +7,7 @@ import { useClickSound } from '../../../hooks/useClickSound';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
+import fireTriggerSound from '../../../assets/sounds/trigger_fire.mp3';
 import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
@@ -346,22 +347,33 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     const newEntries = match.combatLog.slice(playedLogEntries.current);
     playedLogEntries.current = match.combatLog.length;
     const timers: number[] = [];
+    const scheduleCue = (delay: number, play: () => void) => {
+      if (delay === 0) play();
+      else timers.push(window.setTimeout(play, delay));
+    };
     const playDamageCue = (damage: boolean) => {
       const sound = damage ? sounds.current.playAttackSound : sounds.current.playShieldSound;
       sound();
     };
     for (const { events } of newEntries) {
+      const attack = events.find((event) => event.type === 'attack-committed');
       const damageCues = new Map<number, boolean>();
       for (const event of events) {
         if (event.type === 'card-played') sounds.current.playRuneSound(cardMedia[match.cards[event.cardId].definitionId].spellSound);
-        if (event.type === 'health-damaged' || event.type === 'shield-blocked') {
+        if (event.type === 'effect-triggered') {
+          const definition = cardDefinitions[match.cards[event.cardId]?.definitionId];
+          if (definition?.disciplineId === 'fire' && definition.passive?.trigger === event.trigger) {
+            const delay = boardMotion?.eventDelays.get(event.id) ?? 0;
+            scheduleCue(delay, () => sounds.current.playRuneSound(fireTriggerSound));
+          }
+        }
+        if (attack && event.parentEventId === attack.id && (event.type === 'health-damaged' || event.type === 'shield-blocked')) {
           const delay = turnPlayback ? boardMotion?.eventDelays.get(event.id) ?? 0 : 0;
           damageCues.set(delay, event.type === 'health-damaged' || damageCues.get(delay) === true);
         }
       }
       for (const [delay, damage] of damageCues) {
-        if (delay === 0) playDamageCue(damage);
-        else timers.push(window.setTimeout(() => playDamageCue(damage), delay));
+        scheduleCue(delay, () => playDamageCue(damage));
       }
     }
     return () => timers.forEach((timer) => window.clearTimeout(timer));
