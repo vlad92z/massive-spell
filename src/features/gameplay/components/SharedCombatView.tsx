@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
@@ -14,10 +14,13 @@ import { CombatRequestNotice } from './CombatRequestNotice';
 import { CombatStatBadge } from './CombatStatBadge';
 import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { EndTurnControl } from './EndTurnControl';
+import { FireFlare } from './FireFlare';
+import { LightningArc } from './LightningArc';
+import { RuneMist } from './RuneMist';
 import { RuneTargetMessage } from './RuneTargetMessage';
+import { RuneProjectile } from './RuneProjectile';
 import { SharedRuneCard } from './SharedRuneCard';
-import { VoidSmoke } from './VoidSmoke';
-import { RUNE_FADE_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds } from './combatBoardMotion';
+import { RUNE_FADE_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds, type ProjectileDiscipline, type RunePulse } from './combatBoardMotion';
 import './CombatScene.css';
 import './SharedCombatView.css';
 
@@ -47,17 +50,18 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-function BoardRune({ card, cell, owner, animation, decorative = false }: {
+function BoardRune({ card, cell, owner, animation, pulses, decorative = false }: {
   card: CombatCardDefinition;
   cell: PlacedCard;
   owner: MatchSeat;
   animation?: string;
+  pulses?: readonly RunePulse[];
   decorative?: boolean;
 }) {
   return (
     <div aria-hidden={decorative || undefined} style={{ animation }}
       className="combat-board__rune" data-owner={owner}>
-      <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow />
+      <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow pulses={pulses} />
       <div aria-hidden="true" className="combat-board__rune-stats">
         <CombatStatBadge stat="power" value={cell.power} />
       </div>
@@ -67,6 +71,23 @@ function BoardRune({ card, cell, owner, animation, decorative = false }: {
 
 function artworkFrame({ left, top, width, height }: HandCardBounds) {
   return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
+}
+
+function animateProjectile(element: HTMLElement, origin: HandCardBounds, destination: HandCardBounds, discipline: ProjectileDiscipline) {
+  const startX = origin.left + origin.width / 2;
+  const startY = origin.top + origin.height / 2;
+  const endX = destination.left + destination.width / 2;
+  const endY = destination.top + destination.height / 2;
+  const angle = Math.atan2(endY - startY, endX - startX);
+  const transform = (x: number, y: number, scale: number) =>
+    `translate3d(calc(${x}px - 50%), calc(${y}px - 50%), 0) rotate(${angle}rad) scale(${scale})`;
+  const wind = discipline === 'wind';
+  const duration = RUNE_TRAVEL_MS + (wind ? RUNE_FADE_MS : 110);
+  return element.animate?.([
+    { transform: transform(startX, startY, 0.62), opacity: 0.85, easing: 'cubic-bezier(0.35, 0.1, 0.65, 1)' },
+    { transform: transform(endX, endY, 1), opacity: 1, offset: RUNE_TRAVEL_MS / duration },
+    { transform: transform(endX, endY, wind ? 1 : 1.45), opacity: wind ? 1 : 0 },
+  ], { duration, fill: 'both' });
 }
 
 export function SharedCombatView({ match, dispatch, actions, boardMotion, handCardBoundsRef, request }: {
@@ -121,8 +142,15 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     statusMessage = 'No eligible target';
   }
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
-  const { attack, placed, origin, landingDelay = 0, placementSmoke, handSmoke } = boardMotion ?? {};
+  const {
+    attack, placed, origin, landingDelay = 0, placementMist, placementLightning, handMist,
+    projectile, fireFlares, runePulses, returns, lightningArcs,
+  } = boardMotion ?? {};
   const placedRune = placed ? match.cards[placed.cardId] : undefined;
+  const returnDelays = new Map(returns?.filter(({ destination }) => destination === 'hand').map(({ cardId, delay }) => [cardId, delay]));
+  const pulsesFor = (cardId: string) => runePulses?.filter((pulse) => pulse.cardId === cardId);
+  const getSocket = useCallback(({ row, column }: BoardPosition) =>
+    boardRef.current?.rows[row]?.cells[column]?.querySelector('.combat-board__socket'), []);
 
   useImperativeHandle(handCardBoundsRef, () => (seat, index, part) => {
     const hand = seat === 'player' ? handRef.current : opponentHandRef.current;
@@ -134,9 +162,12 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   useLayoutEffect(() => {
     const artwork = flyingArtwork.current;
     if (!placed || !origin || !artwork) return;
-    const { row, column } = placed.position;
-    const socket = boardRef.current?.rows[row]?.cells[column]?.querySelector('.combat-board__socket');
+    const socket = getSocket(placed.position);
     if (!socket) return;
+    if (projectile) {
+      const animation = animateProjectile(artwork, origin, socket.getBoundingClientRect(), projectile);
+      return () => animation?.cancel();
+    }
     const destination = (socket.querySelector('.combat-rune-artwork') ?? socket).getBoundingClientRect();
     const landing = artworkFrame(destination);
     const duration = RUNE_TRAVEL_MS + RUNE_FADE_MS;
@@ -146,7 +177,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       { ...landing, opacity: 0 },
     ], { duration, fill: 'both' });
     return () => animation?.cancel();
-  }, [placed, origin]);
+  }, [placed, origin, projectile, getSocket]);
 
   function counterMotion(seat: MatchSeat) {
     if (attack?.attacker === seat) return { power: attack.power };
@@ -218,6 +249,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   return (
     <main className="combat-screen combat-screen--match" style={{
       '--board-columns': match.rules.columns, '--board-rows': match.rules.rows,
+      '--rune-return-duration': `${RUNE_RETURN_MS}ms`,
     } as CSSProperties}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
@@ -269,7 +301,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                   const legal = !boardMotion && legalPositions.some((position) => position.row === row && position.column === column);
                   const instance = cell ? match.cards[cell.cardId] : null;
                   const card = instance ? cardDefinitions[instance.definitionId] : null;
-                  const removed = boardMotion?.removed.filter(({ position }) => position.row === row && position.column === column);
+                  const returnedHere = returns?.filter(({ position }) => position.row === row && position.column === column);
+                  const removed = boardMotion?.removed.filter(({ position, cardId }) => position.row === row && position.column === column
+                    && !returnedHere?.some((rune) => rune.cardId === cardId));
+                  const flares = fireFlares?.filter(({ position }) => position.row === row && position.column === column);
                   const placedHere = placed?.position.row === row && placed.position.column === column;
                   const label = card && cell && instance
                     ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power`
@@ -289,18 +324,27 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                       onBlur={() => setFocusedPosition(null)}>
                       <div className="combat-board__socket combat-slate-socket">
                         {removed?.map((rune) => {
+                          const fadeOut = `rune-fade-out ${RUNE_FADE_MS}ms ease ${rune.delay}ms`;
                           const animation = rune.cardId === placed?.cardId
-                            ? `rune-fade-in-out ${2 * RUNE_FADE_MS}ms ease ${landingDelay}ms both`
-                            : `rune-fade-out ${RUNE_FADE_MS}ms ease ${rune.delay}ms both`;
+                            ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both, ${fadeOut} forwards`
+                            : `${fadeOut} both`;
                           return <BoardRune key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
-                            owner={rune.owner} animation={animation} decorative />;
+                            owner={rune.owner} animation={animation} pulses={pulsesFor(rune.cardId)} decorative />;
                         })}
+                        {returnedHere?.map((rune) => (
+                          <div key={rune.id} className="combat-board__return" data-rune-return="out" style={{ animationDelay: `${rune.delay}ms` }}>
+                            <BoardRune cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
+                              animation={placed?.cardId === rune.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined}
+                              pulses={pulsesFor(rune.cardId)} decorative />
+                          </div>
+                        ))}
                         {card && cell && instance && (
-                          <BoardRune key={cell.cardId} card={card} cell={cell} owner={instance.owner}
+                          <BoardRune key={cell.cardId} card={card} cell={cell} owner={instance.owner} pulses={pulsesFor(cell.cardId)}
                             animation={placed?.cardId === cell.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined} />
                         )}
-                        {placementSmoke && placedHere && <VoidSmoke key={placed.id} delay={landingDelay} />}
-                        {removed?.map((rune) => rune.smoke && <VoidSmoke key={rune.id} delay={rune.delay} />)}
+                        {placementMist && placedHere && <RuneMist key={placed.id} discipline={placementMist} delay={landingDelay} />}
+                        {removed?.map((rune) => rune.smoke && <RuneMist key={rune.id} discipline="void" delay={rune.delay} />)}
+                        {flares?.map((flare) => <FireFlare key={flare.id} delay={flare.delay} />)}
                         {legal && (
                           <button
                             type="button"
@@ -332,20 +376,21 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
               </div>
             )}
           </CombatantPanel>
-          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponent.hand.map((id) => ({ id }))} />
+          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponent.hand.map((id) => ({ id }))} returnDelays={returnDelays} />
         </div>
       </div>
       <footer>
-        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId}
+        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
           cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
           onSelect={(id) => setSelectedCardId((current) => current === id ? null : id)} />
       </footer>
-      {placedRune && origin && (
-        <div ref={flyingArtwork} className="combat-board__flying-artwork" aria-hidden="true">
-          <CombatRuneArtwork cardId={placedRune.definitionId} owner={placedRune.owner} />
+      {placedRune && origin && !placementLightning && (
+        <div ref={flyingArtwork} className="combat-board__flying-artwork" data-projectile={projectile} aria-hidden="true">
+          {projectile ? <RuneProjectile discipline={projectile} /> : <CombatRuneArtwork cardId={placedRune.definitionId} owner={placedRune.owner} />}
         </div>
       )}
-      {handSmoke?.map(({ cardId, bounds }) => <VoidSmoke key={cardId} bounds={bounds} />)}
+      {handMist?.map(({ cardId, bounds, discipline }) => <RuneMist key={cardId} bounds={bounds} discipline={discipline} />)}
+      {lightningArcs?.map((arc) => <LightningArc key={arc.id} arc={arc} getSocket={getSocket} />)}
     </main>
   );
 }

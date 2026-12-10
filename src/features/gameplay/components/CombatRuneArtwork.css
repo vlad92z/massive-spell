@@ -11,7 +11,8 @@
 .combat-rune-artwork__background,
 .combat-rune-artwork__symbol,
 .combat-rune-artwork__glow,
-:is(.combat-rune-artwork__symbol, .combat-rune-artwork__glow)::after {
+.combat-rune-artwork__pulse,
+:is(.combat-rune-artwork__symbol, .combat-rune-artwork__glow, .combat-rune-artwork__pulse)::after {
   position: absolute;
   inset: 0;
 }
@@ -26,7 +27,7 @@
   filter: drop-shadow(0 1px 2px #08121c);
 }
 
-:is(.combat-rune-artwork__symbol, .combat-rune-artwork__glow)::after {
+:is(.combat-rune-artwork__symbol, .combat-rune-artwork__glow, .combat-rune-artwork__pulse)::after {
   background-color: var(--rune-symbol-color);
   mask: var(--rune-symbol-mask) center / contain no-repeat;
   content: '';
@@ -37,12 +38,47 @@
   opacity: 0.4;
 }
 
+.combat-rune-artwork__pulse {
+  --rune-pulse-color: #f5fdff;
+  --rune-pulse-light: #f2fcff;
+  --rune-pulse-glow: #77dfff;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px var(--rune-pulse-light)) drop-shadow(0 0 10px var(--rune-pulse-glow));
+}
+
+.combat-rune-artwork__pulse[data-tone='lightning'] {
+  --rune-pulse-color: #fff34c;
+  --rune-pulse-light: #fff68a;
+  --rune-pulse-glow: #ffc620;
+}
+
+.combat-rune-artwork__pulse[data-tone='life'] {
+  --rune-pulse-color: #bbff7c;
+  --rune-pulse-light: #ddffb9;
+  --rune-pulse-glow: #71d744;
+}
+
+.combat-rune-artwork__pulse::after { background-color: var(--rune-pulse-color); }
+
 @media (prefers-reduced-motion: no-preference) {
   .combat-rune-artwork__glow {
     animation: rune-glow-pulse 1.6s ease-in-out infinite alternate;
+  }
+
+  .combat-rune-artwork__pulse {
+    animation-name: rune-effect-pulse;
+    animation-timing-function: ease-out;
+    animation-fill-mode: both;
   }
 }
 
 @keyframes rune-glow-pulse {
   to { opacity: 0.95; }
+}
+
+@keyframes rune-effect-pulse {
+  0% { opacity: 0; transform: scale(0.97); }
+  14% { opacity: 1; transform: scale(1.04); }
+  35% { opacity: 0.86; }
+  100% { opacity: 0; transform: scale(1.1); }
 }

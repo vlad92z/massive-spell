@@ -121,6 +121,32 @@
 
 .combat-board__rune[data-owner='opponent'] { --rune-rim: var(--combat-orange); }
 
+.combat-board__return {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-rune-return] {
+    mask-repeat: no-repeat;
+    mask-size: 100% 240%;
+    animation: rune-return-sweep var(--rune-return-duration) ease-in-out both;
+  }
+
+  [data-rune-return='out'] { mask-image: linear-gradient(to bottom, transparent 43%, #000 57%); }
+  [data-rune-return='in'] { mask-image: linear-gradient(to bottom, #000 43%, transparent 57%); }
+}
+
+@keyframes rune-return-sweep {
+  from { mask-position: center bottom; }
+  to { mask-position: center top; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-board__return { display: none; }
+}
+
 .combat-board-preview {
   --hand-card-height: min(13.5rem, 60vw, 100cqh);
   position: absolute;

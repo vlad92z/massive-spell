@@ -9,7 +9,7 @@ const seat = 'player';
 const random = () => 0.99;
 const catalog: CombatCatalog = SHARED_COMBAT_CATALOG;
 
-function arrangeTurn(handDefinitions: string[], boardDefinitions: string[] = [], focus = 5) {
+function arrangeTurn(handDefinitions: string[], boardDefinitions: string[] = [], focus = 6) {
   const initial = createQuickPlayMatch(['fire', 'lightning', 'void'], seat, random);
   const ids = Object.fromEntries(Object.values(initial.cards).map(({ id, definitionId }) => [definitionId, id]));
   const hand = handDefinitions.map((definition) => ids[definition]);
@@ -40,7 +40,7 @@ describe('turn search', () => {
   });
 
   it('targets its own Circuit when the Overload removes two more valuable enemy runes', () => {
-    const { match, ids } = arrangeTurn(['void-shatter'], ['gust', 'circuit', 'rimeguard'], 2);
+    const { match, ids } = arrangeTurn(['void-shatter'], ['gust', 'circuit', 'rimeguard'], 3);
     const threatened = { ...match, board: match.board.map((row) => row.map((cell) =>
       cell && match.cards[cell.cardId].owner === 'opponent' ? { ...cell, power: 7 } : cell)) };
     const placement = chooseTurnSearchCommand(threatened, catalog);

@@ -21,7 +21,7 @@ A card definition can carry one Consume, one Cast, and one Passive. Consume filt
 
 | Action | Resolution |
 | --- | --- |
-| Ordinary play | Spend 2 Focus, place the card on an empty square, add its printed Shield to its owner's pool, and resolve its Cast. |
+| Ordinary play | Spend 3 Focus, place the card on an empty square, add its printed Shield to its owner's pool, and resolve its Cast. |
 | Consume | Replace an eligible rune. Put the old instance in its owner's discard. The new instance adds the old rune's current Power to its own and grants its printed Shield to its owner immediately. Resolve the old rune's Overload chain, then Cast if the new rune still occupies the square and the match can continue. |
 | Destroy | A rune can explicitly destroy itself. Effects that select targets exclude the source and remove all eligible targets in a batch, sample them at random, or require manual picks. Manual picks recheck eligibility after each removal and stop at the requested count, when no candidates remain, or when the match ends. If the source is removed, a pending Destroy can still continue. Any Power bonus counts direct removals and applies only to a surviving source. |
 | Return | Send the selected card to its owner's hand, or to that owner's discard if the hand is full. Placement later uses base stats. Return bypasses Overload. |
@@ -62,17 +62,17 @@ Run `npm run balance:rune-power` to rank starter runes on the Balance page. For 
 
 ## Focus playtest spec
 
-Both sides start with five cards. The first seat starts with 3 Focus, and the second seat starts with 5. Both sides reset to 5 Focus after each of their turns. Keep unplayed cards between turns and retain the six-card hand limit. The active side can spend 1 Focus to draw one card or 2 Focus to play a Rune, in any legal order. Draw replaces the automatic turn draw. The same prices apply to both sides and all Runes.
+Both sides start with five cards. The first seat starts with 3 Focus, and the second seat starts with 6. Both sides reset to 6 Focus after each of their turns. Keep unplayed cards between turns and retain the six-card hand limit. The active side can spend 1 Focus to draw one card or 3 Focus to play a Rune, in any legal order. Draw replaces the automatic turn draw. The same prices apply to both sides and all Runes.
 
 - A paid Draw requires at least 1 Focus and a card in either the draw pile or discard pile. Shuffle the discard into an empty draw pile as usual. If the hand is full, spend the Focus and put the drawn card directly into the discard pile. This counts as a discard for future Rune effects that trigger on discard. A Draw with both piles empty leaves Focus untouched.
-- A placement, including Consume, requires at least 2 Focus. Spend it when the Rune leaves the hand, before resolving the consumed Rune's Overload and the played Rune's Cast. An invalid placement leaves Focus untouched.
+- A placement, including Consume, requires at least 3 Focus. Spend it when the Rune leaves the hand, before resolving the consumed Rune's Overload and the played Rune's Cast. An invalid placement leaves Focus untouched.
 - A mandatory target must resolve before the side can draw, play another Rune, or end its turn. Resolving the target and ending the turn are free.
 
 ### Reset and card effects
 
-Resolve the outgoing side's end Passives and attack, including any resulting Overloads. If the match continues, reset only the outgoing side to 5 Focus. Switch seats and resolve the incoming side's start Passives.
+Resolve the outgoing side's end Passives and attack, including any resulting Overloads. If the match continues, reset only the outgoing side to 6 Focus. Switch seats and resolve the incoming side's start Passives.
 
-Focus gains and losses apply immediately to the specified side or sides. Gains can stack above 5 and losses stop at 0. The active side uses the adjusted total this turn. Changes to the inactive side persist into its next turn until its own reset. An End Passive that gives the opponent 1 Focus lets them start with 6 if they had 5. If their Start Passive also gives them 1, they have 7 when they can act.
+Focus gains and losses apply immediately to the specified side or sides. Gains can stack above 6 and losses stop at 0. The active side uses the adjusted total this turn. Changes to the inactive side persist into its next turn until its own reset. An End Passive that gives the opponent 1 Focus lets them start with 7 if they had 6. If their Start Passive also gives them 1, they have 8 when they can act.
 
 The retired Wind roster used these examples of Focus gains through Casts and Overloads.
 

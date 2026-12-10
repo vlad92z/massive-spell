@@ -51,7 +51,7 @@ describe('shared combat', () => {
       expect(drawPile).toHaveLength(10);
       expect(discardPile).toEqual([]);
       expect(health).toBe(maxHealth);
-      expect(focus).toBe(seat === match.rules.firstSeat ? 3 : 5);
+      expect(focus).toBe(seat === match.rules.firstSeat ? 3 : 6);
       for (const disciplineId of entries[seat].draftedDisciplines) {
         expect([...hand, ...drawPile].filter((id) => (
           Object.values(catalog.cards).some((card) => card.id === match.cards[id].definitionId && card.disciplineId === disciplineId)
@@ -88,7 +88,7 @@ describe('shared combat', () => {
     const position = { row: 2, column: 4 };
     expect(match.board.map((row) => row.length)).toEqual([5, 5, 5]);
     expect(match.sides.opponent.focus).toBe(3);
-    expect(match.sides.player.focus).toBe(5);
+    expect(match.sides.player.focus).toBe(6);
     expect(getLegalPlacementPositions(match, 'opponent', cardId, catalog)).toHaveLength(15);
 
     const placed = placeMatchCard(match, { seat: 'opponent', cardId, position }, catalog);
@@ -160,7 +160,7 @@ describe('plain match turns', () => {
 
     playAllPlayerCards();
     expect(getBoardPower(store.getState().match, 'player')).toBe(4);
-    expect(store.getState().match.sides.player.focus).toBe(1);
+    expect(store.getState().match.sides.player.focus).toBe(0);
     dispatch({ type: 'end-turn', seat: 'player' });
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
@@ -168,8 +168,8 @@ describe('plain match turns', () => {
     expect(getBoardPower(secondRound, 'opponent')).toBe(11);
     expect(secondRound.sides.player.health).toBe(initial.sides.player.health - 11);
     expect(secondRound.sides.player.hand).toHaveLength(4);
-    expect(secondRound.sides.opponent.drawPile).toHaveLength(9);
-    expect(secondRound.sides.player.focus).toBe(5);
+    expect(secondRound.sides.opponent.drawPile).toHaveLength(10);
+    expect(secondRound.sides.player.focus).toBe(6);
     expectOneZonePerCard(secondRound);
 
     for (let round = 1; round < secondRound.rules.roundLimit && !store.getState().match.result; round += 1) {
@@ -459,12 +459,12 @@ describe('passives and Overload', () => {
     const next = end({ ...match, sides: { ...match.sides,
       player: { ...match.sides.player, focus: 1 }, opponent: { ...match.sides.opponent, shield: 2 },
     } }, cards);
-    expect(next.sides.player.focus).toBe(5);
+    expect(next.sides.player.focus).toBe(6);
     expect(next.sides.opponent.focus).toBe(1);
     expect(next.sides.opponent.shield).toBe(0);
     expect(next.board[0][1]?.cardId).toBe(shield);
     expect(next.combatLog.flatMap(({ events }) => events.filter((event) => event.type === 'focus-changed'))).toEqual([
-      expect.objectContaining({ seat: 'opponent', amount: -5, focus: 0 }),
+      expect.objectContaining({ seat: 'opponent', amount: -6, focus: 0 }),
       expect.objectContaining({ seat: 'opponent', amount: 1, focus: 1 }),
     ]);
   });
@@ -656,21 +656,21 @@ describe('shared combat effects on retired rune fixtures', () => {
     const ready = endTurn(endTurn(initial));
     const cinder = cardInHand(ready, 'cinder');
     const match = withBoard({
-      ...ready, sides: { ...ready.sides, opponent: { ...ready.sides.opponent, shield: 4 } },
+      ...ready, sides: { ...ready.sides, player: { ...ready.sides.player, focus: 10 }, opponent: { ...ready.sides.opponent, shield: 4 } },
     }, [{ ...origin, cardId: cinder, power: 4 }]);
     let result = match;
     for (let column = 1; column <= 3; column += 1) {
       result = play(result, cardInHand(result, 'gust'), { row: 0, column });
-      expect(result.sides.player.focus).toBe(5 - column);
+      expect(result.sides.player.focus).toBe(10 - 2 * column);
     }
     const tailwind = cardInHand(result, 'tailwind');
     result = play(result, tailwind);
     expect(result.board[0][0]).toEqual({ cardId: tailwind, power: 6 });
-    expect(result.sides.player.focus).toBe(2);
-    expect(result.sides.opponent).toEqual({ ...match.sides.opponent, focus: 7 });
+    expect(result.sides.player.focus).toBe(3);
+    expect(result.sides.opponent).toEqual({ ...match.sides.opponent, focus: 8 });
     const opponentTurn = endTurn(result);
-    expect(opponentTurn.sides.player.focus).toBe(5);
-    expect(opponentTurn.sides.opponent.focus).toBe(7);
+    expect(opponentTurn.sides.player.focus).toBe(6);
+    expect(opponentTurn.sides.opponent.focus).toBe(8);
     expect(opponentTurn.sides.opponent.hand).toEqual(match.sides.opponent.hand);
     expectOneZonePerCard(result);
   });
@@ -851,8 +851,8 @@ describe('shared combat effects on retired rune fixtures', () => {
     expect(initial.cards[target].definitionId).toBe(id);
     const match = withBoard(initial, [{ ...origin, cardId: target, power: 4 }]);
     const consumed = play(match, cardInHand(match, 'void-rend'));
-    expect(consumed.sides.player.focus).toBe(1);
-    expect(consumed.sides.opponent.focus).toBe(5 + focus);
+    expect(consumed.sides.player.focus).toBe(0);
+    expect(consumed.sides.opponent.focus).toBe(6 + focus);
   });
 
   it('caps Regrowth healing at max HP', () => {

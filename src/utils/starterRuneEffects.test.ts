@@ -110,8 +110,8 @@ describe('new starter runes', () => {
   });
   it('Whirlwind grants both players Focus', () => {
     const match = place(setup(), 'whirlwind', 'player', 0);
-    expect(match.sides.player.focus).toBe(10);
-    expect(match.sides.opponent.focus).toBe(7);
+    expect(match.sides.player.focus).toBe(9);
+    expect(match.sides.opponent.focus).toBe(8);
   });
   it('Void Blast discards one random rune from its owner’s hand', () => {
     const match = place(setup(), 'void-blast', 'opponent', 0);
@@ -146,7 +146,7 @@ describe('new starter runes', () => {
     match = endEffects(match, 'player');
     expect(match.sides.player.shield).toBe(3);
     match = place(match, 'tailwind', 'player', 1);
-    expect(match.sides.player.focus).toBe(9);
+    expect(match.sides.player.focus).toBe(8);
   });
   it('Darkness destroys all tied lowest-power runes, including itself when tied', () => {
     let match = place(setup(), 'rimeguard', 'player', 0);

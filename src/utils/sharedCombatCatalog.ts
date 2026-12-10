@@ -67,6 +67,7 @@ import lifeSound from '../assets/sounds/rune_life.mp3';
 import lightningSound from '../assets/sounds/rune_lightning.mp3';
 import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
 import { balanceFingerprint } from './balanceMetrics';
+import { BASE_FOCUS, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
 export const STARTER_DISCIPLINES: readonly Discipline[] = [
   { id: 'fire', name: 'Fire' },
@@ -166,7 +167,7 @@ const starterRosterCards: Readonly<Record<string, readonly CardId[]>> = {
   lightning: ['spark', 'shock', 'charge', 'circuit', 'lightning-shatter'],
 };
 
-export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards]);
+export const BALANCE_CATALOG_VERSION = balanceFingerprint([SHARED_COMBAT_CATALOG, starterRosterCards, BASE_FOCUS, PLAY_FOCUS_COST]);
 
 export function createStarterRoster(
   name: string, maxHealth: number, overrides: Readonly<Record<string, readonly CardId[]>> = {},

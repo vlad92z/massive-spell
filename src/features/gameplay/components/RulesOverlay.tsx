@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BASE_FOCUS, DEFAULT_MATCH_RULES } from '../../../utils/sharedCombatQueries';
+import { BASE_FOCUS, DEFAULT_MATCH_RULES, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 
 export function RulesOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -25,7 +25,7 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
           </section>
           <section>
             <h3 className="text-lg">Take a Turn</h3>
-            <p>Both sides start with five runes. The first player gets {DEFAULT_MATCH_RULES.firstTurnFocus} Focus on the opening turn. Both sides get {BASE_FOCUS} Focus on all later turns. After start-of-turn Passives, spend 1 Focus to draw or 2 Focus to play a rune. Keep unplayed runes between turns. If you draw with six runes in hand, the new rune goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
+            <p>Both sides start with five runes. The first player gets {DEFAULT_MATCH_RULES.firstTurnFocus} Focus on the opening turn. Both sides get {BASE_FOCUS} Focus on all later turns. After start-of-turn Passives, spend 1 Focus to draw or {PLAY_FOCUS_COST} Focus to play a rune. Keep unplayed runes between turns. If you draw with six runes in hand, the new rune goes to discard. An empty draw pile reshuffles its discard pile when you next draw.</p>
           </section>
           <section>
             <h3 className="text-lg">Play Runes</h3>

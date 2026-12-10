@@ -1,8 +1,8 @@
 import type { BoardPosition, CardTargetFilter, CombatCatalog, EffectSource, MatchRules, MatchSeat, SharedMatch } from '../types/sharedCombat';
 
-export const BASE_FOCUS = 5;
+export const BASE_FOCUS = 6;
 export const DRAW_FOCUS_COST = 1;
-export const PLAY_FOCUS_COST = 2;
+export const PLAY_FOCUS_COST = 3;
 
 export const DEFAULT_MATCH_RULES = {
   rows: 4,

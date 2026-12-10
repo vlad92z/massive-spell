@@ -4,12 +4,13 @@ import { getHandCardRotation } from './Player/handCardLayout';
 import { SharedRuneCard } from './SharedRuneCard';
 import './CombatHand.css';
 
-export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect }: {
+export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, returnDelays }: {
   label?: string;
   listRef?: Ref<HTMLUListElement>;
   disabled?: boolean;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  returnDelays?: ReadonlyMap<string, number>;
 } & (
   | { faceDown: true; cards: readonly { id: string; card?: never }[] }
   | { faceDown?: false; cards: readonly { id: string; card: CombatCardDefinition }[] }
@@ -18,9 +19,12 @@ export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, di
     <ul ref={listRef} aria-label={label} className="combat-hand" data-face-down={faceDown || undefined}>
       {cards.map(({ id, card }, index) => {
         const isSelected = selectedId === id;
+        const returnDelay = returnDelays?.get(id);
         return (
           <li key={id} data-selected={isSelected || undefined}
-            style={{ transform: `rotate(${getHandCardRotation(cards.length, index)}deg)` }}>
+            data-rune-return={returnDelay === undefined ? undefined : 'in'}
+            style={{ transform: `rotate(${getHandCardRotation(cards.length, index)}deg)`,
+              animationDelay: returnDelay === undefined ? undefined : `${returnDelay}ms` }}>
             {faceDown ? <div className="shared-rune-card shared-rune-card--hand shared-rune-card--back" />
               : card && <SharedRuneCard card={card} size="hand" disabled={disabled} isSelected={isSelected}
                 onClick={onSelect && (() => onSelect(id))} />}

@@ -1,0 +1,41 @@
+.combat-lightning-arc {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: lightning-arc-fade var(--lightning-duration) linear var(--lightning-delay) both;
+}
+
+.combat-lightning-arc path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  animation: lightning-arc-grow var(--lightning-reach) linear var(--lightning-delay) both;
+}
+
+.combat-lightning-arc__halo { stroke: #ffbc35; stroke-width: 5; opacity: 0.62; }
+.combat-lightning-arc__core { stroke: #fffbd3; stroke-width: 1.8; }
+
+.combat-lightning-arc .combat-lightning-arc__fork {
+  stroke: #ffec86;
+  stroke-width: 1.2;
+  animation-duration: calc(var(--lightning-reach) * 0.5);
+  animation-delay: calc(var(--lightning-delay) + var(--lightning-reach) * 0.5);
+}
+
+@keyframes lightning-arc-grow {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes lightning-arc-fade {
+  0%, 100% { opacity: 0; }
+  9%, 43% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-lightning-arc { display: none; }
+}

@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { createRandomStream } from '../../../utils/randomStream';
-import { VOID_SMOKE_MS, type HandCardBounds } from './combatBoardMotion';
-import './VoidSmoke.css';
+import { RUNE_MIST_MS, type HandCardBounds, type MistDiscipline } from './combatBoardMotion';
+import './RuneMist.css';
 
-function createSmokeParticles() {
+function createMistParticles() {
   const { next } = createRandomStream(42);
   const between = (min: number, max: number) => min + next() * (max - min);
   const percent = (value: number) => `${Math.round(value)}%`;
@@ -20,7 +20,7 @@ function createSmokeParticles() {
         top: percent(top),
         width: percent(inCore ? between(22, 32) : between(10, 23)),
         aspectRatio: between(0.7, 1.85).toFixed(2),
-        animationDuration: `${Math.round(between(300, VOID_SMOKE_MS - start))}ms`,
+        animationDuration: `${Math.round(between(300, RUNE_MIST_MS - start))}ms`,
         '--puff-delay': `${start}ms`,
         '--puff-opacity': (inCore ? between(0.78, 1) : between(0.38, 0.86)).toFixed(2),
         '--puff-spread': between(1.18, 1.8).toFixed(2),
@@ -32,20 +32,20 @@ function createSmokeParticles() {
   });
 }
 
-const smokeParticles = createSmokeParticles();
+const mistParticles = createMistParticles();
 
-export function VoidSmoke({ delay = 0, bounds }: { delay?: number; bounds?: HandCardBounds }) {
+export function RuneMist({ discipline, delay = 0, bounds }: { discipline: MistDiscipline; delay?: number; bounds?: HandCardBounds }) {
   const style = {
     left: bounds?.left,
     top: bounds?.top,
     width: bounds?.width,
     height: bounds?.height,
-    '--smoke-delay': `${delay}ms`,
+    '--mist-delay': `${delay}ms`,
   } as CSSProperties;
 
   return (
-    <span aria-hidden="true" className="combat-void-smoke" data-hand={bounds ? true : undefined} style={style}>
-      {smokeParticles.map(({ key, style }) => <span key={key} style={style} />)}
+    <span aria-hidden="true" className="combat-rune-mist" data-discipline={discipline} data-hand={bounds ? true : undefined} style={style}>
+      {mistParticles.map(({ key, style }) => <span key={key} style={style} />)}
     </span>
   );
 }

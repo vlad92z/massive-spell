@@ -2,7 +2,6 @@ import type { AdventureSession } from './adventureSession';
 import type { CharacterRoster, CombatCatalog } from '../types/sharedCombat';
 import { getRewardReplacements } from './adventureSession';
 import { MONSTER_CATALOG } from './monsterCatalog';
-import { BASE_FOCUS } from './sharedCombat';
 import { isIdList, isInteger, isRecord, isSavedDraft, isSavedMatch } from './sharedCombatPersistence';
 import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 
@@ -103,7 +102,7 @@ function addFocusToSchema43(state: unknown): unknown {
   const { player, opponent } = state.match.sides;
   if (!isRecord(player) || !isRecord(opponent)) return state;
   return { ...state, match: { ...match, sides: {
-    player: { ...player, focus: BASE_FOCUS }, opponent: { ...opponent, focus: BASE_FOCUS },
+    player: { ...player, focus: 5 }, opponent: { ...opponent, focus: 5 },
   } } };
 }
 

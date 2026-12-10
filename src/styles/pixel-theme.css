@@ -342,8 +342,3 @@
   from { opacity: 1; }
   to { opacity: 0; }
 }
-
-@keyframes rune-fade-in-out {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
-}

@@ -125,10 +125,10 @@ describe('Quick Play', () => {
     }
     expect(match.sides.player.focus).toBe(3);
     match = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position: ally }, catalog, random);
-    expect(match.sides.player.focus).toBe(1);
+    expect(match.sides.player.focus).toBe(0);
     match = applyMatchCommand(match, { type: 'end-turn', seat: 'player' }, catalog, random);
     expect(match.sides.opponent.health).toBe(71);
-    expect(match.sides.opponent.focus).toBe(5);
+    expect(match.sides.opponent.focus).toBe(6);
     match = applyMatchCommand(match, { type: 'place-card', seat: 'opponent', cardId: rimeguard, position: enemy }, catalog, random);
     match = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, random);
 
