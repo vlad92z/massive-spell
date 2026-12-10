@@ -31,23 +31,25 @@ export type DestroyEffect = {
   type: 'destroy';
   filter?: CardTargetFilter & { adjacent?: boolean };
   powerPerDestroyed?: number;
+  selfDamageTargetPower?: boolean;
+  selfDamageTargetShield?: boolean;
 } & DestroySelection;
 
 export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shielded-play' | 'life-destroyed' | 'friendly-play';
 type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' | 'shielded-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
-type ShieldEffect = { type: 'grant-shield'; amount: number; filter?: CardTargetFilter; per?: 'shielded-rune' };
+type ShieldEffect = { type: 'grant-shield'; amount: number; filter?: CardTargetFilter & { adjacent?: boolean }; per?: 'shielded-rune' };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
 type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' | 'both' };
-type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' };
-type VariableCast = { type: 'self-damage' | 'grant-shield'; amount: 'consumed-power' } | { type: 'heal'; amount: 'source-power' };
+type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune' | 'adjacent-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' | 'source-stats' };
+type VariableCast = { type: 'self-damage' | 'grant-shield'; amount: 'consumed-power' } | { type: 'heal'; amount: 'source-power' } | { type: 'heal'; amount: 'source-stats' };
 type SelfDestroyEffect = { type: 'destroy-self' };
 type ManualReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection?: 'manual' };
 type RandomReturnEffect = { type: 'return'; filter: CardTargetFilter & { adjacent?: boolean }; selection: 'random' };
 export type ReturnEffect = ManualReturnEffect | RandomReturnEffect;
 type ImmediateEffect = PowerEffect | GrantPowerEffect | ShieldEffect | CardZoneEffect | HealthEffect | FocusEffect | SelfDestroyEffect
   | { type: 'destroy-lowest-power' } | { type: 'return-self' } | { type: 'power-per-ally-self-damage' }
-  | { type: 'scorch-fire' } | { type: 'return-highest-enemy' };
+  | { type: 'power-per-adjacent-self-damage' } | { type: 'scorch-fire' } | { type: 'return-highest-enemy' };
 export type AutomaticEffect = (DestroyEffect & { selection: 'all' | 'random' }) | RandomReturnEffect | ImmediateEffect;
 export type CombatEffect = DestroyEffect | ReturnEffect | ImmediateEffect;
 export type CastEffect = CombatEffect | VariableCast;

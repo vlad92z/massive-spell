@@ -159,12 +159,12 @@ describe('plain match turns', () => {
     }
 
     playAllPlayerCards();
-    expect(getBoardPower(store.getState().match, 'player')).toBe(4);
+    expect(getBoardPower(store.getState().match, 'player')).toBe(5);
     expect(store.getState().match.sides.player.focus).toBe(0);
     dispatch({ type: 'end-turn', seat: 'player' });
     const secondRound = store.getState().match;
     expect(secondRound.completedTurns).toBe(2);
-    expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health - 4);
+    expect(secondRound.sides.opponent.health).toBe(initial.sides.opponent.health - 5);
     const attack = Math.max(0, getBoardPower(secondRound, 'opponent') - getBoardShield(secondRound, 'player'));
     expect(attack).toBeGreaterThan(0);
     expect(secondRound.sides.player.health).toBe(initial.sides.player.health - attack);

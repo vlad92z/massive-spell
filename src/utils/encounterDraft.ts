@@ -3,7 +3,7 @@ import type { CharacterRoster } from '../types/sharedCombat';
 import { createDisciplineDraft, getDraftOptions, pickDiscipline, type DisciplineDraft, type DraftRules } from './disciplineDraft';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { createStarterRoster } from './sharedCombatCatalog';
+import { createStarterRoster, STARTING_HEALTH } from './sharedCombatCatalog';
 
 export interface EncounterDraft {
   monster: MonsterDefinition;
@@ -22,7 +22,7 @@ function runOpponentDraft(session: EncounterDraft): EncounterDraft {
   return { ...session, draft };
 }
 
-export function createEncounterDraft(monsterId: MonsterId, rules?: DraftRules, player = createStarterRoster('Arcane Apprentice', 75)): EncounterDraft {
+export function createEncounterDraft(monsterId: MonsterId, rules?: DraftRules, player = createStarterRoster('Arcane Apprentice', STARTING_HEALTH)): EncounterDraft {
   const monster: MonsterDefinition = MONSTER_CATALOG[monsterId];
   const opponent = createMonsterRoster(monster);
   const draft = createDisciplineDraft({

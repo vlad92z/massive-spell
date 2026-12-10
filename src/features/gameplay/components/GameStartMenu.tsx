@@ -36,7 +36,7 @@ export function GameStartMenu({ title, onBack, onContinue, continueLabel, contin
   return (
     <main ref={menuRef} onKeyDown={moveFocus} className="woodland-screen woodland-menu">
       <header className="woodland-menu__toolbar">
-        <ClickSoundButton title="← Back" action={onBack} className="woodland-button" />
+        <ClickSoundButton title="Back" action={onBack} className="woodland-button" />
         {aside}
       </header>
       <div className="woodland-menu__body">

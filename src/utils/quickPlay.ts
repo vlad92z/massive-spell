@@ -6,7 +6,7 @@ import { localCombatEngine, mapCombatUpdate } from './localCombatEngine';
 import { createRandomStream } from './randomStream';
 import { createSharedMatch } from './sharedCombat';
 import { randomIndex } from './sharedCombatCards';
-import { createStarterRoster, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
+import { createStarterRoster, STARTING_HEALTH, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
 import { DEFAULT_MATCH_RULES } from './sharedCombatQueries';
 
 export type QuickPlaySession = {
@@ -21,8 +21,8 @@ export type QuickPlayAction = MatchCommand
 
 const catalog = SHARED_COMBAT_CATALOG;
 const disciplineIds = STARTER_DISCIPLINES.map(({ id }) => id);
-export const QUICK_PLAY_ROSTER = createStarterRoster('Arcane Apprentice', 75);
-const opponentRoster = createStarterRoster('Goblin', 75);
+export const QUICK_PLAY_ROSTER = createStarterRoster('Arcane Apprentice', STARTING_HEALTH);
+const opponentRoster = createStarterRoster('Goblin', STARTING_HEALTH);
 
 export const QUICK_PLAY_MATCH_RULES = { ...DEFAULT_MATCH_RULES, timeoutOutcome: 'draw', simultaneousDefeatOutcome: 'draw' } as const;
 

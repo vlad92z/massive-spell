@@ -61,7 +61,7 @@ export function runBalancePlaytest(pairsPerSplit = 20) {
   return Array.from(playtestScenarios(pairsPerSplit), recordPlaytest);
 }
 
-const REFERENCE_POWER = 4;
+const REFERENCE_POWER = 5;
 
 function winsOverReference(
   definition: CombatCardDefinition, scenarios: readonly PlaytestScenario[], matches: readonly BalanceMatch[],

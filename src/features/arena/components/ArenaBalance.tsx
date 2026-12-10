@@ -154,11 +154,11 @@ export function ArenaBalance() {
   const hasRuneShieldData = summary.runes.some((rune) => rune.shieldAbsorbed > 0 || rune.shieldBroken > 0);
 
   return (
-    <main className="woodland-screen px-4 py-8 sm:px-6 md:px-10 md:py-10">
+    <main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10">
+      <div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button">Back</Link></div>
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="woodland-heading text-4xl sm:text-5xl">Balance</h1>
-          <Link to="/arena" className="woodland-button">Back to Arena</Link>
         </header>
         <section className="woodland-panel flex flex-wrap items-end gap-4 p-4 text-sm" aria-label="Balance filters">
           <label>Source

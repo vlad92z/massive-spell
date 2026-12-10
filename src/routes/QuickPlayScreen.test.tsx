@@ -19,13 +19,12 @@ it('opens on the Quick Play menu and shows Continue only with a valid save', () 
 
   saveQuickPlayState(createQuickPlaySession(42));
   const savedDraft = render();
-  expect(savedDraft).toContain('aria-label="Continue"');
-  expect(savedDraft).toContain('Draft in progress');
+  expect(savedDraft).toContain('>Continue</button>');
   expect(savedDraft).not.toContain('aria-label="Discipline Draft"');
 
   const match = createQuickPlayMatch(['fire', 'frost', 'wind'], 'player', () => 0.5);
   saveQuickPlayState({ seed: 42, randomState: 42, draft: null, match });
-  expect(render()).toContain('Match in progress');
+  expect(render()).toContain('>Continue</button>');
 
   for (const key of values.keys()) values.set(key, '{"version":1,"state":{}}');
   expect(render()).not.toContain('aria-label="Continue"');

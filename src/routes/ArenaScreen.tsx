@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ClickSoundButton } from '../components/ClickSoundButton';
+import { Link } from 'react-router-dom';
 import { ArenaEnemyOverlay } from '../features/arena/components/ArenaEnemyOverlay';
 import { monsterCombatPortraits } from '../features/gameplay/components/combatPortraits';
 import { useClickSound } from '../hooks/useClickSound';
 import type { MonsterId } from '../types/game';
 import { getArenaMonsterDetails } from '../utils/arenaCatalog';
-import { localBalanceAvailable } from '../utils/localBalance';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
 import { getSharedMonsterHealth } from '../utils/monsterFactory';
 
 const monsters = Object.values(MONSTER_CATALOG);
 
-export function ArenaScreen() {
-  const navigate = useNavigate();
+export function ArenaBestiary() {
   const playClickSound = useClickSound();
   const [selectedMonsterId, setSelectedMonsterId] = useState<MonsterId | null>(null);
   const [activeMonsterId, setActiveMonsterId] = useState<MonsterId | null>(null);
@@ -90,15 +87,11 @@ export function ArenaScreen() {
   }, [handleGridKeyDown]);
 
   return (
-    <main className="woodland-screen px-4 py-8 sm:px-6 md:px-10 md:py-10">
+    <main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10">
+      <div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button" onClick={playClickSound}>Back</Link></div>
       <div className="mx-auto w-full max-w-6xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="woodland-heading text-4xl sm:text-5xl">Arena</h1>
-          <nav className="flex flex-wrap gap-3" aria-label="Arena">
-            <Link to="/arena/library" className="woodland-button" onClick={playClickSound}>Library</Link>
-            {localBalanceAvailable() && <Link to="/arena/balance" className="woodland-button" onClick={playClickSound}>Balance</Link>}
-            <ClickSoundButton title="Back to Menu" action={() => navigate('/')} className="woodland-button" />
-          </nav>
+          <h1 className="woodland-heading text-4xl sm:text-5xl">Bestiary</h1>
         </header>
 
         <section aria-label="Enemies" className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-5">

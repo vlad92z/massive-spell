@@ -48,8 +48,8 @@ function createMatchCards(seat: MatchSeat, { roster, draftedDisciplines }: Match
 
 function validateEffect(effect: CastEffect, passive = false, consumes = false) {
   if (effect.type === 'destroy-self' || effect.type === 'destroy-lowest-power' || effect.type === 'return-self' || effect.type === 'power-per-ally-self-damage'
-    || effect.type === 'scorch-fire' || effect.type === 'return-highest-enemy') return;
-  if (effect.type === 'self-damage' && effect.amount === 'source-power') {
+    || effect.type === 'power-per-adjacent-self-damage' || effect.type === 'scorch-fire' || effect.type === 'return-highest-enemy') return;
+  if (effect.type === 'self-damage' && (effect.amount === 'source-power' || effect.amount === 'source-stats')) {
     if (!passive) throw new Error('Source Power damage requires a passive');
     return;
   }
@@ -57,7 +57,7 @@ function validateEffect(effect: CastEffect, passive = false, consumes = false) {
     if (passive || !consumes) throw new Error('Consumed Power damage requires a Consume Cast');
     return;
   }
-  if (effect.type === 'heal' && effect.amount === 'source-power') {
+  if (effect.type === 'heal' && (effect.amount === 'source-power' || effect.amount === 'source-stats')) {
     if (passive) throw new Error('Source Power healing requires a Cast');
     return;
   }
@@ -169,8 +169,8 @@ export function placeMatchCard(
   const afterPlay = resolvePlayPassives(afterOverloads, seat, shield, resolution, playEventId);
   const cast = definition.cast && 'amount' in definition.cast && definition.cast.amount === 'consumed-power'
     ? { ...definition.cast, amount: Math.max(0, absorbedPower) }
-    : definition.cast?.type === 'heal' && definition.cast.amount === 'source-power'
-      ? { type: 'heal' as const, amount: afterPlay.board[row][column]?.power ?? 0 }
+    : definition.cast?.type === 'heal' && (definition.cast.amount === 'source-power' || definition.cast.amount === 'source-stats')
+      ? { type: 'heal' as const, amount: (afterPlay.board[row][column]?.power ?? 0) + (definition.cast.amount === 'source-stats' ? afterPlay.board[row][column]?.shield ?? 0 : 0) }
       : definition.cast;
   const resolved = cast && !getHealthResult(afterPlay) && afterPlay.board[row][column]?.cardId === cardId
     ? triggerMatchEffect(afterPlay, { seat, sourceId: cardId, origin: position }, cast, 'cast', resolution, playEventId)

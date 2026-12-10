@@ -142,7 +142,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
           cards={preview?.cards.map(({ id, definitionId }) => ({ id, card: cardDefinitions[definitionId] })) ?? []} />
         {draft.activeSeat === null && (
           <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
-            aria-disabled={locked || undefined} onClick={() => { if (!locked) onStart(); }}>Start Match</button>
+            aria-disabled={locked || undefined} onClick={() => { if (!locked) onStart(); }}>Start</button>
         )}
       </footer>
     </main>

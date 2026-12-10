@@ -14,7 +14,7 @@ function placementValue(match: SharedMatch, cardId: string, position: BoardPosit
   let value = card.power * 2 + card.shield;
   if (enemy) value += targetValue(match, position) * tactics;
   if (card.cast?.type === 'self-damage') {
-    const damage = card.cast.amount === 'consumed-power' || card.cast.amount === 'source-power' ? Math.max(0, existing?.power ?? 0) : card.cast.amount;
+    const damage = typeof card.cast.amount !== 'number' ? Math.max(0, existing?.power ?? 0) : card.cast.amount;
     const stolenPower = card.cast.amount === 'consumed-power' ? enemy?.power ?? 0 : 0;
     value += (stolenPower - damage) * 2;
   }

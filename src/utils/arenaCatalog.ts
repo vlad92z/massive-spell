@@ -3,11 +3,11 @@ import type { MonsterId } from '../types/game';
 import type { CombatCardDefinition, CombatCatalog } from '../types/sharedCombat';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
-import { ADVENTURE_REWARD_CARD_IDS, createStarterRoster, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { ADVENTURE_REWARD_CARD_IDS, createStarterRoster, STARTING_HEALTH, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 
 export function getArenaLibrary() {
   const { cards }: CombatCatalog = SHARED_COMBAT_CATALOG;
-  const starterRoster = createStarterRoster('Arcane Apprentice', 75);
+  const starterRoster = createStarterRoster('Arcane Apprentice', STARTING_HEALTH);
 
   return starterRoster.disciplines.map(({ disciplineId, cards: rosterCards }) => {
     const discipline = SHARED_COMBAT_CATALOG.disciplines.find(({ id }) => id === disciplineId)!;

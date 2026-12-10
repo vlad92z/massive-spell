@@ -178,8 +178,7 @@ function resolveEffect(
   const opponent = seat === 'player' ? 'opponent' : 'player';
   switch (effect.type) {
     case 'scorch-fire': {
-      const targets = match.board.flatMap((cells, row) => cells.flatMap((cell, column) => cell
-        && resolution.catalog.cards[match.cards[cell.cardId].definitionId].disciplineId === 'fire' ? [{ row, column }] : []));
+      const targets = getEffectTargets(match, source, { adjacent: true }, resolution.catalog);
       const powered = targets.reduce((current, position) => changeRunePower(current, position, 1, resolution, parentEventId), match);
       if (!targets.length) return powered;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: targets.length, parentEventId });
@@ -208,26 +207,34 @@ function resolveEffect(
       (current, position) => changeRunePower(current, position, effect.amount, resolution, parentEventId), match,
     );
     case 'grant-shield': {
+      if (effect.filter?.adjacent) return getEffectTargets(match, source, effect.filter, resolution.catalog).reduce(
+        (current, position) => grantRuneShield(current, position, effect.amount, resolution, parentEventId), match,
+      );
       if (effect.filter) return grantFilteredShield(match, seat, effect.filter, effect.amount, resolution, parentEventId);
       if (match.board[source.origin.row]?.[source.origin.column]?.cardId !== sourceId) return match;
       const count = effect.per === 'shielded-rune' ? match.board.flat().filter((cell) => cell && cell.shield > 0).length : 1;
       return grantRuneShield(match, source.origin, effect.amount * count, resolution, parentEventId);
     }
     case 'heal': {
-      const amount = effect.amount * (effect.per === 'allied-rune'
-        ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1);
+      const count = effect.per === 'adjacent-rune' ? getEffectTargets(match, source, { adjacent: true }, resolution.catalog).length
+        : effect.per === 'allied-rune' ? match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length : 1;
+      const amount = effect.amount * count;
       const healed = healSide(match, seat, amount, resolution, parentEventId);
       return effect.target === 'both' ? healSide(healed, opponent, amount, resolution, parentEventId) : healed;
     }
+    case 'power-per-adjacent-self-damage':
     case 'power-per-ally-self-damage': {
-      const amount = match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length;
+      const amount = effect.type === 'power-per-adjacent-self-damage' ? getEffectTargets(match, source, { adjacent: true }, resolution.catalog).length
+        : match.board.flat().filter((cell) => cell && match.cards[cell.cardId].owner === seat).length;
       const powered = changeSourcePower(match, source, amount, resolution, parentEventId);
       if (!amount) return powered;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
       return applyHealthDamage(powered, seat, amount, resolution, hit);
     }
     case 'self-damage': {
-      const amount = effect.amount === 'source-power' ? match.board[source.origin.row]?.[source.origin.column]?.power ?? 0 : effect.amount;
+      const cell = match.board[source.origin.row]?.[source.origin.column];
+      const amount = effect.amount === 'source-power' || effect.amount === 'source-stats'
+        ? (cell?.power ?? 0) + (effect.amount === 'source-stats' ? cell?.shield ?? 0 : 0) : effect.amount;
       if (amount === 0) return match;
       const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount, parentEventId });
       return applyHealthDamage(match, seat, amount, resolution, hit);
@@ -390,8 +397,14 @@ export function resolveTargetSelection(
   }
   if (pending.kind === 'return') return returnToHand({ ...match, pendingTarget: null }, position, resolution, pending.parentEventId);
 
+  const target = match.board[position.row][position.column];
+  const targetPower = (target?.power ?? 0) + (pending.effect.selfDamageTargetShield ? target?.shield ?? 0 : 0);
   const batch = removeEffectTargets(match, [position], 'destroy', resolution, pending.parentEventId, pending.sourceId);
-  const next = resolveOverloads(batch.match, batch.removed, resolution);
+  let next = resolveOverloads(batch.match, batch.removed, resolution);
+  if (pending.effect.selfDamageTargetPower && batch.removed.length && targetPower > 0) {
+    const hit = recordCombatEvent(resolution, { type: 'self-damage-committed', seat, amount: targetPower, parentEventId: pending.parentEventId });
+    next = applyHealthDamage(next, seat, targetPower, resolution, hit);
+  }
   const progress = { ...pending, remaining: pending.remaining - 1, destroyed: pending.destroyed + batch.removed.length };
   return progress.remaining > 0 && getEffectTargets(next, progress, progress.effect.filter ?? {}, resolution.catalog).length > 0
     ? { ...next, pendingTarget: progress }

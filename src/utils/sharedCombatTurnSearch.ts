@@ -115,7 +115,7 @@ function scoreTurn(match: SharedMatch, seat: MatchSeat, enemy: MatchSeat, catalo
       if (passive?.trigger !== 'start-turn') continue;
       const { effect } = passive;
       if (effect.type === 'self-damage') passiveValue -= (friendly ? 0.8 : -0.8)
-        * (effect.amount === 'source-power' ? cell.power : effect.amount);
+        * (effect.amount === 'source-power' ? cell.power : effect.amount === 'source-stats' ? cell.power + cell.shield : effect.amount);
     }
   }
 

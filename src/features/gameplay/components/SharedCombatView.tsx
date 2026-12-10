@@ -107,7 +107,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const opponentHandRef = useRef<HTMLUListElement>(null);
   const flyingArtwork = useRef<HTMLDivElement>(null);
   const drawRef = useRef<HTMLButtonElement>(null);
-  const drawHintId = useId();
   const previewId = useId();
   const turnControlRef = useRef<HTMLDivElement>(null);
   const restoreTurnFocus = useRef(match.activeSeat === 'opponent');
@@ -122,7 +121,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const canEndTurn = !locked && !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
   const canDraw = !locked && !boardMotion && canDrawMatchCard(match, 'player');
   const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
-  const showDrawHint = !match.result && player.hand.length >= match.rules.handLimit;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const canFocusRune = !selectedCardId && !pendingTarget;
   const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
@@ -270,7 +268,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           {!match.result && (
             <div className="combat-actions">
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
-                aria-describedby={showDrawHint ? drawHintId : undefined}
                 className="combat-button combat-button--draw">
                 DRAW <CombatStatBadge stat="focus" value={DRAW_FOCUS_COST} />
               </button>
@@ -287,10 +284,9 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
               </div>
             </div>
           )}
-          {(statusMessage || showDrawHint) && (
+          {statusMessage && (
             <div className="combat-messages">
               {statusMessage && <RuneTargetMessage className="px-2 py-1">{statusMessage}</RuneTargetMessage>}
-              {showDrawHint && <p id={drawHintId} className="pixel-message-panel px-2 py-1 text-xs leading-tight">Draw goes to discard</p>}
             </div>
           )}
         </div>

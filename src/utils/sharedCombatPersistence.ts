@@ -203,6 +203,8 @@ export function isSavedMatch(match: unknown, finished = false): match is SharedM
   return (pending.kind === 'return' && pending.effect.type === 'return'
       && (pending.effect.selection === undefined || pending.effect.selection === 'manual'))
     || (pending.kind === 'destroy' && pending.effect.type === 'destroy' && pending.effect.selection === 'manual'
+      && (pending.effect.selfDamageTargetPower === undefined || typeof pending.effect.selfDamageTargetPower === 'boolean')
+      && (pending.effect.selfDamageTargetShield === undefined || typeof pending.effect.selfDamageTargetShield === 'boolean')
       && isInteger(pending.effect.count, 1) && isInteger(pending.remaining, 1) && isInteger(pending.destroyed));
 }
 

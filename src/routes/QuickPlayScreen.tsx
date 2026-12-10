@@ -39,7 +39,6 @@ export function QuickPlayScreen({ combatEngine = localCombatEngine }: { combatEn
   }} />;
 
   return <GameStartMenu title="Quick Play" onBack={() => navigate('/')} continueLabel="Continue" newLabel="New Game"
-    continueDescription={savedPhase === 'combat' ? 'Match in progress' : 'Draft in progress'}
     onContinue={savedPhase ? () => {
       const saved = loadQuickPlayState();
       if (!saved) {
@@ -83,7 +82,7 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
     if (finished) playAgain.current?.focus();
   }, [finished]);
 
-  const exit = <ClickSoundButton title="Back to Quick Play" action={onExit} />;
+  const exit = <ClickSoundButton title="Back" action={onExit} />;
 
   if (draft) return <DisciplineDraftView draft={draft} roster={QUICK_PLAY_ROSTER} monster={MONSTER_CATALOG.goblin} actions={exit} request={request}
     onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />;

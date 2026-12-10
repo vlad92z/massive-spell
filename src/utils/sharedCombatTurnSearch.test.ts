@@ -64,12 +64,12 @@ describe('turn search', () => {
     } } };
     expect(chooseTurnSearchCommand(reversed, catalog)).toEqual(decision);
     const result = applyMatchCommand(match, decision, catalog, random);
-    expect(result.board[0][0]?.power).toBe(catalog.cards.supernova.power + 1);
+    expect(result.board[0][0]?.power).toBe(catalog.cards.supernova.power + 2);
   });
 
   it('ends a lethal turn without spending more Focus', () => {
     const { match } = arrangeTurn(['cinder'], ['void-blast']);
-    const lethal = { ...match, sides: { ...match.sides, opponent: { ...match.sides.opponent, health: 6 } } };
+    const lethal = { ...match, sides: { ...match.sides, opponent: { ...match.sides.opponent, health: 5 } } };
     expect(chooseTurnSearchCommand(lethal, catalog)).toEqual({ type: 'end-turn', seat });
   });
 });

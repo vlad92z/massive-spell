@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 import { MainMenu } from './routes/MainMenu'
 import { QuickPlayScreen } from './routes/QuickPlayScreen'
 import { SoloStartScreen } from './routes/SoloStartScreen'
-import { ArenaScreen } from './routes/ArenaScreen'
+import { ArenaBestiary } from './routes/ArenaScreen'
+import { ArenaMenu } from './routes/ArenaMenu'
 import { ArenaLibrary } from './features/arena/components/ArenaLibrary'
 import { useAppAudioState } from './hooks/useUIState'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
@@ -53,9 +54,10 @@ function App({ combatEngine = localCombatEngine }: { combatEngine?: CombatEngine
         <Route path="/" element={<MainMenu />} />
         <Route path="/quick-play" element={<QuickPlayScreen combatEngine={combatEngine} />} />
         <Route path="/solo" element={<SoloStartScreen combatEngine={combatEngine} />} />
-        <Route path="/arena" element={<ArenaScreen />} />
+        <Route path="/arena" element={<ArenaMenu />} />
+        <Route path="/arena/bestiary" element={<ArenaBestiary />} />
         <Route path="/arena/library" element={<ArenaLibrary />} />
-        {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={null}><ArenaBalance /></Suspense>} />}
+        {ArenaBalance && <Route path="/arena/balance" element={<Suspense fallback={<main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10"><div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button">Back</Link></div><div className="mx-auto max-w-7xl space-y-6"><h1 className="woodland-heading text-4xl sm:text-5xl">Balance</h1><p role="status" className="woodland-muted text-sm">Loading balance data…</p></div></main>}><ArenaBalance /></Suspense>} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

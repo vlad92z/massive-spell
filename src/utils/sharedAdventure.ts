@@ -3,7 +3,7 @@ import type { CharacterRoster, SharedMatch } from '../types/sharedCombat';
 import { createAdventureRewardOffers, swapAdventureReward } from './deckDrafting';
 import { MONSTER_CATALOG, type MonsterDefinition } from './monsterCatalog';
 import { getRegionDefinition } from './regionCatalog';
-import { createStarterRoster } from './sharedCombatCatalog';
+import { createStarterRoster, STARTING_HEALTH } from './sharedCombatCatalog';
 import { completeActiveMapEncounter, discoverSoloMapRoad, initializeSoloMap, travelOnSoloMap } from './soloMap';
 
 export interface SharedAdventure {
@@ -31,7 +31,7 @@ export function createSharedAdventure(): SharedAdventure {
   const map = initializeSoloMap();
   return {
     map: { ...map, availableEventTokenIds: getRegionDefinition(map.regionId).eventTokens.filter(({ kind }) => kind === 'combat').map(({ id }) => id) },
-    roster: createStarterRoster('Arcane Apprentice', 75),
+    roster: createStarterRoster('Arcane Apprentice', STARTING_HEALTH),
     wins: 0, phase: 'map', offers: [],
   };
 }

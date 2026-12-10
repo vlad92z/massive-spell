@@ -29,7 +29,7 @@ describe('arenaCatalog', () => {
       const plain = starterCards.slice(0, 1);
       const unique = starterCards.slice(1, 4);
       const shatter = starterCards[4];
-      const stats = discipline.id === 'frost' ? [2, 2] : discipline.id === 'life' ? [3, 6] : [4, 0];
+      const stats = discipline.id === 'frost' ? [2, 5] : discipline.id === 'life' ? [2, 5] : [5, 0];
       expect(new Set(plain.map(({ id }) => id)).size).toBe(1);
       for (const card of plain) {
         expect(card.disciplineId).toBe(discipline.id);

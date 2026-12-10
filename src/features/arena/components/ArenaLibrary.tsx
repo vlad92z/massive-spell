@@ -25,11 +25,11 @@ export function ArenaLibrary() {
   const playClickSound = useClickSound();
 
   return (
-    <main className="woodland-screen px-4 py-8 sm:px-6 md:px-10 md:py-10">
+    <main className="woodland-screen relative px-4 pb-8 pt-24 sm:px-6 md:px-10 md:pb-10">
+      <div className="woodland-menu__toolbar"><Link to="/arena" className="woodland-button" onClick={playClickSound}>Back</Link></div>
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="woodland-heading text-4xl sm:text-5xl">Library</h1>
-          <Link to="/arena" className="woodland-button" onClick={playClickSound}>Back to Arena</Link>
         </header>
         <nav aria-label="Jump to Discipline" className="flex flex-wrap gap-2">
           {disciplines.map(({ discipline }) => (

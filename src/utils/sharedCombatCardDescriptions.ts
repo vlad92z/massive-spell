@@ -30,30 +30,34 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     }
     case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
     case 'grant-shield':
+      if ('filter' in effect && effect.filter?.adjacent && Object.keys(effect.filter).length === 1) return `Give all adjacent runes ${effect.amount} Shield`;
       if ('filter' in effect && effect.filter) return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Shield`;
       if ('per' in effect && effect.per === 'shielded-rune') return `Gain ${effect.amount} Shield for every rune with Shield`;
       return effect.amount === 'consumed-power' ? "Gain Shield equal to the consumed rune's Power" : describeShieldGain(effect.amount);
     case 'change-focus': {
       const loses = effect.amount < 0;
-      const action = effect.target === 'both' ? `Both sides ${loses ? 'lose' : 'gain'}`
+      const action = effect.target === 'both' ? `Everybody ${loses ? 'loses' : 'gains'}`
         : effect.target === 'opponent' ? `Opponent ${loses ? 'loses' : 'gains'}`
           : loses ? 'Lose' : 'Gain';
       return { action, stat: 'focus', amount: Math.abs(effect.amount) };
     }
     case 'discard-random':
       return `${effect.target === 'both' ? 'Everybody discards' : effect.target === 'opponent' ? 'Foe: Discard' : 'Discard'} ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random${effect.target === 'both' ? '.' : ''}`;
-    case 'heal': return effect.amount === 'source-power' ? "Gain Health equal to this rune's Power" : effect.per === 'allied-rune' ? `Gain ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody gains ${effect.amount} Health` : `Gain ${effect.amount} Health`;
-    case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune, take that much damage';
-    case 'scorch-fire': return 'Fire runes gain 1 Power. Take 1 damage per Fire rune';
+    case 'heal': return effect.amount === 'source-stats' ? "Gain Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Gain Health equal to this rune's Power" : effect.per === 'adjacent-rune' ? `Gain ${effect.amount} Health for every adjacent rune` : effect.per === 'allied-rune' ? `Gain ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody gains ${effect.amount} Health` : `Gain ${effect.amount} Health`;
+    case 'power-per-adjacent-self-damage': return 'Gain 1 Power for every adjacent rune. Lose that much Health';
+    case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune. Lose Health equal to the Power gained';
+    case 'scorch-fire': return 'Adjacent runes gain 1 Power. Lose 1 Health for each adjacent rune';
     case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
-    case 'self-damage': return effect.amount === 'consumed-power' ? 'Take damage equal to its Power' : effect.amount === 'source-power' ? "Take damage equal to this rune's Power" : `Take ${effect.amount} damage`;
+    case 'self-damage': return effect.amount === 'consumed-power' ? 'Lose Health equal to its Power' : effect.amount === 'source-stats' ? "Lose Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Lose Health equal to this rune's Power" : `Lose ${effect.amount} Health`;
     case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
     case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
-    case 'return': return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
+    case 'return': if (effect.selection !== 'random' && Object.keys(effect.filter).length === 0) return 'Return a rune';
+      return `Return ${effect.selection === 'random' ? 'random ' : ''}${describeTarget(effect.filter, 'rune')} to hand`;
     case 'destroy': {
       if (effect.selection === 'all' && effect.filter?.adjacent && Object.keys(effect.filter).length === 1) return 'Destroy all adjacent runes';
-      if (effect.selection === 'manual' && effect.count === 1 && !effect.filter) return 'Destroy any rune';
+      if (effect.selection === 'manual' && effect.count === 1 && !effect.filter) return effect.selfDamageTargetPower
+        ? `Destroy a rune. Lose Health equal to its Power${effect.selfDamageTargetShield ? ' + Shield' : ''}` : 'Destroy a rune';
       const plural = effect.selection === 'all' || effect.count !== 1;
       const count = effect.selection === 'all' ? 'all'
         : effect.selection === 'random' && effect.count === 1 ? 'random'

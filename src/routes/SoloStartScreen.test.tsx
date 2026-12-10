@@ -84,7 +84,7 @@ describe('Adventure route', () => {
       draftSession = advanceAdventure(draftSession, { type: 'pick', disciplineId });
     }
     const complete = render(draftSession);
-    expect(complete).toContain('Start Match');
+    expect(complete).toContain('>Start</button>');
     expect(complete).not.toContain('Empty draft slot');
     expect(render(advanceAdventure(draftSession, { type: 'start-match' }))).toContain('Shared board');
   });
@@ -122,27 +122,27 @@ describe('Adventure route', () => {
     const afterOpponent = store.getState().match;
     const defended = afterOpponent;
     const html = renderCombat(defended);
-    const playerCell = html.match(/<td aria-label="Player rune, Firebolt, 4 Power, 0 Shield".*?<\/td>/)?.[0];
-    const opponentCell = html.match(/<td aria-label="Opponent rune, Ice Block, 2 Power, 2 Shield".*?<\/td>/)?.[0];
+    const playerCell = html.match(/<td aria-label="Player rune, Firebolt, 5 Power, 0 Shield".*?<\/td>/)?.[0];
+    const opponentCell = html.match(/<td aria-label="Opponent rune, Ice Block, 2 Power, 3 Shield".*?<\/td>/)?.[0];
     expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('tabindex="0"');
     expect(playerCell).toMatch(/combat-rune-artwork" data-owner="player" role="img" aria-label="Firebolt".*firebolt\.jpg.*combat-rune-artwork__symbol/);
-    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>4<span/);
+    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>5<span/);
     expect(playerCell).toMatch(/combat-stat-badge--shield[^>]*>0<span/);
     expect(opponentCell).toContain('data-owner="opponent"');
     expect(opponentCell).toMatch(/combat-rune-artwork" data-owner="opponent" role="img" aria-label="Ice Block".*ice-block\.jpg.*combat-rune-artwork__symbol/);
     expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>2<span/);
-    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>2<span/);
+    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>3<span/);
     expect(html.match(/shared-rune-card--back/g)).toHaveLength(3);
-    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">4<\/span>/);
-    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">2<\/span>/);
+    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">5<\/span>/);
+    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
 
     const attacked = renderCombat(applyMatchCommand(
       defended, { type: 'end-turn', seat: 'player' }, STARTER_COMBAT_CATALOG, () => 0,
     ));
-    expect(attacked).toContain('Attacked Goblin with 4 Power.');
-    expect(attacked).toContain('Goblin blocked 2 damage with Shield');
-    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">2<\/span>/);
+    expect(attacked).toContain('Attacked Goblin with 5 Power.');
+    expect(attacked).toContain('Goblin blocked 4 damage with Shield');
+    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
   });
 
   it('renders the placed rune and removal layers with the appropriate fade timing', () => {
@@ -349,7 +349,7 @@ describe('Adventure route', () => {
       { position: { row: 0, column: 1 }, delay: 0 },
     ]);
     const html = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={motion} />);
-    for (const label of ['Firebolt, 5 Power, 0 Shield', 'Scorch, 2 Power, 0 Shield']) {
+    for (const label of ['Firebolt, 6 Power, 0 Shield', 'Scorch, 2 Power, 0 Shield']) {
       expect(html.match(new RegExp(`<td aria-label="Player rune, ${label}"[^]*?<\\/td>`))?.[0]).toContain('combat-fire-flare');
     }
     expect(html.match(/<td aria-label="Player rune, Sprout[^]*?<\/td>/)?.[0]).not.toContain('combat-fire-flare');
@@ -508,7 +508,7 @@ describe('Adventure route', () => {
     const card = { ...STARTER_COMBAT_CATALOG.cards.rimeguard, consume: { owner: 'friendly' },
       passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1 } } } as const;
     const html = renderToStaticMarkup(<SharedRuneCard card={card} size="compact" />);
-    expect(html).toMatch(/shared-rune-card__box shared-rune-card__header"><span[^>]*combat-stat-badge--power[^>]*>2<span class="sr-only"> power<\/span><\/span><span[^>]*combat-stat-badge--shield[^>]*>2<span class="sr-only"> shield<\/span><\/span><span[^>]*>Ice Block<\/span><\/span><span class="shared-rune-card__artwork"/);
+    expect(html).toMatch(/shared-rune-card__box shared-rune-card__header"><span[^>]*combat-stat-badge--power[^>]*>2<span class="sr-only"> power<\/span><\/span><span[^>]*combat-stat-badge--shield[^>]*>3<span class="sr-only"> shield<\/span><\/span><span[^>]*>Ice Block<\/span><\/span><span class="shared-rune-card__artwork"/);
     expect(html).toMatch(/shared-rune-card__artwork"><span class="combat-rune-artwork" data-owner="player".*ice-block\.jpg.*combat-rune-artwork__symbol/);
     expect(html).toContain('<span class="shared-rune-card__box shared-rune-card__effects"><span><strong>Consume</strong> a friendly rune</span></span>');
     expect(html).toMatch(/shared-rune-card__effects--passive"><span><strong>End:<\/strong> <span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>1<span class="sr-only"> shield/);
@@ -571,17 +571,18 @@ describe('Adventure route', () => {
     expect(resolved).not.toContain('Select 1 rune to destroy.');
     expect(resolved).toContain('Shadowbolt (R1 C1) was destroyed by Lightning Bolt.');
     expect(resolved).toContain('triggered Overload.');
-    expect(choice.board[0][1]?.power).toBe(4);
+    expect(choice.board[0][1]?.power).toBe(5);
     expect(choice.board[0][2]).not.toBeNull();
     expect(resolved).toContain('title="End turn"');
   });
 
-  it('shows when paid Draw will discard and leaves End Turn available at zero Focus', () => {
+  it('allows paid Draw with a full hand and leaves End Turn available at zero Focus', () => {
     const store = createCombatPreviewStore();
     const { dispatch } = store.getState();
     dispatch({ type: 'draw-card', seat: 'player' });
     const fullHand = renderCombat(store.getState().match);
-    expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*aria-describedby="([^"]+)"[^>]*>DRAW .*?<\/button>.*class="combat-messages"><p id="\1"[^>]*>Draw goes to discard<\/p>/);
+    expect(fullHand).toMatch(/<button(?![^>]*disabled="")[^>]*>DRAW /);
+    expect(fullHand).not.toContain('Draw goes to discard');
     expect(fullHand).toContain('Arcane Apprentice drew 1 rune.');
 
     for (let draws = 0; draws < 2; draws += 1) dispatch({ type: 'draw-card', seat: 'player' });

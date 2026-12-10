@@ -165,6 +165,11 @@
   font-size: clamp(1.15rem, min(2.7vw, 4.35dvh), 2.6rem);
 }
 
+.woodland-menu--main .woodland-menu__actions .woodland-button {
+  height: clamp(3rem, 8.4dvh, 5rem);
+  padding-block: 0;
+}
+
 .woodland-menu__actions .click-sound-button__description {
   color: #bbdce9;
   font-size: 0.63em;

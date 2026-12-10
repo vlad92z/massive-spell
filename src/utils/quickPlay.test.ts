@@ -48,8 +48,8 @@ describe('Quick Play', () => {
     const match = session.match!;
     const { player, opponent } = match.sides;
     expect(match.combatLog).toEqual([]);
-    expect(player.health).toBe(75);
-    expect(opponent.health).toBe(75);
+    expect(player.health).toBe(99);
+    expect(opponent.health).toBe(99);
     expect(player.draftedDisciplines).toContain('fire');
     expect(opponent.draftedDisciplines).toContain(locked);
     expect(new Set([...player.draftedDisciplines, ...opponent.draftedDisciplines]).size).toBe(6);
@@ -127,7 +127,7 @@ describe('Quick Play', () => {
     match = applyMatchCommand(match, { type: 'place-card', seat: 'player', cardId: cinder, position: ally }, catalog, random);
     expect(match.sides.player.focus).toBe(0);
     match = applyMatchCommand(match, { type: 'end-turn', seat: 'player' }, catalog, random);
-    expect(match.sides.opponent.health).toBe(71);
+    expect(match.sides.opponent.health).toBe(94);
     expect(match.sides.opponent.focus).toBe(6);
     match = applyMatchCommand(match, { type: 'place-card', seat: 'opponent', cardId: rimeguard, position: enemy }, catalog, random);
     match = applyMatchCommand(match, { type: 'end-turn', seat: 'opponent' }, catalog, random);
@@ -155,7 +155,7 @@ describe('Quick Play', () => {
     expect(resolved.pendingTarget).toBeNull();
     expect(resolved.board[3][3]).toBeNull();
     expect(resolved.sides.opponent.discardPile).toContain(rimeguard);
-    expect(getBoardShield(match, 'opponent')).toBe(2);
+    expect(getBoardShield(match, 'opponent')).toBe(4);
     expect(getBoardShield(resolved, 'opponent')).toBe(0);
     expect(resolved.board[0][0]?.cardId).toBe(cinder);
   });
