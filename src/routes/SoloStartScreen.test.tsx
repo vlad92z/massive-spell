@@ -450,6 +450,7 @@ describe('Adventure route', () => {
     const getHandBounds = vi.fn(() => ({ left: 30, top: 50, width: 70, height: 100 }));
     const placement = getCombatBoardMotion(before, pending, getHandBounds);
     const landed = renderToStaticMarkup(<SharedCombatView match={pending} dispatch={() => null} boardMotion={placement} />);
+    expect(landed).not.toContain('data-targeting');
     expect(getHandBounds).toHaveBeenCalledWith('player', before.sides.player.hand.indexOf(tendrils), 'card');
     expect(landed).toMatch(/aria-label="Player rune, Void Tendrils, 1 Power, 0 Shield"[^]*?class="combat-rune-mist" data-discipline="void"[^]*?<\/td>/);
     expect(landed).toContain('data-hand="true" style="left:30px;top:50px;width:70px;height:100px;');
@@ -618,8 +619,10 @@ describe('Adventure route', () => {
     const targets = getPendingTargetPositions(pending, catalog);
 
     const html = renderCombat(pending);
+    expect(html).toContain('data-targeting="true"');
     expect(html).toMatch(/class="combat-messages"><div[^>]*role="status"[^>]*>Select 1 rune to destroy\.<\/div>/);
     expect(targets).toEqual([{ row: 0, column: 0 }, { row: 0, column: 2 }]);
+    expect(html.match(/data-spotlight="true"/g)).toHaveLength(targets.length);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html.match(/<table.*?<\/table>/)?.[0]).not.toContain('tabindex="0"');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
@@ -627,6 +630,7 @@ describe('Adventure route', () => {
 
     const choice = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position: targets[0] }, catalog, () => 0);
     const resolved = renderCombat(choice);
+    expect(resolved).not.toContain('data-targeting');
     expect(resolved).not.toContain('Select 1 rune to destroy.');
     expect(resolved).toContain('Shadowbolt (R1 C1) was destroyed by Lightning Bolt.');
     expect(resolved).toContain('triggered Overload.');

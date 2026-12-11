@@ -38,7 +38,7 @@
 }
 
 .combat-metal-frame,
-.combat-toolbar > button,
+:is(.combat-toolbar, .combat-toolbar__actions) > button,
 .combat-button {
   border: var(--bevel, 3px) solid #817a72;
   border-color: #9c9388 #59544d #4b413a #82776d;
@@ -49,7 +49,7 @@
     0 0 0 1px #171313, 0 3px 1px #141316, 0 6px 12px #07090c9c;
 }
 
-.combat-toolbar > button,
+:is(.combat-toolbar, .combat-toolbar__actions) > button,
 .combat-button {
   display: flex;
   align-items: center;
@@ -65,23 +65,23 @@
   text-shadow: 0 2px 2px #0b0a0a;
 }
 
-.combat-toolbar > button {
+:is(.combat-toolbar, .combat-toolbar__actions) > button {
   min-height: clamp(2rem, 4.2dvh, 2.75rem);
   width: auto;
   padding: 0.32rem clamp(0.35rem, 1.05vw, 1.1rem);
   font-size: clamp(0.68rem, 1.02vw, 1rem);
 }
 
-.combat-toolbar > button:enabled:hover,
+:is(.combat-toolbar, .combat-toolbar__actions) > button:enabled:hover,
 .combat-button:enabled:hover { filter: brightness(1.18); }
 
-.combat-toolbar > button:enabled:active,
+:is(.combat-toolbar, .combat-toolbar__actions) > button:enabled:active,
 .combat-button:enabled:active { transform: translateY(2px); }
 
-.combat-toolbar > button:disabled,
+:is(.combat-toolbar, .combat-toolbar__actions) > button:disabled,
 .combat-button:disabled { opacity: 0.65; }
 
-.combat-toolbar > button:focus-visible,
+:is(.combat-toolbar, .combat-toolbar__actions) > button:focus-visible,
 .combat-button:focus-visible {
   outline: 2px solid var(--pixel-focus);
   outline-offset: 3px;

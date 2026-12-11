@@ -2,6 +2,7 @@
   --player-hand-max-height: 30dvh;
   --slot-gap: clamp(2px, min(0.3vw, 0.55dvh), 5px);
   --frame-width: clamp(2px, min(0.58vw, 1dvh), 9px);
+  position: relative;
   height: 100dvh;
   padding-block: min(var(--combat-gutter), 2dvh);
   overflow: clip;
@@ -9,11 +10,42 @@
 
 .combat-screen--match > :is(header, footer) { flex: none; }
 
+.combat-toolbar__actions { display: contents; }
+
 .combat-screen--match .combat-hand { overflow-y: hidden; }
+
+.combat-screen--match > footer {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  pointer-events: none;
+}
 
 .combat-screen--match > footer > .combat-hand {
   --hand-padding-top: clamp(0.9rem, 2.35dvh, 1.25rem);
   --hand-padding-bottom: clamp(0.35rem, 1.6dvh, 0.85rem);
+  --hand-overhang: 2rem;
+  align-items: flex-start;
+  block-size: calc(var(--hand-card-height) + var(--hand-padding-top) + var(--hand-padding-bottom) + var(--hand-overhang));
+  /* Extend the scroll viewport above the footer without taking space from the board. */
+  margin-block-start: calc(-1 * var(--hand-overhang));
+  padding-block-start: calc(var(--hand-padding-top) + var(--hand-overhang));
+}
+
+.combat-screen--match:not([data-targeting]) > footer > .combat-hand > li { pointer-events: auto; }
+
+.combat-screen--match[data-targeting]::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: #06080db8;
+  content: '';
+  pointer-events: none;
+}
+
+.combat-screen--match[data-targeting] :is(.combat-board-preview, .combat-board__socket[data-spotlight]) {
+  z-index: 3;
 }
 
 .combat-field {
@@ -62,6 +94,8 @@
   text-align: center;
   pointer-events: none;
 }
+
+.combat-messages button { pointer-events: auto; }
 
 .combat-opponent {
   --opponent-hand-max-height: calc(var(--sidebar-height) / 3);
@@ -208,6 +242,8 @@
   outline-offset: -2px;
   background: #6f511347;
 }
+
+.combat-board__socket[data-spotlight] .combat-board__target { background: transparent; }
 
 .combat-actions {
   display: grid;

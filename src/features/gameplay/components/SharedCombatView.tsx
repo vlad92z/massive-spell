@@ -172,13 +172,14 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const opponentHand = turnFrame && turnPlayback ? turnPlayback.hands.opponent : opponent.hand;
   const activeSeat = turnFrame || match.result ? null : match.activeSeat;
   const pendingTarget = match.pendingTarget?.seat === 'player' ? match.pendingTarget : null;
+  const targeting = pendingTarget !== null && !boardMotion;
   const locked = !!request && request.status !== 'idle';
   const canEndTurn = !locked && !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
   const canDraw = !locked && !boardMotion && canDrawMatchCard(match, 'player');
   const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const canFocusRune = !selectedCardId && !pendingTarget;
-  const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
+  const previewPosition = hoveredPosition ?? (canFocusRune || targeting ? focusedPosition : null);
   const previewCell = previewPosition && visibleMatch.board[previewPosition.row]?.[previewPosition.column];
   const previewCard = previewCell && cardDefinitions[match.cards[previewCell.cardId].definitionId];
   const legalPositions = pendingTarget
@@ -380,13 +381,18 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   }, [boardMotion, match.cards, match.combatLog, turnPlayback]);
 
   return (
-    <main className="combat-screen combat-screen--match" style={{
+    <main className="combat-screen combat-screen--match" data-targeting={targeting || undefined} style={{
       '--board-columns': match.rules.columns, '--board-rows': match.rules.rows,
       '--rune-return-duration': `${RUNE_RETURN_MS}ms`,
     } as CSSProperties}
       onPointerDownCapture={() => { suppressDragClick.current = false; }}
       onPointerMove={moveCardPointer}
       onPointerUp={releaseCardPointer}
+      onMouseDownCapture={(event) => {
+        if (targeting && event.target instanceof Element && !event.target.closest('.combat-board__target, .combat-messages button')) {
+          event.preventDefault();
+        }
+      }}
       onClickCapture={(event) => {
         if (!suppressDragClick.current || event.detail === 0) return;
         suppressDragClick.current = false;
@@ -399,9 +405,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
         setFocusedPosition(null);
       }}>
       <header className="combat-toolbar">
-        {actions}
+        {actions && <div className="combat-toolbar__actions" inert={pendingTarget !== null}>{actions}</div>}
         <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
-        <CombatRequestNotice request={request} />
       </header>
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
@@ -427,9 +432,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
               </div>
             </div>
           )}
-          {statusMessage && (
+          {(statusMessage || locked) && (
             <div className="combat-messages">
               {statusMessage && <RuneTargetMessage className="px-2 py-1">{statusMessage}</RuneTargetMessage>}
+              <CombatRequestNotice request={request} />
             </div>
           )}
         </div>
@@ -450,19 +456,20 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                     ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power, ${cell.shield} Shield`
                     : 'Empty square';
                   const position = { row, column };
+                  const previewDescription = previewCard && previewPosition?.row === row && previewPosition.column === column ? previewId : undefined;
                   return (
                     <td key={column} aria-label={label} className="p-0"
-                      aria-describedby={previewCard && previewPosition?.row === row && previewPosition.column === column ? previewId : undefined}
+                      aria-describedby={previewDescription}
                       tabIndex={card && canFocusRune ? 0 : undefined}
                       onMouseEnter={() => setHoveredPosition(card ? position : null)}
                       onMouseLeave={() => setHoveredPosition(null)}
                       onFocus={(event) => {
-                        if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) {
+                        if ((event.target === event.currentTarget || targeting) && event.target.matches(':focus-visible')) {
                           setFocusedPosition(position);
                         }
                       }}
                       onBlur={() => setFocusedPosition(null)}>
-                      <div className="combat-board__socket combat-slate-socket">
+                      <div className="combat-board__socket combat-slate-socket" data-spotlight={(targeting && legal) || undefined}>
                         {removed?.map((rune) => {
                           const fadeOut = `rune-fade-out ${RUNE_FADE_MS}ms ease ${rune.delay}ms`;
                           const animation = rune.cardId === placed?.cardId
@@ -491,6 +498,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                             type="button"
                             className="combat-board__target"
                             aria-disabled={locked || undefined}
+                            aria-describedby={previewDescription}
                             aria-label={`${boardAction} at row ${row + 1}, column ${column + 1}`}
                             onKeyDown={(event) => moveBoardFocus(event, row, column)}
                             onClick={() => chooseSquare(position)}
