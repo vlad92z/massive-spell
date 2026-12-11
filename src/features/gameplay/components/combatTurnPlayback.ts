@@ -2,9 +2,14 @@ import type { BoardPosition, CombatLogEntry, MatchSeat, PlacedCard, SharedMatch 
 
 type TurnState = Pick<SharedMatch, 'board' | 'sides'>;
 
-interface TurnFrame extends TurnState {
+interface PlaybackFrame extends TurnState {
   delay: number;
   attacking: boolean;
+}
+
+export interface CombatPlayback {
+  frames: PlaybackFrame[];
+  handoffDelay: number;
 }
 
 function updateRune(board: TurnState['board'], { row, column }: BoardPosition, cell: PlacedCard | null) {
@@ -21,7 +26,7 @@ export function getTurnPlayback(
 ) {
   let { board, sides } = before;
   let attacking = false;
-  const frames = new Map<number, TurnFrame>([[0, { delay: 0, board, sides, attacking }]]);
+  const frames = new Map<number, PlaybackFrame>([[0, { delay: 0, board, sides, attacking }]]);
   const hands: Record<MatchSeat, string[]> = {
     player: [...sides.player.hand], opponent: [...sides.opponent.hand],
   };
@@ -72,3 +77,35 @@ export function getTurnPlayback(
 }
 
 export type TurnPlayback = ReturnType<typeof getTurnPlayback>;
+
+export function getCastPlayback(
+  after: SharedMatch, events: CombatLogEntry['events'], eventDelays: ReadonlyMap<string, number>,
+  landingDelay: number, positions: ReadonlyMap<string, BoardPosition>, handoffDelay: number,
+): CombatPlayback | null {
+  const delayed = events.map((event) => ({ event, delay: eventDelays.get(event.id) ?? 0 }))
+    .filter(({ delay }) => delay > landingDelay).sort((a, b) => b.delay - a.delay);
+  let { board, sides } = after;
+  const frames = new Map<number, PlaybackFrame>();
+
+  // Start from the committed board and undo the visible changes that should wait for impact.
+  for (const { event, delay } of delayed) {
+    const frame = { delay, board, sides, attacking: false };
+    if (event.type === 'power-changed' || (event.type === 'shield-granted' && 'cardId' in event)) {
+      const position = event.type === 'power-changed' ? positions.get(event.cardId) : event.position;
+      const cell = position && board[position.row][position.column];
+      if (!position || cell?.cardId !== event.cardId) continue;
+      const stat = event.type === 'power-changed' ? 'power' : 'shield';
+      board = updateRune(board, position, { ...cell, [stat]: cell[stat] - event.amount });
+    } else if (event.type === 'health-healed' || event.type === 'health-damaged') {
+      const seat = event.type === 'health-healed' ? event.seat : event.defender;
+      const health = sides[seat].health + (event.type === 'health-healed' ? -event.amount : event.amount);
+      sides = { ...sides, [seat]: { ...sides[seat], health } };
+    } else {
+      continue;
+    }
+    if (!frames.has(delay)) frames.set(delay, frame);
+  }
+  if (!frames.size) return null;
+  const first = { delay: 0, board, sides, attacking: false };
+  return { frames: [first, ...Array.from(frames.values()).reverse()], handoffDelay };
+}

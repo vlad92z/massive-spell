@@ -1,6 +1,10 @@
 .combatant-panel {
   --portrait-accent: var(--combat-blue, #65baff);
   --bevel: clamp(3px, 0.43vw, 7px);
+  --counter-font-size: clamp(0.83rem, 1.9vw, 2rem);
+  --counters-padding: clamp(3px, 0.4vw, 7px);
+  --counter-padding: clamp(1px, 0.23vw, 4px);
+  --combatant-details-height: calc(1.28 * var(--counter-font-size) + 2 * (var(--counters-padding) + var(--counter-padding)) + 6px);
   position: relative;
   display: grid;
   align-content: start;
@@ -59,7 +63,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(2px, 0.32vw, 5px);
-  padding: clamp(3px, 0.4vw, 7px);
+  height: var(--combatant-details-height);
+  padding: var(--counters-padding);
   border: 1px solid #7b6e63;
   border-radius: 3px;
   background: #1f1c1c;
@@ -68,7 +73,7 @@
 
 .combat-counter {
   min-width: 0;
-  padding: clamp(1px, 0.23vw, 4px);
+  padding: var(--counter-padding);
   border: 1px solid var(--counter-rim);
   border-color: var(--counter-rim) #534942 #292426 #61524c;
   border-radius: 4px 2px;
@@ -92,7 +97,7 @@
   background: linear-gradient(#000b, transparent 36%, #fff2 49%, #0004 52%, #000b), var(--counter-fill);
   box-shadow: inset 0 0 4px #080509;
   color: var(--counter-text);
-  font-size: clamp(0.83rem, 1.9vw, 2rem);
+  font-size: var(--counter-font-size);
   font-variant-numeric: lining-nums tabular-nums;
   font-weight: 700;
   line-height: 1;

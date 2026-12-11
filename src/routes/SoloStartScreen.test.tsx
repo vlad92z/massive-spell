@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { SharedRuneCard } from '../features/gameplay/components/SharedRuneCard';
-import { END_TURN_EFFECT_PAUSE_MS, END_TURN_FLASH_MS, getCombatBoardMotion, LIGHTNING_REACH_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
+import { END_TURN_EFFECT_PAUSE_MS, END_TURN_FLASH_MS, getCombatBoardMotion, LIFE_REACH_MS, LIGHTNING_REACH_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
@@ -74,11 +74,7 @@ describe('Adventure route', () => {
     expect(draft).toMatch(/data-owner="opponent" aria-label="Frost · Goblin’s pick"/);
     expect(draft).not.toMatch(/discipline-draft__status">(?:Your pick|Goblin’s pick)/);
     expect(draft.match(/class="discipline-draft__slot combat-slate-socket"/g)).toHaveLength(6);
-    expect(draft.match(/data-static="true"/g)).toHaveLength(8);
-    expect(draft).toContain('class="discipline-rune-art board-fire"');
-    for (const disciplineId of ['frost', 'wind', 'void', 'life', 'lightning']) {
-      expect(draft).toContain(`class="discipline-rune-art board-element board-element--${disciplineId}"`);
-    }
+    expect(draft.match(/class="discipline-draft__image"/g)).toHaveLength(8);
     expect(draft).not.toMatch(/Shared board|Start Match|Firebolt|1 \/ 3 picked/);
     for (const disciplineId of ['wind', 'lightning']) {
       draftSession = advanceAdventure(draftSession, { type: 'pick', disciplineId });
@@ -86,7 +82,17 @@ describe('Adventure route', () => {
     const complete = render(draftSession);
     expect(complete).toContain('>Start</button>');
     expect(complete).not.toContain('Empty draft slot');
-    expect(render(advanceAdventure(draftSession, { type: 'start-match' }))).toContain('Shared board');
+    const combat = render(advanceAdventure(draftSession, { type: 'start-match' }));
+    for (const phase of [complete, combat]) {
+      expect(phase).toMatch(/class="combat-field"><div class="combat-sidebar combat-player">.*class="combat-sidebar combat-opponent"/);
+      expect(phase).toContain('<footer class="combat-footer">');
+    }
+    expect(complete.match(/class="discipline-draft__picks"/g)).toHaveLength(2);
+    expect(complete).not.toContain('class="combat-actions"');
+    expect(combat).toContain('Shared board');
+    expect(combat).not.toContain('class="discipline-draft__picks"');
+    expect(combat.match(/class="combatant-panel__counters"/g)).toHaveLength(2);
+    expect(combat).toMatch(/class="combatant-panel__counters".*<\/dl><\/section><div class="combat-actions">.*>DRAW .*End Turn<\/button>/);
   });
 
   it('renders rune and side stats while keeping undrawn identities private', () => {
@@ -160,7 +166,7 @@ describe('Adventure route', () => {
         boardMotion={getCombatBoardMotion(before, after, getOrigin)} />,
     );
     const placement = renderChange(match, placed);
-    expect(placement).toContain('data-projectile="fire" aria-hidden="true"><span class="combat-fireball"></span>');
+    expect(placement).toContain('data-projectile="fire" aria-hidden="true"><span class="combat-fireball" data-discipline="fire">');
     expect(placement).toContain(`rune-fade-in ${RUNE_FADE_MS}ms ease ${RUNE_TRAVEL_MS}ms both`);
     expect(getOrigin).toHaveBeenLastCalledWith('player', match.sides.player.hand.indexOf(cinder));
 
@@ -279,6 +285,10 @@ describe('Adventure route', () => {
       .toContain('combat-rune-artwork__pulse');
     const after = applyMatchCommand(guard, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     const motion = getCombatBoardMotion(guard, after);
+    expect(motion?.targetProjectiles).toMatchObject([
+      { from: armorSquare, to: gorgeSquare, discipline: 'frost', delay: 0 },
+      { from: armorSquare, to: { row: 0, column: 2 }, discipline: 'frost', delay: 0 },
+    ]);
     expect(motion?.runePulses).toMatchObject([{ cardId: before.board[0][1]?.cardId, delay: 0 }]);
     const html = renderCombat(after, motion);
     const armor = html.match(/<td aria-label="Player rune, Frost Armor,[^]*?<\/td>/)?.[0];
@@ -286,7 +296,7 @@ describe('Adventure route', () => {
     expect(renderCombat(after)).not.toContain('combat-rune-artwork__pulse');
   });
 
-  it.each(['player', 'opponent', 'discard'] as const)('sweeps a Tempest return down the board and toward %s in sync', (destination) => {
+  it.each(['player', 'opponent', 'discard'] as const)('shows a Tempest return to %s after the wind hits', (destination) => {
     const catalog = STARTER_COMBAT_CATALOG;
     const owner = destination === 'player' ? 'player' : 'opponent';
     const opening = createSharedMatch({
@@ -297,17 +307,26 @@ describe('Adventure route', () => {
     let beforeTempest = playStarterRune(opening, owner, owner === 'player' ? 'gust' : 'cinder', position);
     if (destination === 'discard') beforeTempest = applyMatchCommand(beforeTempest, { type: 'draw-card', seat: owner }, catalog, () => 0);
     if (owner === 'opponent') beforeTempest = applyMatchCommand(beforeTempest, { type: 'end-turn', seat: owner }, catalog, () => 0);
-    const pending = playStarterRune(beforeTempest, 'player', 'wind-shatter', { row: 0, column: 1 });
+    const tempest = { row: 0, column: 1 };
+    const pending = playStarterRune(beforeTempest, 'player', 'wind-shatter', tempest);
     const after = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position }, catalog, () => 0);
     const motion = getCombatBoardMotion(pending, after);
-    expect(motion).toMatchObject({ duration: RUNE_RETURN_MS, returns: [{
-      ...pending.board[0][0], position, owner, destination: destination === 'discard' ? 'discard' : 'hand', delay: 0,
+    const discarded = destination === 'discard';
+    expect(motion?.targetProjectiles).toMatchObject([{ from: tempest, to: position, discipline: 'wind', delay: 0 }]);
+    expect(motion).toMatchObject({ duration: RUNE_TRAVEL_MS + (discarded ? RUNE_FADE_MS : RUNE_RETURN_MS), returns: [{
+      ...pending.board[0][0], position, owner, destination: discarded ? 'discard' : 'hand', delay: RUNE_TRAVEL_MS,
     }] });
     const html = renderCombat(after, motion);
-    expect(html.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0]).toContain('data-rune-return="out" style="animation-delay:0ms"');
+    expect(html.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0])
+      .toContain(`data-rune-return="${discarded ? 'discard' : 'out'}" style="animation-delay:${RUNE_TRAVEL_MS}ms"`);
     const hand = html.match(new RegExp(`<ul aria-label="${owner === 'player' ? 'Player' : 'Opponent'} hand"[^]*?<\\/ul>`))?.[0];
-    if (destination === 'discard') expect(html).not.toContain('data-rune-return="in"');
-    else expect(hand).toMatch(/data-rune-return="in" style="[^"]*animation-delay:0ms"/);
+    if (discarded) {
+      expect(html).not.toContain('data-rune-return="in"');
+      expect(html).not.toContain('combat-board__return-flight');
+    } else {
+      expect(html).toContain('combat-board__return-flight');
+      expect(hand).toMatch(new RegExp(`data-rune-return="in" style="[^"]*animation-delay:${RUNE_TRAVEL_MS}ms"`));
+    }
     if (owner === 'opponent') expect(hand).not.toContain('data-discipline');
   });
 
@@ -325,14 +344,15 @@ describe('Adventure route', () => {
     const motion = getCombatBoardMotion(before, after, () => ({ left: 300, top: 80, width: 25, height: 35 }));
     const delay = RUNE_TRAVEL_MS + RUNE_FADE_MS;
     expect(motion).toMatchObject({ duration: delay + RUNE_RETURN_MS,
-      returns: [{ cardId: burn, owner: 'opponent', position, power: 3, destination: 'hand', delay }],
+      returns: [{ cardId: burn, owner: 'opponent', position, power: STARTER_COMBAT_CATALOG.cards.windstorm.power, destination: 'hand', delay }],
     });
     const html = renderCombat(after, motion);
+    expect(html).toContain('combat-board__return-flight');
     expect(html).toContain(`data-rune-return="out" style="animation-delay:${delay}ms"`);
     expect(html).toMatch(new RegExp(`data-rune-return="in" style="[^"]*animation-delay:${delay}ms"`));
   });
 
-  it('puts Scorch flames on every Fire rune that gained Power', () => {
+  it('shoots a Scorch fireball at every adjacent rune and buffs them on impact', () => {
     const catalog = STARTER_COMBAT_CATALOG;
     const opening = createSharedMatch({
       player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'life', 'wind'] },
@@ -344,15 +364,41 @@ describe('Adventure route', () => {
     }, opening);
     const after = applyMatchCommand(before, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     const motion = getCombatBoardMotion(before, after);
-    expect(motion?.fireFlares.map(({ position, delay }) => ({ position, delay }))).toEqual([
-      { position: { row: 0, column: 0 }, delay: 0 },
-      { position: { row: 0, column: 1 }, delay: 0 },
-    ]);
+    const scorch = { row: 0, column: 1 };
+    const targets = [{ row: 0, column: 0 }, { row: 0, column: 2 }];
+    expect(motion?.targetProjectiles).toMatchObject(targets.map((to) => ({ from: scorch, to, discipline: 'fire', delay: 0 })));
+    expect(motion?.fireFlares.map(({ position, delay }) => ({ position, delay }))).toEqual(
+      targets.map((position) => ({ position, delay: RUNE_TRAVEL_MS })),
+    );
     const html = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={motion} />);
-    for (const label of ['Firebolt, 6 Power, 0 Shield', 'Scorch, 2 Power, 0 Shield']) {
+    for (const label of ['Firebolt, 5 Power, 0 Shield', 'Sprout, 2 Power, 5 Shield']) {
       expect(html.match(new RegExp(`<td aria-label="Player rune, ${label}"[^]*?<\\/td>`))?.[0]).toContain('combat-fire-flare');
     }
-    expect(html.match(/<td aria-label="Player rune, Sprout[^]*?<\/td>/)?.[0]).not.toContain('combat-fire-flare');
+    expect(html.match(/<td aria-label="Player rune, Scorch[^]*?<\/td>/)?.[0]).not.toContain('combat-fire-flare');
+    expect(motion?.turnPlayback?.frames.find(({ delay }) => delay === RUNE_TRAVEL_MS)?.board[0].map((cell) => cell?.power))
+      .toEqual([6, 4, 3, undefined]);
+  });
+
+  it.each([
+    { card: 'pyre', discipline: 'fire', squares: [0, 2], stat: 'power', beforeValue: 1, afterValue: 3 },
+    { card: 'frost-nova', discipline: 'frost', squares: [0, 3], stat: 'shield', beforeValue: 0, afterValue: 2 },
+  ] as const)('sends $discipline bolts from each contributor into $card before its stat changes', ({ card, discipline, squares, stat, beforeValue, afterValue }) => {
+    const opening = createSharedMatch({
+      player: { roster: createStarterRoster('Apprentice', 75), draftedDisciplines: ['fire', 'frost', 'life'] },
+      opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: ['lightning', 'wind', 'void'] },
+    }, STARTER_COMBAT_CATALOG, () => 0.99, { openingHandSize: 15, handLimit: 15, firstTurnFocus: 12 });
+    const sprout = playStarterRune(opening, 'player', 'sprout', { row: 0, column: 0 });
+    const firebolt = playStarterRune(sprout, 'player', 'cinder', { row: 0, column: 2 });
+    const before = playStarterRune(firebolt, 'player', 'rimeguard', { row: 0, column: 3 });
+    const to = { row: 0, column: 1 };
+    const after = playStarterRune(before, 'player', card, to);
+    const motion = getCombatBoardMotion(before, after, () => ({ left: 10, top: 20, width: 40, height: 40 }))!;
+
+    expect(motion.targetProjectiles).toMatchObject(squares.map((column) => ({
+      from: { row: 0, column }, to, discipline, delay: RUNE_TRAVEL_MS,
+    })));
+    expect(motion.castPlayback?.frames.map(({ board, delay }) => [delay, board[0][1]?.[stat]]))
+      .toEqual([[0, beforeValue], [2 * RUNE_TRAVEL_MS, afterValue]]);
   });
 
   it('flares on Burn when its end-turn self-damage ends the match before the attack', () => {
@@ -391,22 +437,26 @@ describe('Adventure route', () => {
     const before = playStarterRune(firebolt, seat, 'scorch', { row: 0, column: 0 });
     const after = applyMatchCommand(before, { type: 'end-turn', seat }, catalog, () => 0);
     const motion = getCombatBoardMotion(before, after)!;
-    const step = END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS;
+    const boltStep = RUNE_TRAVEL_MS + END_TURN_EFFECT_PAUSE_MS;
+    const chargeStep = END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS;
+    const armorStart = boltStep + chargeStep;
+    const attackStart = armorStart + boltStep;
     const frames = motion.turnPlayback!.frames;
 
     expect(motion.runePulses.map(({ cardId, delay }) => [cardId, delay])).toEqual([
-      [before.board[0][0]?.cardId, 0], [before.board[0][2]?.cardId, step], [before.board[1][0]?.cardId, 2 * step],
+      [before.board[0][0]?.cardId, 0], [before.board[0][2]?.cardId, boltStep], [before.board[1][0]?.cardId, armorStart],
     ]);
     expect(frames.map(({ board, sides, delay, attacking }) => ({ delay, attacking,
       firebolt: board[1][1]?.power, charge: board[0][2]?.power, shield: board[1][1]?.shield, health: sides[defender].health,
     }))).toEqual([
-      { delay: 0, attacking: false, firebolt: 6, charge: 2, shield: 0, health: 75 },
-      { delay: step, attacking: false, firebolt: 6, charge: 3, shield: 0, health: 75 },
-      { delay: 2 * step, attacking: false, firebolt: 6, charge: 3, shield: 1, health: 75 },
-      { delay: 3 * step, attacking: true, firebolt: 6, charge: 3, shield: 1, health: after.sides[defender].health },
+      { delay: 0, attacking: false, firebolt: 5, charge: 2, shield: 0, health: 75 },
+      { delay: RUNE_TRAVEL_MS, attacking: false, firebolt: 6, charge: 2, shield: 0, health: 75 },
+      { delay: boltStep, attacking: false, firebolt: 6, charge: 3, shield: 0, health: 75 },
+      { delay: armorStart + RUNE_TRAVEL_MS, attacking: false, firebolt: 6, charge: 3, shield: 1, health: 75 },
+      { delay: attackStart, attacking: true, firebolt: 6, charge: 3, shield: 1, health: after.sides[defender].health },
     ]);
-    expect(motion.attack?.power.delay).toBe(3 * step);
-    expect(motion.turnPlayback?.handoffDelay).toBe(3 * step + motion.attack!.power.duration);
+    expect(motion.attack?.power.delay).toBe(attackStart);
+    expect(motion.turnPlayback?.handoffDelay).toBe(attackStart + motion.attack!.power.duration);
     const activeLabel = seat === 'player' ? 'Player' : 'Opponent';
     const defendingLabel = seat === 'player' ? 'Opponent' : 'Player';
     expect(renderCombat(before)).toContain(`aria-label="${activeLabel}" aria-current="true"`);
@@ -426,10 +476,12 @@ describe('Adventure route', () => {
     const before = playStarterRune(darkness, 'player', 'ice-block', { row: 1, column: 0 });
     const after = applyMatchCommand(before, { type: 'end-turn', seat: 'player' }, catalog, () => 0);
     const motion = getCombatBoardMotion(before, after)!;
-    const nextEffect = RUNE_TRAVEL_MS + RUNE_RETURN_MS + END_TURN_EFFECT_PAUSE_MS;
+    const nextEffect = 2 * RUNE_TRAVEL_MS + RUNE_RETURN_MS + END_TURN_EFFECT_PAUSE_MS;
 
-    expect(motion.targetProjectiles).toMatchObject([{ delay: 0 }]);
-    expect(motion.returns).toMatchObject([{ delay: RUNE_TRAVEL_MS, cardId: before.board[0][0]?.cardId }]);
+    expect(motion.targetProjectiles).toMatchObject([
+      { discipline: 'void', delay: 0 }, { discipline: 'wind', delay: RUNE_TRAVEL_MS },
+    ]);
+    expect(motion.returns).toMatchObject([{ delay: 2 * RUNE_TRAVEL_MS, cardId: before.board[0][0]?.cardId }]);
     expect(motion.runePulses).toContainEqual(expect.objectContaining({ cardId: before.board[1][0]?.cardId, delay: nextEffect }));
     expect(motion.attack?.power.delay).toBe(nextEffect + END_TURN_FLASH_MS + END_TURN_EFFECT_PAUSE_MS);
   });
@@ -499,7 +551,8 @@ describe('Adventure route', () => {
       player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: seat === 'player' ? lifeDisciplines : otherDisciplines },
       opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: seat === 'opponent' ? lifeDisciplines : otherDisciplines },
     }, catalog, () => 0.99, { firstSeat: seat, openingHandSize: 15, handLimit: 15, firstTurnFocus: 9 });
-    const before = playStarterRune(opening, seat, 'regrowth', { row: 0, column: 0 });
+    const armed = playStarterRune(opening, seat, 'regrowth', { row: 0, column: 0 });
+    const before = { ...armed, sides: { player: { ...armed.sides.player, health: 60 }, opponent: { ...armed.sides.opponent, health: 60 } } };
     const landed = playStarterRune(before, seat, 'healing-rain', { row: 0, column: 1 });
     const bounds = { left: 30, top: 50, width: 70, height: 100 };
     const getHandBounds = vi.fn(() => bounds);
@@ -517,11 +570,21 @@ describe('Adventure route', () => {
       .toContain('class="combat-rune-mist" data-discipline="life"');
     expect(html.match(/<td aria-label="(?:Player|Opponent) rune, Regrowth[^]*?<\/td>/)?.[0])
       .toContain('class="combat-rune-artwork__pulse" data-tone="life"');
-    expect(html).toContain('data-projectile="life"');
+    expect(playMotion?.lifeArcs).toMatchObject([
+      { from: { bounds }, to: { row: 0, column: 1 }, delay: 0 },
+      { from: { position: { row: 0, column: 0 } }, to: { seat }, delay: LIFE_REACH_MS },
+    ]);
+    expect(playMotion?.landingDelay).toBe(LIFE_REACH_MS);
+    expect(playMotion?.castPlayback?.frames.map(({ sides, delay }) => [delay, sides[seat].health]))
+      .toEqual([[0, 60], [2 * LIFE_REACH_MS, 62]]);
+    expect(html).toContain('class="combat-life-arc"');
 
     const after = applyMatchCommand(landed, { type: 'end-turn', seat }, catalog, () => 0);
     const turnMotion = getCombatBoardMotion(landed, after);
     expect(turnMotion?.runePulses).toMatchObject([{ cardId: rain, tone: 'life', delay: 0 }]);
+    expect(turnMotion?.lifeArcs).toMatchObject([seat, seat === 'player' ? 'opponent' : 'player'].map((recipient) => ({
+      from: { position: { row: 0, column: 1 } }, to: { seat: recipient }, delay: 0,
+    })));
     expect(renderCombat(after, turnMotion).match(/<td aria-label="(?:Player|Opponent) rune, Healing Rain[^]*?<\/td>/)?.[0])
       .toContain('class="combat-rune-artwork__pulse" data-tone="life"');
     expect(renderCombat(after)).not.toContain('combat-rune-artwork__pulse');

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useClickSound } from '../../../hooks/useClickSound';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import type { CharacterRoster, CombatCatalog } from '../../../types/sharedCombat';
 import type { DisciplineDraft } from '../../../utils/disciplineDraft';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import { getDraftOptions } from '../../../utils/disciplineDraft';
 import { disciplineName } from '../../../utils/draftDescriptions';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
+import { DEFAULT_MATCH_RULES } from '../../../utils/sharedCombatQueries';
 import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
@@ -85,55 +86,68 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
   }
 
   return (
-    <main className="combat-screen discipline-draft" aria-label="Discipline Draft">
-      <header className="combat-toolbar">{actions}<CombatRequestNotice request={request} /></header>
+    <main className="combat-screen discipline-draft" aria-label="Discipline Draft" style={{
+      '--board-columns': DEFAULT_MATCH_RULES.columns, '--board-rows': DEFAULT_MATCH_RULES.rows,
+    } as CSSProperties}>
+      <header className="combat-toolbar">{actions}</header>
 
-      <div className="discipline-draft__field">
-        <CombatantPanel label="Player" name={roster.name}>
-          <DraftPicks picks={draft.picked.player} quota={draft.rules.quotas.player} />
-        </CombatantPanel>
-        <div ref={choicesRef} className="discipline-draft__choices" role="group" aria-label="Disciplines">
-          {draft.pools.player.map((disciplineId, index) => {
-            const enabled = legal.includes(disciplineId);
-            const owner = draft.picked.player.includes(disciplineId) ? 'player'
-              : draft.picked.opponent.includes(disciplineId) ? 'opponent' : undefined;
-            const name = disciplineName(disciplineId);
-            const status = draft.forced.player.includes(disciplineId) ? 'Your forced pick'
-              : owner === 'player' ? 'Your pick'
-              : draft.forced.opponent.includes(disciplineId) ? `Reserved for ${monster.name}`
-              : owner === 'opponent' ? `${monster.name}’s pick`
-              : draft.blocked.player.includes(disciplineId) ? 'Blocked by encounter'
-              : enabled ? null : draft.activeSeat === 'player' ? 'Would leave no legal draft'
-              : draft.activeSeat === null ? 'Draft complete' : `${monster.name}’s turn`;
-            return (
-              <div key={disciplineId} onMouseEnter={() => setHoveredDiscipline(disciplineId)}
-                onMouseLeave={() => setHoveredDiscipline(null)}>
-                <button type="button" disabled={!enabled}
-                  className="discipline-draft__choice combat-metal-frame" data-owner={owner}
-                  aria-label={status ? `${name} · ${status}` : name}
-                  onFocus={(event) => {
-                    if (event.currentTarget.matches(':focus-visible')) setFocusedDiscipline(disciplineId);
-                  }}
-                  onBlur={() => setFocusedDiscipline(null)}
-                  onKeyDown={(event) => moveFocus(event, index)}
-                  onClick={() => {
-                    playClick();
-                    advanceFocus.current = true;
-                    onPick(disciplineId);
-                  }}>
-                  <span className="discipline-draft__art combat-slate-socket">
-                    <DisciplineArtwork discipline={disciplineId} />
-                  </span>
-                  <span className="discipline-draft__name">{name}</span>
-                  {status && !owner && <span className="discipline-draft__status">{status}</span>}
-                </button>
-              </div>
-            );
-          })}
+      <div className="combat-field">
+        <div className="combat-sidebar combat-player">
+          <CombatantPanel label="Player" name={roster.name}>
+            <DraftPicks picks={draft.picked.player} quota={draft.rules.quotas.player} />
+          </CombatantPanel>
+          {locked && <div className="combat-messages"><CombatRequestNotice request={request} /></div>}
         </div>
-        <CombatantPanel label="Opponent" name={monster.name} monster={monster}>
-          <DraftPicks picks={draft.picked.opponent} quota={draft.rules.quotas.opponent} />
-        </CombatantPanel>
+        <div className="discipline-draft__stage">
+          <div ref={choicesRef} className="discipline-draft__choices" role="group" aria-label="Disciplines">
+            {draft.pools.player.map((disciplineId, index) => {
+              const enabled = legal.includes(disciplineId);
+              const owner = draft.picked.player.includes(disciplineId) ? 'player'
+                : draft.picked.opponent.includes(disciplineId) ? 'opponent' : undefined;
+              const name = disciplineName(disciplineId);
+              const status = draft.forced.player.includes(disciplineId) ? 'Your forced pick'
+                : owner === 'player' ? 'Your pick'
+                : draft.forced.opponent.includes(disciplineId) ? `Reserved for ${monster.name}`
+                : owner === 'opponent' ? `${monster.name}’s pick`
+                : draft.blocked.player.includes(disciplineId) ? 'Blocked by encounter'
+                : enabled ? null : draft.activeSeat === 'player' ? 'Would leave no legal draft'
+                : draft.activeSeat === null ? 'Draft complete' : `${monster.name}’s turn`;
+              return (
+                <div key={disciplineId} onMouseEnter={() => setHoveredDiscipline(disciplineId)}
+                  onMouseLeave={() => setHoveredDiscipline(null)}>
+                  <button type="button" disabled={!enabled}
+                    className="discipline-draft__choice combat-metal-frame" data-owner={owner}
+                    aria-label={status ? `${name} · ${status}` : name}
+                    onFocus={(event) => {
+                      if (event.currentTarget.matches(':focus-visible')) setFocusedDiscipline(disciplineId);
+                    }}
+                    onBlur={() => setFocusedDiscipline(null)}
+                    onKeyDown={(event) => moveFocus(event, index)}
+                    onClick={() => {
+                      playClick();
+                      advanceFocus.current = true;
+                      onPick(disciplineId);
+                    }}>
+                    <span className="discipline-draft__art combat-slate-socket">
+                      <DisciplineArtwork discipline={disciplineId} />
+                    </span>
+                    <span className="discipline-draft__name">{name}</span>
+                    {status && !owner && <span className="discipline-draft__status">{status}</span>}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {draft.activeSeat === null && (
+            <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
+              aria-disabled={locked || undefined} onClick={() => { if (!locked) { playClick(); onStart(); } }}>Start</button>
+          )}
+        </div>
+        <div className="combat-sidebar combat-opponent">
+          <CombatantPanel label="Opponent" name={monster.name} monster={monster}>
+            <DraftPicks picks={draft.picked.opponent} quota={draft.rules.quotas.opponent} />
+          </CombatantPanel>
+        </div>
       </div>
 
       <p role="status" className="sr-only">
@@ -143,10 +157,6 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
       <footer className="combat-footer">
         <CombatHand label={preview ? `${disciplineName(preview.disciplineId)} runes` : 'Discipline preview'}
           cards={preview?.cards.map(({ id, definitionId }) => ({ id, card: cardDefinitions[definitionId] })) ?? []} />
-        {draft.activeSeat === null && (
-          <button ref={startRef} type="button" className="combat-button combat-button--primary discipline-draft__start"
-            aria-disabled={locked || undefined} onClick={() => { if (!locked) { playClick(); onStart(); } }}>Start</button>
-        )}
       </footer>
     </main>
   );

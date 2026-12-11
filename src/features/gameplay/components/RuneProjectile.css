@@ -45,24 +45,14 @@
 }
 
 .combat-fireball[data-discipline='void'] {
-  background: radial-gradient(ellipse at 64% 44%, #776986 5%, #302438 22%, #100b16 48%, #09070daF 64%, transparent 73%);
+  background: radial-gradient(ellipse at 64% 44%, #24132e 12%, #170f21 32%, #593776 51%, #191022c2 64%, transparent 73%);
 }
 .combat-fireball[data-discipline='void']::before {
-  background: radial-gradient(circle, #5e496eb0 20%, #1c142670 48%, transparent 70%);
+  background: radial-gradient(circle, #b57ae08c 20%, #7d53a294 48%, transparent 70%);
 }
 .combat-fireball[data-discipline='void']::after {
   background: radial-gradient(ellipse at 89% 46%, #796588af 4%, #271e32c0 26%, transparent 61%),
     radial-gradient(ellipse at 75% 52%, #24192fbb 12%, #100b1663 35%, transparent 73%);
-}
-.combat-fireball[data-discipline='life'] {
-  background: radial-gradient(ellipse at 64% 44%, #f1ffe0 5%, #c8ff97 22%, #69d84d 48%, #258f39af 64%, transparent 73%);
-}
-.combat-fireball[data-discipline='life']::before {
-  background: radial-gradient(circle, #8bea75b0 20%, #3bb95570 48%, transparent 70%);
-}
-.combat-fireball[data-discipline='life']::after {
-  background: radial-gradient(ellipse at 89% 46%, #d5ffa4af 4%, #77db5ac0 26%, transparent 61%),
-    radial-gradient(ellipse at 75% 52%, #52be60bb 12%, #24894463 35%, transparent 73%);
 }
 
 .combat-icicle {
@@ -106,7 +96,7 @@
     radial-gradient(ellipse at 37% 68%, #e1f2ecd0 4%, #aabeb9a0 38%, transparent 71%),
     radial-gradient(ellipse at 39% 31%, #ddebe796 12%, transparent 65%);
   transform: skewY(-12deg);
-  animation: wind-projectile-impact 110ms ease-out var(--projectile-travel) forwards;
+  animation: wind-projectile-impact 110ms ease-out calc(var(--projectile-delay) + var(--projectile-travel)) forwards;
   content: '';
 }
 
@@ -121,7 +111,7 @@
   background: radial-gradient(ellipse at 79% 52%, #e3eae5d6, #bbd0c875 46%, transparent 82%);
   mask-image: linear-gradient(to right, transparent, #000 55%);
   transform-origin: right center;
-  animation: wind-projectile-trail calc(var(--projectile-duration) - var(--trail-delay)) ease-out var(--trail-delay) both;
+  animation: wind-projectile-trail calc(var(--projectile-duration) - var(--trail-delay)) ease-out calc(var(--projectile-delay) + var(--trail-delay)) both;
 }
 
 .combat-wind-projectile > span:nth-child(2) {

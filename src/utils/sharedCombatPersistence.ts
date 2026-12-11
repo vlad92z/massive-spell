@@ -38,9 +38,9 @@ export function isSavedDraft(draft: unknown): draft is DisciplineDraft {
 function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number, columns: number): boolean {
   if (!isRecord(event) || typeof event.id !== 'string' || typeof event.type !== 'string') return false;
   const card = (id: unknown) => typeof id === 'string' && Object.hasOwn(cards, id);
-  const { position } = event;
-  const onBoard = isRecord(position) && isInteger(position.row) && position.row < rows
+  const isBoardPosition = (position: unknown) => isRecord(position) && isInteger(position.row) && position.row < rows
     && isInteger(position.column) && position.column < columns;
+  const onBoard = isBoardPosition(event.position);
   switch (event.type) {
     case 'card-played':
       return card(event.cardId) && onBoard;
@@ -58,6 +58,7 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
       return card(event.cardId) && onBoard && (event.shield === undefined || isInteger(event.shield)) && (event.sourceId === undefined || card(event.sourceId));
     case 'effect-triggered':
       return card(event.cardId) && onBoard
+        && (event.contributors === undefined || (Array.isArray(event.contributors) && event.contributors.every(isBoardPosition)))
         && ['cast', 'start-turn', 'end-turn', 'overload', 'discard', 'shielded-play', 'shield-gained', 'life-destroyed', 'friendly-play'].includes(String(event.trigger));
     case 'card-returned':
       return card(event.cardId) && onBoard && isSeat(event.owner);

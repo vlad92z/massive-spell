@@ -33,9 +33,9 @@
 }
 
 .combat-hand[data-face-down] {
-  --hand-card-height: min(calc(min(3.25rem, 24cqi) * 1.68), var(--opponent-hand-max-height, 100dvh));
+  --hand-card-height: min(24cqi * 1.68, var(--opponent-hand-max-height));
   --hand-card-overlap: calc(var(--hand-card-width) * 0.45);
-  min-height: calc(var(--hand-card-height) + 0.8rem);
+  min-height: calc(var(--hand-card-height) + var(--opponent-hand-padding));
   padding: 0.5rem 0.22rem 0.3rem;
 }
 

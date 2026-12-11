@@ -180,7 +180,7 @@ export type CombatLogEvent = (
   | { type: 'shield-absorbed'; defender: MatchSeat; amount: number; shieldLeft: number }
   | { type: 'shield-absorbed'; cardId: string; position: BoardPosition; amount: number; shieldLeft: number }
   | ({ type: 'card-removed'; sourceId?: string; shield?: number } & Omit<RemovedCard, 'shield'>)
-  | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger | 'shield-gained' }
+  | { type: 'effect-triggered'; cardId: string; position: BoardPosition; trigger: 'cast' | PassiveTrigger | 'shield-gained'; contributors?: readonly BoardPosition[] }
   | { type: 'power-changed'; cardId: string; amount: number; power: number }
   | { type: 'focus-changed'; seat: MatchSeat; amount: number; focus: number }
   | { type: 'shield-granted'; seat: MatchSeat; amount: number; shield: number }
