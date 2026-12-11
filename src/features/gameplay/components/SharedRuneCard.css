@@ -189,9 +189,19 @@ button.shared-rune-card:focus-visible {
   box-shadow: inset 0 0 0 1px #c7bca580, inset 0 0 0 3px #151619, 1px 2px 2px #101014;
 }
 
+.shared-rune-card--back[data-owner='player'] {
+  --card-back-tint: #87bced;
+  --metal: #6483a4;
+}
+
+.shared-rune-card--back[data-owner='opponent'] {
+  --card-back-tint: #df9967;
+  --metal: #a17b63;
+}
+
 .shared-rune-card--back::before {
   top: 50%;
-  background: linear-gradient(135deg, #a89c80, #312d29);
+  background: linear-gradient(135deg, var(--card-back-tint, #a89c80), #312d29);
   content: '';
 }
 

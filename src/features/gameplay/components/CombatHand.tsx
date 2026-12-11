@@ -4,14 +4,14 @@ import { getHandCardRotation } from './Player/handCardLayout';
 import { SharedRuneCard } from './SharedRuneCard';
 import './CombatHand.css';
 
-export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, returnDelays }: {
+export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, arrivals }: {
   label?: string;
   listRef?: Ref<HTMLUListElement>;
   disabled?: boolean;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   onCardPointerDown?: (id: string, event: PointerEvent<HTMLButtonElement>) => void;
-  returnDelays?: ReadonlyMap<string, number>;
+  arrivals?: ReadonlyMap<string, { delay: number; duration: number }>;
 } & (
   | { faceDown: true; cards: readonly { id: string; card?: never }[] }
   | { faceDown?: false; cards: readonly { id: string; card: CombatCardDefinition }[] }
@@ -21,13 +21,12 @@ export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, di
       onDragStart={onCardPointerDown && ((event) => event.preventDefault())}>
       {cards.map(({ id, card }, index) => {
         const isSelected = selectedId === id;
-        const returnDelay = returnDelays?.get(id);
+        const arrival = arrivals?.get(id);
         return (
-          <li key={id} data-selected={isSelected || undefined}
-            data-rune-return={returnDelay === undefined ? undefined : 'in'}
+          <li key={id} data-selected={isSelected || undefined} data-rune-arrival={arrival ? '' : undefined}
             style={{ transform: `rotate(${getHandCardRotation(cards.length, index)}deg)`,
-              animationDelay: returnDelay === undefined ? undefined : `${returnDelay}ms` }}>
-            {faceDown ? <div className="shared-rune-card shared-rune-card--hand shared-rune-card--back" />
+              animationDelay: arrival && `${arrival.delay}ms`, animationDuration: arrival && `${arrival.duration}ms` }}>
+            {faceDown ? <div className="shared-rune-card shared-rune-card--hand shared-rune-card--back" data-owner="opponent" />
               : card && <SharedRuneCard card={card} size="hand" disabled={disabled} isSelected={isSelected}
                 onClick={onSelect && (() => onSelect(id))}
                 onPointerDown={onCardPointerDown && ((event) => onCardPointerDown(id, event))} />}

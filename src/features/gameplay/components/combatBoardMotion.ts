@@ -1,6 +1,7 @@
 import type { BoardPosition, CombatCatalog, MatchSeat, SharedMatch } from '../../../types/sharedCombat';
 import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { getCastPlayback, getTurnPlayback } from './combatTurnPlayback';
+import { getHandCardRotation } from './Player/handCardLayout';
 
 export const RUNE_FADE_MS = 300;
 export const RUNE_TRAVEL_MS = 400;
@@ -8,6 +9,7 @@ export const RUNE_MIST_MS = 520;
 export const FIRE_FLARE_MS = 540;
 export const FROST_PULSE_MS = 600;
 export const RUNE_RETURN_MS = 560;
+export const PILE_TRANSFER_MS = 380;
 export const LIGHTNING_REACH_MS = 120;
 export const LIGHTNING_ARC_MS = 280;
 export const LIFE_REACH_MS = 180;
@@ -17,6 +19,8 @@ export const END_TURN_EFFECT_PAUSE_MS = 100;
 const RUNE_PULSE_MS = { frost: FROST_PULSE_MS, lightning: 480, life: 520, owner: END_TURN_FLASH_MS };
 const MIST_PLACEMENT_DELAY_MS = 140;
 const ATTACK_DAMAGE_MS = 800;
+const CARD_DEAL_STAGGER_MS = 65;
+const seats = ['player', 'opponent'] as const;
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 
 export interface CounterMotion {
@@ -48,8 +52,56 @@ interface TargetProjectileMotion {
 
 type CombatEvents = SharedMatch['combatLog'][number]['events'];
 type PlayEvent = Extract<CombatEvents[number], { type: 'card-played' }>;
-type ReturnEvent = Extract<CombatEvents[number], { type: 'card-returned' }>;
 type EffectDelay = (eventIndex: number) => number;
+
+interface PileTransfer {
+  id: string;
+  seat: MatchSeat;
+  cardId?: string;
+  from: { zone: 'draw' } | { zone: 'hand'; bounds: HandCardBounds; rotation: number };
+  to: 'hand' | 'discard';
+  delay: number;
+}
+
+function getPileTransfers(
+  before: SharedMatch | null, after: SharedMatch, events: CombatEvents, effectDelay: EffectDelay, getHandBounds?: GetHandCardBounds,
+): PileTransfer[] {
+  if (!before) return seats.flatMap((seat) => after.sides[seat].hand.map((cardId, index) => ({
+    id: cardId, seat, cardId, from: { zone: 'draw' }, to: 'hand', delay: index * CARD_DEAL_STAGGER_MS,
+  })));
+
+  // Draw and discard log entries carry counts. Resolve their visual destinations from the card zones.
+  const boardTransfers = new Set(events.flatMap((event) =>
+    event.type === 'card-played' || event.type === 'card-returned' ? [event.cardId] : []));
+  const transfers: PileTransfer[] = [];
+  for (const seat of seats) {
+    const { hand } = before.sides[seat];
+    const drawn = after.sides[seat].hand.filter((id) => !hand.includes(id) && !boardTransfers.has(id));
+    const discarded = after.sides[seat].discardPile.filter((id) => hand.includes(id) && !boardTransfers.has(id));
+    events.forEach((event, index) => {
+      if (event.type === 'cards-drawn' && event.seat === seat) {
+        const delay = effectDelay(index);
+        drawn.splice(0, event.amount - event.overflow).forEach((cardId, offset) => transfers.push({
+          id: cardId, seat, cardId, from: { zone: 'draw' }, to: 'hand', delay: delay + offset * CARD_DEAL_STAGGER_MS,
+        }));
+        for (let overflow = 0; overflow < event.overflow; overflow++) {
+          transfers.push({ id: `${event.id}:${overflow}`, seat, from: { zone: 'draw' }, to: 'discard',
+            delay: delay + (event.amount - event.overflow + overflow) * CARD_DEAL_STAGGER_MS });
+        }
+      }
+      if (event.type === 'cards-discarded' && event.seat === seat) {
+        discarded.splice(0, event.amount).forEach((cardId, offset) => {
+          const handIndex = hand.indexOf(cardId);
+          const bounds = getHandBounds?.(seat, handIndex, 'card');
+          if (bounds) transfers.push({ id: cardId, seat, cardId, to: 'discard',
+            from: { zone: 'hand', bounds, rotation: getHandCardRotation(hand.length, handIndex) },
+            delay: effectDelay(index) + offset * CARD_DEAL_STAGGER_MS });
+        });
+      }
+    });
+  }
+  return transfers;
+}
 
 function getCardDefinition(match: SharedMatch, cardId?: string) {
   const card = cardId === undefined ? undefined : match.cards[cardId];
@@ -58,10 +110,6 @@ function getCardDefinition(match: SharedMatch, cardId?: string) {
 
 function isProjectileDiscipline(discipline: string | undefined): discipline is ProjectileDiscipline {
   return discipline === 'fire' || discipline === 'frost' || discipline === 'wind' || discipline === 'void';
-}
-
-function returnMotionDuration({ destination }: ReturnEvent) {
-  return destination === 'hand' ? RUNE_RETURN_MS : RUNE_FADE_MS;
 }
 
 function getAttackMotion(before: SharedMatch, events: CombatEvents) {
@@ -182,7 +230,8 @@ function getRuneReturns(before: SharedMatch, after: SharedMatch, events: CombatE
   });
 }
 
-export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, getHandBounds?: GetHandCardBounds) {
+export function getCombatBoardMotion(previous: SharedMatch | null, after: SharedMatch, getHandBounds?: GetHandCardBounds) {
+  const before = previous ?? after;
   const entries = after.combatLog.slice(before.combatLog.length);
   const events = entries.flatMap(({ events }) => events);
   const endTurn = entries[0]?.action === 'end-turn' ? entries[0] : undefined;
@@ -290,7 +339,7 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
 
     eventDelays.set(event.id, delay);
     if (duringEndTurn && (delay > effectStart || event.type === 'card-returned')) {
-      const finish = event.type === 'card-returned' ? delay + returnMotionDuration(event) : delay;
+      const finish = event.type === 'card-returned' ? delay + RUNE_RETURN_MS : delay;
       nextEffectStart = Math.max(nextEffectStart, finish + END_TURN_EFFECT_PAUSE_MS);
     }
     if (event.type !== 'card-removed') return [];
@@ -298,22 +347,14 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     return [{ ...event, shield: event.shield ?? 0, delay, smoke }];
   });
 
-  // Only the player's discarded cards are visible. An opponent card puffs when its play reveals it.
-  const discard = events.find((event) => event.type === 'cards-discarded' && event.seat === 'player');
-  if (getHandBounds && discard) {
-    before.sides.player.hand.forEach((cardId, index) => {
-      if (cardId === placed?.cardId || after.sides.player.hand.includes(cardId) || getCardDefinition(after, cardId)?.disciplineId !== 'void') return;
-      const bounds = getHandBounds('player', index, 'card');
-      if (bounds) handMist.push({ cardId, bounds, discipline: 'void', delay: endTurn ? eventDelays.get(discard.id) ?? 0 : 0 });
-    });
-  }
+  const pileTransfers = getPileTransfers(previous, after, events, effectDelay, getHandBounds);
   const fireFlares = getFireFlares(after, events, effectDelay, eventsById, positions);
   const runePulses = getRunePulses(after, events, placed, effectDelay, contributorImpacts);
   const returns = getRuneReturns(before, after, events, effectDelay);
   const handoffDelay = turnHandoff();
   const turnPlayback = endTurn && handoffDelay > 0
     ? getTurnPlayback(before, endTurn.events, eventDelays, handoffDelay, positions) : null;
-  if (!placed && !removed.length && !attack && !handMist.length && !fireFlares.length && !runePulses.length && !returns.length
+  if (!placed && !removed.length && !attack && !pileTransfers.length && !fireFlares.length && !runePulses.length && !returns.length
     && !targetProjectiles.length && !lifeArcs.length && !lightningArcs.length && !turnPlayback) return null;
 
   const duration = Math.max(
@@ -323,13 +364,14 @@ export function getCombatBoardMotion(before: SharedMatch, after: SharedMatch, ge
     ...removed.map(({ delay, smoke }) => delay + (smoke ? RUNE_MIST_MS : RUNE_FADE_MS)),
     ...fireFlares.map(({ delay, duration }) => delay + duration),
     ...runePulses.map(({ delay, duration }) => delay + duration),
-    ...returns.map((rune) => rune.delay + returnMotionDuration(rune)),
+    ...returns.map(({ delay }) => delay + RUNE_RETURN_MS),
+    ...pileTransfers.map(({ delay }) => delay + PILE_TRANSFER_MS),
     ...targetProjectiles.map(({ delay, discipline }) => delay + RUNE_TRAVEL_MS + (discipline === 'wind' ? RUNE_FADE_MS : 110)),
     ...lightningArcs.map(({ delay }) => delay + LIGHTNING_ARC_MS),
     ...lifeArcs.map(({ delay }) => delay + LIFE_ARC_MS),
   );
   const castPlayback = placed ? getCastPlayback(after, events, eventDelays, landingDelay, positions, duration) : null;
-  return { placed, removed, origin, landingDelay, placementMist, placementArc, handMist, projectile, fireFlares, runePulses, returns,
+  return { placed, removed, origin, landingDelay, placementMist, placementArc, handMist, projectile, fireFlares, runePulses, returns, pileTransfers,
     lightningArcs, lifeArcs, targetProjectiles, attack, duration, turnPlayback, castPlayback, eventDelays };
 }
 

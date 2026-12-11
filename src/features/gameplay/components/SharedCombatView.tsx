@@ -10,20 +10,23 @@ import { useRuneSound } from '../../../hooks/useRuneSound';
 import fireTriggerSound from '../../../assets/sounds/trigger_fire.mp3';
 import type { CombatRequestState } from '../hooks/useGameSession';
 import { CombatantPanel } from './CombatantPanel';
+import { CombatCardFlight } from './CombatCardFlight';
 import { CombatHand } from './CombatHand';
 import { CombatLogControl } from './CombatLog';
+import { CombatPiles } from './CombatPiles';
+import type { CombatPile } from './CombatPiles';
 import { CombatRequestNotice } from './CombatRequestNotice';
 import { CombatStatBadge } from './CombatStatBadge';
 import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { EndTurnControl } from './EndTurnControl';
 import { FireFlare } from './FireFlare';
-import { ReturningRune } from './ReturningRune';
+import { getHandCardRotation } from './Player/handCardLayout';
 import { RuneArc } from './RuneArc';
 import { RuneMist } from './RuneMist';
 import { RuneTargetMessage } from './RuneTargetMessage';
 import { RuneProjectile } from './RuneProjectile';
 import { SharedRuneCard } from './SharedRuneCard';
-import { RUNE_FADE_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds, type ProjectileDiscipline, type RunePulse } from './combatBoardMotion';
+import { PILE_TRANSFER_MS, RUNE_FADE_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, type GetHandCardBounds, type HandCardBounds, type ProjectileDiscipline, type RunePulse } from './combatBoardMotion';
 import type { CombatPlayback } from './combatTurnPlayback';
 import './CombatScene.css';
 import './SharedCombatView.css';
@@ -148,6 +151,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const [hoveredPosition, setHoveredPosition] = useState<BoardPosition | null>(null);
   const [focusedPosition, setFocusedPosition] = useState<BoardPosition | null>(null);
   const combatRef = useRef<HTMLElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
   const boardRef = useRef<HTMLTableElement>(null);
   const handRef = useRef<HTMLUListElement>(null);
   const opponentHandRef = useRef<HTMLUListElement>(null);
@@ -155,6 +159,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const drawRef = useRef<HTMLButtonElement>(null);
   const previewId = useId();
   const turnControlRef = useRef<HTMLDivElement>(null);
+  const needsInitialFocus = useRef(true);
   const restoreTurnFocus = useRef(match.activeSeat === 'opponent');
   const restoreDrawFocus = useRef(false);
   const playedLogEntries = useRef(match.combatLog.length);
@@ -202,10 +207,16 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
   const {
     attack, placed, origin, landingDelay = 0, placementMist, placementArc, handMist,
-    projectile, fireFlares, runePulses, returns, lightningArcs, lifeArcs, targetProjectiles,
+    projectile, fireFlares, runePulses, returns, lightningArcs, lifeArcs, targetProjectiles, pileTransfers,
   } = boardMotion ?? {};
   const placedRune = placed ? match.cards[placed.cardId] : undefined;
-  const returnDelays = new Map(returns?.filter(({ destination }) => destination === 'hand').map(({ cardId, delay }) => [cardId, delay]));
+  const arrivals = new Map<string, { delay: number; duration: number }>();
+  returns?.forEach(({ cardId, delay, destination }) => {
+    if (destination === 'hand') arrivals.set(cardId, { delay, duration: RUNE_RETURN_MS });
+  });
+  pileTransfers?.forEach(({ cardId, delay, to }) => {
+    if (to === 'hand' && cardId) arrivals.set(cardId, { delay, duration: PILE_TRANSFER_MS });
+  });
   const pulsesFor = (cardId: string) => runePulses?.filter((pulse) => pulse.cardId === cardId);
   const getSocket = useCallback(({ row, column }: BoardPosition) =>
     boardRef.current?.rows[row]?.cells[column]?.querySelector('.combat-board__socket'), []);
@@ -213,6 +224,16 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     combatRef.current?.querySelector(`[data-side="${seat}"] [data-stat="health"]`), []);
   const getHandCard = useCallback((seat: MatchSeat, index: number) =>
     (seat === 'player' ? handRef.current : opponentHandRef.current)?.children[index]?.querySelector<HTMLElement>('.shared-rune-card'), []);
+  const getPileFrame = (seat: MatchSeat, pile: CombatPile) => {
+    const card = footerRef.current?.querySelector<HTMLElement>(`[data-seat="${seat}"] [data-pile="${pile}"]`);
+    if (card) return { bounds: card.getBoundingClientRect(), height: card.offsetHeight };
+  };
+  function getHandFrame(seat: MatchSeat, cardId: string) {
+    const hand = seat === 'player' ? playerHand : opponentHand;
+    const index = hand.indexOf(cardId);
+    const card = index < 0 ? undefined : getHandCard(seat, index);
+    if (card) return { bounds: card.getBoundingClientRect(), height: card.offsetHeight, rotation: getHandCardRotation(hand.length, index) };
+  }
 
   useImperativeHandle(handCardBoundsRef, () => (seat, index, part) => {
     const hand = seat === 'player' ? handRef.current : opponentHandRef.current;
@@ -260,12 +281,14 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   }, [boardMotion, canDraw, canEndTurn, locked, match, selectedCardId, pendingTarget, draggingCard]);
 
   useEffect(() => {
+    if (boardMotion || !needsInitialFocus.current) return;
+    needsInitialFocus.current = false;
     if (boardRef.current?.querySelector('button')) return;
     const firstCard = handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
     const drawButton = drawRef.current;
     const endTurn = turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
     (firstCard ?? (drawButton && !drawButton.disabled ? drawButton : endTurn))?.focus({ preventScroll: true });
-  }, []);
+  }, [boardMotion]);
 
   function drawCard() {
     restoreDrawFocus.current = true;
@@ -391,7 +414,6 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     <main ref={combatRef} className="combat-screen combat-screen--match" data-targeting={targeting || undefined} style={{
       '--board-columns': match.rules.columns, '--board-rows': match.rules.rows,
       '--rune-fade-duration': `${RUNE_FADE_MS}ms`,
-      '--rune-return-duration': `${RUNE_RETURN_MS}ms`,
     } as CSSProperties}
       onPointerDownCapture={() => { suppressDragClick.current = false; }}
       onPointerMove={moveCardPointer}
@@ -487,7 +509,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                             owner={rune.owner} animation={animation} pulses={pulsesFor(rune.cardId)} decorative />;
                         })}
                         {returnedHere?.map((rune) => (
-                          <div key={rune.id} className="combat-board__return" data-rune-return={rune.destination === 'hand' ? 'out' : 'discard'}
+                          <div key={rune.id} className="combat-board__return" data-rune-return="out"
                             style={{ animationDelay: `${rune.delay}ms` }}>
                             <BoardRune cell={cell?.cardId === rune.cardId ? cell : rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
                               animation={placed?.cardId === rune.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined}
@@ -533,17 +555,19 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
               </div>
             )}
           </CombatantPanel>
-          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponentHand.map((id) => ({ id }))} returnDelays={returnDelays} />
+          <CombatHand listRef={opponentHandRef} faceDown label="Opponent hand" cards={opponentHand.map((id) => ({ id }))} arrivals={arrivals} />
         </div>
       </div>
-      <footer className="combat-footer">
-        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
+      <footer ref={footerRef} className="combat-footer">
+        <CombatPiles match={match} seat="player" disabled={pendingTarget !== null} />
+        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} arrivals={arrivals}
           cards={playerHand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
           onSelect={(cardId) => {
             playClick();
             setSelection((current) => current?.cardId === cardId ? null : { cardId, source: 'click' });
           }}
           onCardPointerDown={trackCardPointer} />
+        <CombatPiles match={match} seat="opponent" />
       </footer>
       {placedRune && origin && !placementArc && (
         <div ref={flyingArtwork} className="combat-board__flying-artwork" data-projectile={projectile} aria-hidden="true">
@@ -554,13 +578,22 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       {targetProjectiles?.map((motion) => <TargetProjectile key={motion.id} motion={motion} getSocket={getSocket} />)}
       {lightningArcs?.map((arc) => <RuneArc key={arc.id} discipline="lightning" arc={arc} getSocket={getSocket} getHealthCounter={getHealthCounter} />)}
       {lifeArcs?.map((arc) => <RuneArc key={arc.id} discipline="life" arc={arc} getSocket={getSocket} getHealthCounter={getHealthCounter} />)}
-      {returns?.map(({ id, cardId, owner, position, destination, delay }) => {
-        if (destination !== 'hand') return null;
-        const hand = owner === 'player' ? playerHand : opponentHand;
-        const index = hand.indexOf(cardId);
-        return index >= 0 && <ReturningRune key={id} card={cardDefinitions[match.cards[cardId].definitionId]}
-          position={position} owner={owner} index={index} handSize={hand.length} delay={delay} getSocket={getSocket} getHandCard={getHandCard} />;
-      })}
+      {returns?.map(({ id, cardId, owner, position, destination, delay }) => (
+        <CombatCardFlight key={id} card={cardDefinitions[match.cards[cardId].definitionId]} seat={owner} delay={delay} duration={RUNE_RETURN_MS}
+          getRoute={() => {
+            const bounds = getSocket(position)?.getBoundingClientRect();
+            return { from: bounds && { bounds }, to: destination === 'hand' ? getHandFrame(owner, cardId) : getPileFrame(owner, 'discard') };
+          }} />
+      ))}
+      {pileTransfers?.map(({ id, cardId, seat, from, to, delay }) => (
+        <CombatCardFlight key={id} seat={seat} delay={delay} duration={PILE_TRANSFER_MS}
+          card={from.zone === 'hand' && seat === 'player' && cardId ? cardDefinitions[match.cards[cardId].definitionId] : undefined}
+          keepOriginVisible={from.zone === 'hand' && !turnPlayback}
+          getRoute={() => ({
+            from: from.zone === 'draw' ? getPileFrame(seat, 'draw') : from,
+            to: to === 'hand' && cardId ? getHandFrame(seat, cardId) : getPileFrame(seat, 'discard'),
+          })} />
+      ))}
     </main>
   );
 }

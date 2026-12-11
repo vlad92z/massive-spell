@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAdventureView } from '../features/gameplay/components/SharedAdventureView';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { SharedRuneCard } from '../features/gameplay/components/SharedRuneCard';
-import { END_TURN_EFFECT_PAUSE_MS, END_TURN_FLASH_MS, getCombatBoardMotion, LIFE_REACH_MS, LIGHTNING_REACH_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
+import { END_TURN_EFFECT_PAUSE_MS, END_TURN_FLASH_MS, getCombatBoardMotion, LIFE_REACH_MS, LIGHTNING_REACH_MS, PILE_TRANSFER_MS, RUNE_FADE_MS, RUNE_MIST_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion } from '../features/gameplay/components/combatBoardMotion';
 import { createCombatPreviewStore } from '../state/stores/combatPreviewStore';
 import { advanceAdventure, createAdventureSession } from '../utils/adventureSession';
 import { saveSoloState } from '../utils/soloPersistence';
@@ -313,19 +313,18 @@ describe('Adventure route', () => {
     const motion = getCombatBoardMotion(pending, after);
     const discarded = destination === 'discard';
     expect(motion?.targetProjectiles).toMatchObject([{ from: tempest, to: position, discipline: 'wind', delay: 0 }]);
-    expect(motion).toMatchObject({ duration: RUNE_TRAVEL_MS + (discarded ? RUNE_FADE_MS : RUNE_RETURN_MS), returns: [{
+    expect(motion).toMatchObject({ duration: RUNE_TRAVEL_MS + RUNE_RETURN_MS, returns: [{
       ...pending.board[0][0], position, owner, destination: discarded ? 'discard' : 'hand', delay: RUNE_TRAVEL_MS,
     }] });
     const html = renderCombat(after, motion);
     expect(html.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0])
-      .toContain(`data-rune-return="${discarded ? 'discard' : 'out'}" style="animation-delay:${RUNE_TRAVEL_MS}ms"`);
+      .toContain(`data-rune-return="out" style="animation-delay:${RUNE_TRAVEL_MS}ms"`);
     const hand = html.match(new RegExp(`<ul aria-label="${owner === 'player' ? 'Player' : 'Opponent'} hand"[^]*?<\\/ul>`))?.[0];
+    expect(html).toContain('combat-card-flight');
     if (discarded) {
-      expect(html).not.toContain('data-rune-return="in"');
-      expect(html).not.toContain('combat-board__return-flight');
+      expect(html).not.toContain('data-rune-arrival');
     } else {
-      expect(html).toContain('combat-board__return-flight');
-      expect(hand).toMatch(new RegExp(`data-rune-return="in" style="[^"]*animation-delay:${RUNE_TRAVEL_MS}ms"`));
+      expect(hand).toMatch(new RegExp(`data-rune-arrival="" style="[^"]*animation-delay:${RUNE_TRAVEL_MS}ms;animation-duration:${RUNE_RETURN_MS}ms"`));
     }
     if (owner === 'opponent') expect(hand).not.toContain('data-discipline');
   });
@@ -347,9 +346,9 @@ describe('Adventure route', () => {
       returns: [{ cardId: burn, owner: 'opponent', position, power: STARTER_COMBAT_CATALOG.cards.windstorm.power, destination: 'hand', delay }],
     });
     const html = renderCombat(after, motion);
-    expect(html).toContain('combat-board__return-flight');
+    expect(html).toContain('combat-card-flight');
     expect(html).toContain(`data-rune-return="out" style="animation-delay:${delay}ms"`);
-    expect(html).toMatch(new RegExp(`data-rune-return="in" style="[^"]*animation-delay:${delay}ms"`));
+    expect(html).toMatch(new RegExp(`data-rune-arrival="" style="[^"]*animation-delay:${delay}ms;animation-duration:${RUNE_RETURN_MS}ms"`));
   });
 
   it('shoots a Scorch fireball at every adjacent rune and buffs them on impact', () => {
@@ -514,13 +513,14 @@ describe('Adventure route', () => {
     expect(destruction?.targetProjectiles).toMatchObject([{ discipline: 'void', from: { row: 0, column: 1 }, to: victim }]);
     expect(destruction?.removed[0].delay).toBe(RUNE_TRAVEL_MS);
     expect(destruction?.duration).toBeGreaterThanOrEqual(RUNE_TRAVEL_MS + RUNE_MIST_MS);
+    expect(destruction?.pileTransfers).toEqual([]);
     const resolved = renderToStaticMarkup(<SharedCombatView match={after} dispatch={() => null} boardMotion={destruction} />);
     expect(resolved.match(/<td aria-label="Empty square"[^]*?<\/td>/)?.[0]).toContain('class="combat-rune-mist" data-discipline="void"');
     expect(resolved.match(/class="combat-rune-mist"/g)).toHaveLength(1);
     expect(renderCombat(after)).not.toContain('combat-rune-mist');
   });
 
-  it.each(['player', 'opponent'] as const)('uses hand smoke for %s Void plays while keeping hidden discards private', (seat) => {
+  it.each(['player', 'opponent'] as const)('moves a %s discard from its hand to its discard pile', (seat) => {
     const catalog = STARTER_COMBAT_CATALOG;
     const voidDisciplines = ['void', 'fire', 'life'];
     const otherDisciplines = ['lightning', 'frost', 'wind'];
@@ -537,10 +537,45 @@ describe('Adventure route', () => {
       type: 'place-card', seat, cardId: darkMatter, position: { row: 0, column: 0 },
     }, catalog, random);
     expect(after.sides[seat].discardPile).toContain(shadowbolt);
-    const getHandBounds = vi.fn(() => ({ left: 30, top: 50, width: 70, height: 100 }));
+    const bounds = { left: 30, top: 50, width: 70, height: 100 };
+    const getHandBounds = vi.fn(() => bounds);
     const motion = getCombatBoardMotion(before, after, getHandBounds);
-    expect(motion?.handMist.map(({ cardId }) => cardId)).toEqual(seat === 'player' ? [darkMatter, shadowbolt] : [darkMatter]);
+    expect(motion?.handMist.map(({ cardId }) => cardId)).toEqual([darkMatter]);
+    expect(motion?.pileTransfers).toMatchObject([{
+      seat, cardId: shadowbolt, from: { zone: 'hand', bounds }, to: 'discard', delay: RUNE_TRAVEL_MS,
+    }]);
     expect(getHandBounds).toHaveBeenCalledWith(seat, hand.indexOf(darkMatter), 'card');
+    expect(getHandBounds).toHaveBeenCalledWith(seat, hand.indexOf(shadowbolt), 'card');
+    const flight = renderCombat(after, motion).match(/combat-card-flight[\s\S]*/)?.[0];
+    if (seat === 'player') expect(flight).toContain('Shadowbolt');
+    else expect(flight).not.toContain('data-discipline');
+  });
+
+  it.each(['player', 'opponent'] as const)('deals both hands and moves %s paid draws to the hand or discard', (seat) => {
+    const catalog = STARTER_COMBAT_CATALOG;
+    const opening = createSharedMatch({
+      player: { roster: createStarterRoster('Arcane Apprentice', 75), draftedDisciplines: ['fire', 'frost', 'wind'] },
+      opponent: { roster: createStarterRoster('Goblin', 75), draftedDisciplines: ['lightning', 'void', 'life'] },
+    }, catalog, () => 0.99, { firstSeat: seat, openingHandSize: 1, handLimit: 2 });
+    const deal = getCombatBoardMotion(null, opening);
+    expect(deal?.pileTransfers).toMatchObject(['player', 'opponent'].map((owner) => ({
+      seat: owner, from: { zone: 'draw' }, to: 'hand', delay: 0,
+    })));
+    expect(getCombatBoardMotion(opening, opening)).toBeNull();
+
+    const draw = { type: 'draw-card', seat } as const;
+    const after = applyMatchCommand(opening, draw, catalog, () => 0);
+    expect(getCombatBoardMotion(opening, after)).toMatchObject({ duration: PILE_TRANSFER_MS, pileTransfers: [{
+      seat, cardId: opening.sides[seat].drawPile[0], from: { zone: 'draw' }, to: 'hand', delay: 0,
+    }] });
+
+    const overflow = applyMatchCommand(after, draw, catalog, () => 0);
+    expect(getCombatBoardMotion(after, overflow)).toMatchObject({ duration: PILE_TRANSFER_MS, pileTransfers: [{
+      seat, from: { zone: 'draw' }, to: 'discard', delay: 0,
+    }] });
+    const html = renderCombat(overflow);
+    expect(html).toContain(`aria-label="Draw pile, ${overflow.sides.player.drawPile.length} runes" aria-haspopup="dialog"`);
+    expect(html.match(/aria-label="Opponent piles"[\s\S]+?<\/footer>/)?.[0]).not.toContain('<button');
   });
 
   it.each(['player', 'opponent'] as const)('casts %s Life runes in green mist and flashes the rune whose passive triggers', (seat) => {

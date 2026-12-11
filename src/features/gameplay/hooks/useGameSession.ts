@@ -38,7 +38,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
     current.current = next;
     onCommit(previous, next, action);
     if (before !== after) {
-      setBoardMotion(before && after && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      setBoardMotion(after && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? getCombatBoardMotion(before, after, handCardBoundsRef.current ?? undefined) : null);
     }
     setSession(next);
@@ -87,7 +87,8 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
   }, [boardMotion]);
 
   const match = session.match;
-  const opponentPaused = requestStatus !== 'idle' || !!boardMotion?.turnPlayback || (waitForMotion && !!boardMotion);
+  const opponentPaused = requestStatus !== 'idle' || !!boardMotion?.turnPlayback || !!boardMotion?.pileTransfers.length
+    || (waitForMotion && !!boardMotion);
   useEffect(() => {
     if (opponentPaused || match?.activeSeat !== 'opponent' || match.result) return;
     const timer = window.setTimeout(() => void act(opponentAction), opponentDelay);

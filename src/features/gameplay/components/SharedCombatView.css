@@ -64,8 +64,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-rune-return='out'] { animation: rune-return-depart 1ms step-start both; }
-  [data-rune-return='in'] { animation: rune-return-arrive var(--rune-return-duration) step-end both; }
-  [data-rune-return='discard'] { animation: rune-fade-out var(--rune-fade-duration) ease-out both; }
+  [data-rune-arrival] { animation: rune-return-arrive step-end both; }
 }
 
 @keyframes rune-return-depart {
@@ -79,7 +78,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.combat-board__return, .combat-board__return-flight) { display: none; }
+  :is(.combat-board__return, .combat-card-flight) { display: none; }
 }
 
 .combat-board-preview {
@@ -103,7 +102,7 @@
   pointer-events: none;
 }
 
-.combat-board__return-flight {
+.combat-card-flight {
   top: 0;
   left: 0;
 }

@@ -1,0 +1,83 @@
+.combat-footer:has(> .combat-piles) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: clamp(0.15rem, 0.85vw, 0.85rem);
+}
+
+.combat-piles {
+  --hand-card-height: clamp(2.1rem, 9dvh, 5rem);
+  display: flex;
+  align-self: end;
+  gap: clamp(0.25rem, 0.8vw, 0.7rem);
+  padding-block-end: var(--combat-gutter);
+}
+
+.combat-piles__stack {
+  display: grid;
+  place-items: end center;
+  min-width: 2.75rem;
+  min-height: 2rem;
+  padding-inline: 0.12rem;
+  border-radius: 4px;
+  color: var(--combat-ivory);
+}
+
+button.combat-piles__stack:enabled { pointer-events: auto; }
+button.combat-piles__stack:enabled:hover { filter: brightness(1.22); }
+button.combat-piles__stack:focus-visible { outline: 2px solid var(--pixel-focus); outline-offset: 3px; }
+
+.combat-piles__back[data-pile='discard']::before {
+  border-color: var(--card-back-tint);
+  background: transparent;
+}
+
+.combat-piles__back[data-empty] { opacity: 0.6; }
+
+.combat-piles__count {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 2px;
+  inset-inline-start: 3px;
+  font: 700 clamp(0.625rem, 1.85dvh, 0.9rem) / 1 var(--combat-type);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #0b0a0a;
+}
+
+.combat-pile-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(53rem, calc(100% - 1rem));
+  margin: auto;
+  color: var(--combat-ivory);
+  pointer-events: auto;
+}
+
+.combat-pile-dialog::backdrop { background: #060c15bb; backdrop-filter: blur(2px); }
+
+.combat-pile-dialog__inner {
+  display: flex;
+  min-width: min(18rem, 80vw);
+  max-height: 88dvh;
+  flex-direction: column;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.combat-pile-dialog__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.65rem, 1fr));
+  justify-items: center;
+  gap: 0.65rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.65rem 0.3rem;
+  scrollbar-width: thin;
+}
+
+.combat-pile-dialog__cards:focus-visible { outline: 2px solid var(--pixel-focus); outline-offset: -2px; }
+
+@media (max-width: 43.99rem) {
+  .combat-piles {
+    --hand-card-height: clamp(1.6rem, 6.8dvh, 3.2rem);
+    flex-direction: column;
+  }
+}
