@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite and select **Quick Play**. The main menu exposes its actions on tablet and desktop widths (768 px and up).
+Open the local URL printed by Vite and select **Quick Play**.
 
 | Route | What it opens |
 | --- | --- |

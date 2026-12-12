@@ -6,7 +6,6 @@ import { useClickSound } from '../hooks/useClickSound'
 import { useShowSettingsOverlay } from '../hooks/useUIState'
 import { SettingsOverlay } from '../components/SettingsOverlay'
 import { DisciplineRuneArt } from '../features/gameplay/components/DisciplineRuneArt'
-import { BREAKPOINTS } from '../styles/tokens'
 
 type MenuAction = 'quick-play' | 'arena' | 'settings'
 
@@ -25,31 +24,12 @@ export function MainMenu() {
   const playClickSound = useClickSound()
   const showSettingsOverlay = useShowSettingsOverlay()
   const { closeSettingsOverlay, openSettingsOverlay } = useUIActions()
-  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
-    if (typeof window === 'undefined') {
-      return false
-    }
-    return window.innerWidth < BREAKPOINTS.tablet
-  })
   const [activeElement, setActiveElement] = useState<MenuAction | null>(null)
   const buttonRefs = useRef<Record<MenuAction, HTMLButtonElement | null>>({
     'quick-play': null,
     arena: null,
     settings: null,
   })
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return
-    }
-
-    const handleResize = () => {
-      setIsMobileViewport(window.innerWidth < BREAKPOINTS.tablet)
-    }
-
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
 
   const handleQuickPlay = useCallback(() => {
     closeSettingsOverlay()
@@ -132,7 +112,7 @@ export function MainMenu() {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isMobileViewport || showSettingsOverlay) {
+      if (showSettingsOverlay) {
         return
       }
 
@@ -173,7 +153,7 @@ export function MainMenu() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeElement, handleSettings, isMobileViewport, menuActions, playClickSound, selectMenuItem, showSettingsOverlay])
+  }, [activeElement, handleSettings, menuActions, playClickSound, selectMenuItem, showSettingsOverlay])
 
   return (
     <main className="woodland-screen woodland-menu woodland-menu--main">
@@ -182,33 +162,26 @@ export function MainMenu() {
           <span className="woodland-menu__emblem" aria-hidden="true"><DisciplineRuneArt discipline="frost" /></span>
           <h1 className="woodland-menu__title woodland-heading">Massive<br />{' '}Spell</h1>
         </header>
-        {isMobileViewport ? (
-          <div className="woodland-panel px-6 py-5">
-            <h2 className="text-xl">Desktop spellbook required</h2>
-            <p className="woodland-muted mt-2 text-sm">Please use a tablet or desktop device to play Massive Spell.</p>
-          </div>
-        ) : (
-          <nav className="woodland-menu__actions" aria-label="Main menu">
-            {menuItems.map(({ id, title, className }) => (
-              <ClickSoundButton
-                key={id}
-                ref={(element) => {
-                  buttonRefs.current[id] = element
-                }}
-                title={title}
-                className={className}
-                action={menuActions[id]}
-                isActive={activeElement === id}
-                onFocus={(event) => {
-                  if (event.currentTarget.matches(':focus-visible')) {
-                    setActiveElement(id)
-                  }
-                }}
-                onPointerDown={() => setActiveElement(null)}
-              />
-            ))}
-          </nav>
-        )}
+        <nav className="woodland-menu__actions" aria-label="Main menu">
+          {menuItems.map(({ id, title, className }) => (
+            <ClickSoundButton
+              key={id}
+              ref={(element) => {
+                buttonRefs.current[id] = element
+              }}
+              title={title}
+              className={className}
+              action={menuActions[id]}
+              isActive={activeElement === id}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) {
+                  setActiveElement(id)
+                }
+              }}
+              onPointerDown={() => setActiveElement(null)}
+            />
+          ))}
+        </nav>
       </div>
 
       {showSettingsOverlay && (

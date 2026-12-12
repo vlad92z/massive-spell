@@ -109,3 +109,7 @@
 .combat-counter__reel + .combat-counter__reel { border-left: 1px solid #0004; }
 .combat-counter__strip,
 .combat-counter__strip span { display: block; }
+
+@media (width < 56rem) {
+  .combat-screen .combatant-panel__portrait { display: none; }
+}

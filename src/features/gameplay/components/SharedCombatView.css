@@ -263,3 +263,67 @@
     --effect-padding: 2px;
   }
 }
+
+@media (width < 56rem) {
+  .combat-screen--match {
+    --player-hand-max-height: clamp(11rem, 29dvh, 14rem);
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding-bottom: max(var(--combat-gutter), env(safe-area-inset-bottom));
+  }
+
+  .combat-field {
+    --slot-size: min(6.5rem, var(--slot-width-limit),
+      (max(11.5rem, 100dvh - var(--player-hand-max-height) - 13rem) - 2 * var(--frame-width) - (var(--board-rows) + 1) * var(--slot-gap)) / var(--board-rows));
+    --slot-width-limit: calc((100vw - 2 * var(--combat-gutter) - 2 * var(--frame-width) - (var(--board-columns) + 1) * var(--slot-gap)) / var(--board-columns));
+    --portrait-width: min(100%, 14rem);
+    flex: 1 0 auto;
+    container-type: normal;
+    grid-template-areas: 'player opponent' 'board board';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(11.5rem, 1fr);
+    column-gap: 0.5rem;
+  }
+
+  .combat-player { justify-self: start; }
+  .combat-opponent {
+    --opponent-hand-max-height: 1.4rem;
+    justify-self: end;
+  }
+
+  .combat-sidebar > .combatant-panel { grid-template-rows: auto auto; }
+  .combat-sidebar .combatant-panel__name { grid-row: 1; }
+  .combat-sidebar .combatant-panel__counters { grid-row: 2; }
+
+  .combat-sidebar .combat-counter > dt {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    font: 600 clamp(0.5rem, 6.5cqi, 0.7rem) / 1.4 system-ui, sans-serif;
+    text-align: center;
+  }
+
+  .combat-actions .combat-button {
+    min-height: 44px;
+    font-size: clamp(0.6875rem, 7.6cqi, 1rem);
+  }
+
+  .combat-messages { position: static; }
+  .combat-board { align-self: center; }
+
+  .combat-board-preview { --hand-card-height: min(13.5rem, 53vw); }
+
+  .combat-screen--match > footer > .combat-hand {
+    --hand-padding-top: 0.6rem;
+    --hand-padding-bottom: 0.5rem;
+    gap: 0.65rem;
+  }
+
+  .combat-screen--match > footer > .combat-hand > li {
+    margin-inline-start: 0;
+  }
+}

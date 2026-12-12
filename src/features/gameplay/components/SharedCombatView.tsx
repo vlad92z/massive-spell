@@ -385,7 +385,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           )}
           {statusMessage && (
             <div className="combat-messages">
-              {statusMessage && <RuneTargetMessage className="px-2 py-1">{statusMessage}</RuneTargetMessage>}
+              <RuneTargetMessage className="px-2 py-1">{statusMessage}</RuneTargetMessage>
             </div>
           )}
         </div>
