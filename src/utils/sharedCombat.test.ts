@@ -435,6 +435,55 @@ describe('passives and Overload', () => {
     match, { type: 'end-turn', seat: match.activeSeat }, cards, () => 0,
   );
 
+  it('resolves End and Start effects in board order for their respective seats', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, passive: { trigger: 'end-turn', effect: { type: 'gain-power', amount: 1 } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'start-turn', effect: { type: 'gain-power', amount: 1 } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99, { skipOpeningAttack: true });
+    const [playerFirst, playerSecond, playerThird] = initial.sides.player.hand;
+    const [opponentFirst, opponentSecond, opponentThird] = initial.sides.opponent.hand;
+    const match = withBoard(initial, [
+      { row: 3, column: 0, cardId: playerFirst, power: 1 },
+      { row: 1, column: 2, cardId: playerSecond, power: 1 },
+      { row: 1, column: 0, cardId: playerThird, power: 1 },
+      { row: 3, column: 1, cardId: opponentFirst, power: 1 },
+      { row: 0, column: 3, cardId: opponentSecond, power: 1 },
+      { row: 0, column: 1, cardId: opponentThird, power: 1 },
+    ]);
+    const next = end(match, cards);
+    const triggers = next.combatLog.flatMap(({ events }) => events.filter((event) => event.type === 'effect-triggered'));
+    expect(triggers.map(({ cardId, trigger }) => [cardId, trigger])).toEqual([
+      [playerThird, 'end-turn'], [playerSecond, 'end-turn'], [playerFirst, 'end-turn'],
+      [opponentThird, 'start-turn'], [opponentSecond, 'start-turn'], [opponentFirst, 'start-turn'],
+    ]);
+  });
+
+  it('resolves simultaneous Overloads in board order even when random removals go in reverse', () => {
+    const cards: CombatCatalog = { ...catalog, cards: {
+      ...catalog.cards,
+      cinder: { ...catalog.cards.cinder, cast: { type: 'destroy', selection: 'random', count: 3, filter: { owner: 'enemy' } } },
+      rimeguard: { ...catalog.cards.rimeguard, passive: { trigger: 'overload', effect: { type: 'change-focus', amount: 1, target: 'self' } } },
+    } };
+    const initial = createSharedMatch(entries, cards, () => 0.99);
+    const [source] = initial.sides.player.hand;
+    const [bottom, right, left] = initial.sides.opponent.hand;
+    const match = withBoard(initial, [
+      { row: 2, column: 0, cardId: bottom, power: 1 },
+      { row: 0, column: 2, cardId: right, power: 1 },
+      { row: 0, column: 0, cardId: left, power: 1 },
+    ]);
+    const next = placeMatchCard(match, { seat: 'player', cardId: source, position: { row: 1, column: 1 } }, cards);
+    const { events } = next.combatLog.at(-1)!;
+    const removals = events.filter((event) => event.type === 'card-removed');
+    const overloads = events.filter((event) => event.type === 'effect-triggered').filter((event) => event.trigger === 'overload');
+    expect(removals.map(({ cardId }) => cardId)).toEqual([bottom, right, left]);
+    expect(overloads.map((event) => [event.cardId, event.parentEventId])).toEqual([
+      [left, removals[2].id], [right, removals[1].id], [bottom, removals[0].id],
+    ]);
+  });
+
   it('resets the outgoing Focus and leaves Overload dormant when an attack exceeds rune Shield', () => {
     const cards: CombatCatalog = { ...catalog, cards: {
       ...catalog.cards,
