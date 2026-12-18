@@ -322,7 +322,10 @@ export function triggerMatchEffect(
 
 export function resolveOverloads(match: SharedMatch, removed: readonly QueuedOverload[], resolution: EffectResolution): SharedMatch {
   let current = match;
-  for (const { card, removalEventId } of removed) {
+  const orderedRemovals = [...removed].sort(({ card: first }, { card: second }) =>
+    first.position.row - second.position.row || first.position.column - second.position.column,
+  );
+  for (const { card, removalEventId } of orderedRemovals) {
     const passive = resolution.catalog.cards[current.cards[card.cardId].definitionId].passive;
     if (passive?.trigger !== 'overload') continue;
 
