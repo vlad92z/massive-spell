@@ -131,19 +131,35 @@
 
 .woodland-menu--main .woodland-menu__body { gap: clamp(1.4rem, 4.5dvh, 3rem); }
 
-.woodland-menu__emblem {
-  position: relative;
-  display: block;
-  width: clamp(3rem, 12dvh, 7.5rem);
-  aspect-ratio: 1;
-  margin: 0 auto clamp(0.3rem, 1.5dvh, 0.9rem);
-}
-
-.woodland-menu__emblem .discipline-rune-art { background: none; }
-
 .woodland-menu__title {
   font-size: clamp(2.75rem, min(4.5vw, 9dvh), 4.75rem);
   line-height: 0.96;
+}
+
+.woodland-menu__title--glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.woodland-menu__title--glow::before {
+  position: absolute;
+  z-index: -1;
+  inset: -35% -20%;
+  background: radial-gradient(ellipse, #efb85b80, transparent 70%);
+  opacity: 0.65;
+  pointer-events: none;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .woodland-menu__title--glow::before {
+    animation: woodland-title-glow 3s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes woodland-title-glow {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }
 
 .woodland-menu--main .woodland-menu__title {

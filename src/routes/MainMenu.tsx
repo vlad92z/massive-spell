@@ -5,7 +5,6 @@ import { useUIActions } from '../hooks/useUIState'
 import { useClickSound } from '../hooks/useClickSound'
 import { useShowSettingsOverlay } from '../hooks/useUIState'
 import { SettingsOverlay } from '../components/SettingsOverlay'
-import { DisciplineRuneArt } from '../features/gameplay/components/DisciplineRuneArt'
 import { BREAKPOINTS } from '../styles/tokens'
 
 type MenuAction = 'quick-play' | 'arena' | 'settings'
@@ -179,8 +178,7 @@ export function MainMenu() {
     <main className="woodland-screen woodland-menu woodland-menu--main">
       <div className="woodland-menu__body">
         <header>
-          <span className="woodland-menu__emblem" aria-hidden="true"><DisciplineRuneArt discipline="frost" /></span>
-          <h1 className="woodland-menu__title woodland-heading">Massive<br />{' '}Spell</h1>
+          <h1 className="woodland-menu__title woodland-menu__title--glow woodland-heading">Massive<br />{' '}Spell</h1>
         </header>
         {isMobileViewport ? (
           <div className="woodland-panel px-6 py-5">
