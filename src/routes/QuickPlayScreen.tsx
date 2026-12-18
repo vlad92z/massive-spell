@@ -39,7 +39,7 @@ export function QuickPlayScreen({ combatEngine = localCombatEngine }: { combatEn
     setEntry(null);
   }} />;
 
-  return <GameStartMenu title="Quick Play" onBack={() => navigate('/')} continueLabel="Continue" newLabel="New Game"
+  return <GameStartMenu title="Quick Play" titleGlow onBack={() => navigate('/')} continueLabel="Continue" newLabel="New Game"
     onContinue={savedPhase ? () => {
       const saved = loadQuickPlayState();
       if (!saved) {
