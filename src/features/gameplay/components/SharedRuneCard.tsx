@@ -1,5 +1,5 @@
 import type { PointerEventHandler } from 'react';
-import type { CombatCardDefinition } from '../../../types/sharedCombat';
+import type { CombatCardDefinition, MatchSeat } from '../../../types/sharedCombat';
 import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
 import { CombatRuneArtwork } from './CombatRuneArtwork';
@@ -27,13 +27,14 @@ function renderEffect(effect: CombatEffectDescription) {
 interface SharedRuneCardProps {
   card: CombatCardDefinition;
   size: 'hand' | 'compact';
+  owner?: MatchSeat;
   isSelected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
 }
 
-export function SharedRuneCard({ card, size, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
+export function SharedRuneCard({ card, size, owner, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const frame = {
     className: `shared-rune-card shared-rune-card--${size}`,
@@ -47,7 +48,7 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
         <span className="shared-rune-card__title font-pixel">{card.name}</span>
       </span>
       <span className="shared-rune-card__artwork">
-        <CombatRuneArtwork cardId={card.id} />
+        <CombatRuneArtwork cardId={card.id} owner={owner} />
       </span>
       <span className="shared-rune-card__box shared-rune-card__effects">
         {consume && <span><strong>Consume</strong> {consume}</span>}

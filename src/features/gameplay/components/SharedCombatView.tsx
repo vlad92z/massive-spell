@@ -157,7 +157,8 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const canFocusRune = !selectedCardId && !pendingTarget;
   const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
   const previewCell = previewPosition && match.board[previewPosition.row]?.[previewPosition.column];
-  const previewCard = previewCell && cardDefinitions[match.cards[previewCell.cardId].definitionId];
+  const previewInstance = previewCell && match.cards[previewCell.cardId];
+  const previewCard = previewInstance && cardDefinitions[previewInstance.definitionId];
   const legalPositions = pendingTarget
     ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
     : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, SHARED_COMBAT_CATALOG) : [];
@@ -467,7 +468,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
             {previewCard && (
               <div className="combat-board-preview" id={previewId} role="tooltip">
-                <SharedRuneCard card={previewCard} size="hand" />
+                <SharedRuneCard card={previewCard} owner={previewInstance?.owner} size="hand" />
               </div>
             )}
           </CombatantPanel>
