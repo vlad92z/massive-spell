@@ -80,12 +80,11 @@ export function CombatantPanel({ label, monster, stats, counterMotion, children 
           <img src={image} alt="" />
           {stats && (
             <div className="combatant-panel__focus" role="img" aria-label={`${stats.focus} Focus`} aria-live="polite">
-              {Array.from({ length: BASE_FOCUS }, (_, index) => (
-                <span key={index} className={index >= stats.focus ? 'combatant-panel__focus-empty' : undefined} aria-hidden="true">
+              {Array.from({ length: Math.max(BASE_FOCUS, stats.focus) }, (_, index) => (
+                <span key={index} className={index >= stats.focus ? 'combatant-panel__focus-empty' : index >= BASE_FOCUS ? 'combatant-panel__focus-bonus' : undefined} aria-hidden="true">
                   <CombatStatBadge stat="focus" />
                 </span>
               ))}
-              {stats.focus > BASE_FOCUS && <span className="combatant-panel__focus-extra" aria-hidden="true">+{stats.focus - BASE_FOCUS}</span>}
             </div>
           )}
         </div>

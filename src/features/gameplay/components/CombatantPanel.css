@@ -45,6 +45,8 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  max-width: calc(100% - 8px);
+  flex-wrap: wrap;
 }
 
 .combatant-panel__focus-empty .combat-stat-badge {
@@ -52,10 +54,8 @@
   box-shadow: 0 0 0 1px #101014, inset 0 0 3px #000;
 }
 
-.combatant-panel__focus-extra {
-  color: white;
-  font-size: clamp(0.6rem, 8cqi, 0.85rem);
-  text-shadow: 1px 1px 2px #000;
+.combatant-panel__focus-bonus .combat-stat-badge {
+  border-color: var(--portrait-accent);
 }
 
 .combatant-panel__counters {
