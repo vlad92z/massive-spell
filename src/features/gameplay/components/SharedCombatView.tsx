@@ -8,6 +8,7 @@ import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import type { CombatRequestState } from '../hooks/useGameSession';
+import { CombatCounter } from './CombatCounter';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
 import { CombatLogControl } from './CombatLog';
@@ -73,8 +74,8 @@ function BoardRune({ card, cell, owner, animation, pulses, decorative = false }:
       className="combat-board__rune" data-owner={owner}>
       <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow pulses={pulses} />
       <div aria-hidden="true" className="combat-board__rune-stats">
-        <CombatStatBadge stat="power" value={cell.power} />
-        <CombatStatBadge stat="shield" value={cell.shield} />
+        <CombatCounter label="Power" value={cell.power} />
+        <CombatCounter label="Shield" value={cell.shield} />
       </div>
     </div>
   );

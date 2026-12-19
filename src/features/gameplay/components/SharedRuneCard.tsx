@@ -3,6 +3,7 @@ import type { CombatCardDefinition, MatchSeat } from '../../../types/sharedComba
 import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
 import { PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { CombatCounter } from './CombatCounter';
 import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { CombatStatBadge } from './CombatStatBadge';
 import './SharedRuneCard.css';
@@ -46,8 +47,8 @@ export function SharedRuneCard({ card, size, owner, isSelected = false, disabled
       <span className="shared-rune-card__artwork">
         <CombatRuneArtwork cardId={card.id} owner={owner} />
         <span className="shared-rune-card__stats">
-          <CombatStatBadge stat="power" value={card.power} />
-          <CombatStatBadge stat="shield" value={card.shield} />
+          <CombatCounter label="Power" value={card.power} staticValue />
+          <CombatCounter label="Shield" value={card.shield} staticValue />
         </span>
         <span className="shared-rune-card__cost" role="img" aria-label={`Costs ${PLAY_FOCUS_COST} Focus`}>
           {Array.from({ length: PLAY_FOCUS_COST }, (_, index) => <CombatStatBadge key={index} stat="focus" />)}

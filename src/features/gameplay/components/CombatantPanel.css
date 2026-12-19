@@ -70,6 +70,7 @@
 }
 
 .combat-counter {
+  display: block;
   min-width: 0;
   padding: clamp(1px, 0.23vw, 4px);
   border: 1px solid var(--counter-rim);

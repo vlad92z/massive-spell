@@ -101,7 +101,7 @@ describe('Adventure route', () => {
     expect(opening).not.toContain('Ice Block');
     expect(opening).not.toContain('Round 1 / 40');
     expect(opening).not.toContain('combat-board__rune');
-    expect(opening).toMatch(/combat-stat-badge--shield[^>]*>0<span class="sr-only"> shield<\/span><\/span><span[^>]*>Firebolt/);
+    expect(opening).toMatch(/data-stat="shield"[^>]*><span class="sr-only">0 Shield<\/span>/);
     expect(opening).toMatch(/aria-label="Player".*aria-label="Shared board".*aria-label="Opponent"/);
     expect(opening).toMatch(/<\/section><div class="combat-actions">.*>DRAW .*END<\/button>.*aria-label="Shared board"/);
     const playerPanel = opening.match(/<section aria-label="Player".*?<\/section>/)?.[0];
@@ -112,7 +112,7 @@ describe('Adventure route', () => {
     expect(playerPanel).toMatch(/wizard\.jpg.*aria-label="3 Focus".*<dl/);
     expect(opponentPanel).toMatch(/goblin\.jpg.*aria-label="6 Focus".*<dl/);
     expect(playerPanel).toMatch(/data-stat="health".*data-stat="shield".*data-stat="power"/);
-    expect(playerPanel).toMatch(/<dt class="sr-only">Health<\/dt><dd><span class="sr-only">75<\/span>/);
+    expect(playerPanel).toMatch(/<dt class="sr-only">Health<\/dt><dd><span[^>]*><span class="sr-only">75 Health<\/span>/);
     expect(playerPanel?.match(/combatant-panel__focus-empty/g)).toHaveLength(3);
     expect(opponentPanel).not.toContain("combatant-panel__focus-empty");
     expect(playerPanel).not.toContain('Fire · Wind · Life');
@@ -128,22 +128,22 @@ describe('Adventure route', () => {
     expect(playerCell).toContain('data-owner="player"');
     expect(playerCell).toContain('tabindex="0"');
     expect(playerCell).toMatch(/combat-rune-artwork" data-owner="player" role="img" aria-label="Firebolt".*firebolt\.jpg.*combat-rune-artwork__symbol/);
-    expect(playerCell).toMatch(/combat-stat-badge--power[^>]*>5<span/);
-    expect(playerCell).toMatch(/combat-stat-badge--shield[^>]*>0<span/);
+    expect(playerCell).toMatch(/data-stat="power"[^>]*><span class="sr-only">5 Power<\/span>/);
+    expect(playerCell).toMatch(/data-stat="shield"[^>]*><span class="sr-only">0 Shield<\/span>/);
     expect(opponentCell).toContain('data-owner="opponent"');
     expect(opponentCell).toMatch(/combat-rune-artwork" data-owner="opponent" role="img" aria-label="Ice Block".*ice-block\.jpg.*combat-rune-artwork__symbol/);
-    expect(opponentCell).toMatch(/combat-stat-badge--power[^>]*>2<span/);
-    expect(opponentCell).toMatch(/combat-stat-badge--shield[^>]*>3<span/);
+    expect(opponentCell).toMatch(/data-stat="power"[^>]*><span class="sr-only">2 Power<\/span>/);
+    expect(opponentCell).toMatch(/data-stat="shield"[^>]*><span class="sr-only">3 Shield<\/span>/);
     expect(html.match(/shared-rune-card--back/g)).toHaveLength(3);
-    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span class="sr-only">5<\/span>/);
-    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
+    expect(html.match(/<section aria-label="Player".*?<\/section>/)?.[0]).toMatch(/>Power<\/dt><dd><span[^>]*><span class="sr-only">5 Power<\/span>/);
+    expect(html.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span[^>]*><span class="sr-only">4 Shield<\/span>/);
 
     const attacked = renderCombat(applyMatchCommand(
       defended, { type: 'end-turn', seat: 'player' }, STARTER_COMBAT_CATALOG, () => 0,
     ));
     expect(attacked).toContain('Attacked Goblin with 5 Power.');
     expect(attacked).toContain('Goblin blocked 4 damage with Shield');
-    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span class="sr-only">4<\/span>/);
+    expect(attacked.match(/<section aria-label="Opponent".*?<\/section>/)?.[0]).toMatch(/>Shield<\/dt><dd><span[^>]*><span class="sr-only">4 Shield<\/span>/);
   });
 
   it('renders the placed rune and removal layers with the appropriate fade timing', () => {
@@ -504,14 +504,14 @@ describe('Adventure route', () => {
     });
     expect(attacked.board[0][0]?.shield).toBe(6);
     expect(motion?.duration).toBeGreaterThan(motion?.attack?.power.duration ?? 0);
-    expect(renderCombat(attacked)).toMatch(/>Power<\/dt><dd><span class="sr-only">8<\/span>/);
+    expect(renderCombat(attacked)).toMatch(/>Power<\/dt><dd><span[^>]*><span class="sr-only">8 Power<\/span>/);
   });
 
   it.each(['compact', 'hand'] as const)('overlays stats and Focus cost above the %s card title', (size) => {
     const card = { ...STARTER_COMBAT_CATALOG.cards.rimeguard, consume: { owner: 'friendly' },
       passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1 } } } as const;
     const html = renderToStaticMarkup(<SharedRuneCard card={card} size={size} />);
-    expect(html).toMatch(/shared-rune-card__stats"><span[^>]*combat-stat-badge--power[^>]*>2<span class="sr-only"> power<\/span><\/span><span[^>]*combat-stat-badge--shield[^>]*>5<span class="sr-only"> shield/);
+    expect(html).toMatch(/shared-rune-card__stats">.*data-stat="power"[^>]*><span class="sr-only">2 Power<\/span>.*data-stat="shield"[^>]*><span class="sr-only">5 Shield<\/span>/);
     expect(html).toMatch(/shared-rune-card__cost" role="img" aria-label="Costs 3 Focus".*shared-rune-card__title font-pixel">Ice Block/);
     expect(html.match(/combat-stat-badge--focus/g)).toHaveLength(3);
     expect(html).toMatch(/shared-rune-card__artwork"><span class="combat-rune-artwork" data-owner="player".*ice-block\.jpg.*combat-rune-artwork__symbol/);
@@ -519,7 +519,7 @@ describe('Adventure route', () => {
     expect(html).toMatch(/shared-rune-card__effects--passive"><span><strong>End:<\/strong> <span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>1<span class="sr-only"> shield/);
     const plain = renderToStaticMarkup(<SharedRuneCard card={STARTER_COMBAT_CATALOG.cards.cinder} size="compact" />);
     expect(plain).toContain('<span class="shared-rune-card__box shared-rune-card__effects"></span>');
-    expect(plain).toMatch(/combat-stat-badge--shield[^>]*>0<span class="sr-only"> shield/);
+    expect(plain).toMatch(/data-stat="shield"[^>]*><span class="sr-only">0 Shield<\/span>/);
   });
 
   it('renders variable Power and Shield and healing as resource badges', () => {
