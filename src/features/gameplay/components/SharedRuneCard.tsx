@@ -1,7 +1,9 @@
 import type { PointerEventHandler } from 'react';
-import type { CombatCardDefinition } from '../../../types/sharedCombat';
+import type { CombatCardDefinition, MatchSeat } from '../../../types/sharedCombat';
 import type { CombatEffectDescription } from '../../../utils/sharedCombatCardDescriptions';
 import { describeSharedCombatEffects } from '../../../utils/sharedCombatCardDescriptions';
+import { PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { CombatCounter } from './CombatCounter';
 import { CombatRuneArtwork } from './CombatRuneArtwork';
 import { CombatStatBadge } from './CombatStatBadge';
 import './SharedRuneCard.css';
@@ -27,13 +29,14 @@ function renderEffect(effect: CombatEffectDescription) {
 interface SharedRuneCardProps {
   card: CombatCardDefinition;
   size: 'hand' | 'compact';
+  owner?: MatchSeat;
   isSelected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
 }
 
-export function SharedRuneCard({ card, size, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
+export function SharedRuneCard({ card, size, owner, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const frame = {
     className: `shared-rune-card shared-rune-card--${size}`,
@@ -41,14 +44,17 @@ export function SharedRuneCard({ card, size, isSelected = false, disabled, onCli
   };
   const content = (
     <>
-      <span className="shared-rune-card__box shared-rune-card__header">
-        <CombatStatBadge stat="power" value={card.power} />
-        <CombatStatBadge stat="shield" value={card.shield} />
-        <span className="shared-rune-card__title font-pixel">{card.name}</span>
-      </span>
       <span className="shared-rune-card__artwork">
-        <CombatRuneArtwork cardId={card.id} />
+        <CombatRuneArtwork cardId={card.id} owner={owner} />
+        <span className="shared-rune-card__stats">
+          <CombatCounter label="Power" value={card.power} staticValue />
+          <CombatCounter label="Shield" value={card.shield} staticValue />
+        </span>
+        <span className="shared-rune-card__cost" role="img" aria-label={`Costs ${PLAY_FOCUS_COST} Focus`}>
+          {Array.from({ length: PLAY_FOCUS_COST }, (_, index) => <CombatStatBadge key={index} stat="focus" />)}
+        </span>
       </span>
+      <span className="shared-rune-card__box shared-rune-card__title font-pixel">{card.name}</span>
       <span className="shared-rune-card__box shared-rune-card__effects">
         {consume && <span><strong>Consume</strong> {consume}</span>}
         {castEffects.map((effect, index) => <span key={index}>{renderEffect(effect)}</span>)}

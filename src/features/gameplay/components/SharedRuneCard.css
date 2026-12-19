@@ -3,7 +3,6 @@
   --card-height: 18rem;
   --card-width: calc(var(--card-height) * 5 / 7);
   --card-inset: 6px;
-  --power-size: clamp(1rem, var(--card-height) / 11.25, 1.625rem);
   --title-size: 0.6875rem;
   --effect-line-height: 1rem;
   --effect-padding: 4.5px;
@@ -19,7 +18,7 @@
   position: relative;
   display: grid;
   flex: none;
-  grid-template-rows: auto minmax(0, 1fr) repeat(2, var(--effect-row-size));
+  grid-template-rows: minmax(0, 1fr) auto repeat(2, var(--effect-row-size));
   row-gap: 2px;
   width: var(--card-width);
   height: var(--card-height);
@@ -75,42 +74,53 @@
   background: #222b36;
 }
 
-.shared-rune-card__header {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: center;
-  padding: 2px 5px 2px 2px;
-  text-align: left;
-}
-
-.shared-rune-card__header .combat-stat-badge {
-  --badge-size: var(--power-size);
-  --badge-border-width: 1px;
-  margin: -2px 0;
-  box-sizing: border-box;
-  height: var(--badge-size);
-  border-top: 0;
-  border-bottom: 0;
-  border-left: 1px solid transparent;
-  border-right-color: var(--box-border);
-  border-radius: 0;
-  box-shadow: inset 0 -2px 4px #100c1580;
-  font-size: calc(var(--power-size) * 0.71);
-}
-
-.shared-rune-card__header .combat-stat-badge--power { margin-left: -2px; }
-
-.shared-rune-card__title {
-  padding-left: 4px;
-  font-size: var(--title-size);
-  line-height: 1;
-  overflow-wrap: anywhere;
-}
-
 .shared-rune-card__artwork {
   position: relative;
   border: 1px solid var(--metal);
   background: #101921;
+}
+
+.shared-rune-card__stats,
+.shared-rune-card__cost {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+}
+
+.shared-rune-card__stats {
+  top: 0;
+  left: 0;
+  gap: 2px;
+}
+
+.shared-rune-card__stats .combat-counter {
+  padding: 1px;
+}
+
+.shared-rune-card__stats .combat-counter__window {
+  min-width: calc(1.12em + 2px);
+  padding-block: 0;
+  font-size: calc(var(--card-width) * 0.08);
+}
+
+.shared-rune-card__stats .combat-counter__reel {
+  flex: none;
+}
+
+.shared-rune-card__cost {
+  --badge-size: clamp(0.55rem, var(--card-width) * 0.055, 0.875rem);
+  --badge-border-width: 1px;
+  bottom: 4px;
+  left: 4px;
+  gap: 3px;
+}
+
+.shared-rune-card__title {
+  padding: 0.35em 3px;
+  font-size: var(--title-size);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .shared-rune-card__effects {
@@ -153,7 +163,6 @@ button.shared-rune-card:focus-visible {
 .shared-rune-card--hand {
   --card-height: var(--hand-card-height);
   --card-inset: clamp(4px, 0.42vw, 7px);
-  --power-size: clamp(1rem, var(--card-height) / 12.6, 1.625rem);
   --title-size: clamp(0.6875rem, var(--card-height) * 0.055, 1.2rem);
   --effect-line-height: clamp(0.82rem, 1.6dvh, 1.02rem);
   --effect-padding: clamp(3.5px, 0.4dvh + 1.5px, 5.5px);
@@ -197,13 +206,11 @@ button.shared-rune-card:focus-visible {
 
 .shared-rune-card--hand .shared-rune-card__title {
   font-family: var(--combat-type);
-  font-weight: 700;
   text-shadow: 0 1px 2px #141013;
 }
 
 .shared-rune-card--hand .shared-rune-card__artwork {
-  border-width: 1px 0;
-  border-color: #a9aaab66;
+  border-color: var(--metal);
 }
 
 .shared-rune-card--hand .shared-rune-card__box {
@@ -222,6 +229,11 @@ button.shared-rune-card:focus-visible {
 }
 
 .shared-rune-card--hand .shared-rune-card__effects strong { color: #fff0c9; }
+
+.shared-rune-card__effects--passive {
+  margin-top: -2px;
+  border-top: 0;
+}
 
 button.shared-rune-card--hand:disabled { opacity: 0.75; }
 

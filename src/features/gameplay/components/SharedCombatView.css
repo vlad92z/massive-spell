@@ -14,6 +14,7 @@
 .combat-screen--match > footer > .combat-hand {
   --hand-padding-top: clamp(0.9rem, 2.35dvh, 1.25rem);
   --hand-padding-bottom: clamp(0.35rem, 1.6dvh, 0.85rem);
+  block-size: calc(var(--hand-card-height) + var(--hand-padding-top) + var(--hand-padding-bottom));
 }
 
 .combat-field {
@@ -26,6 +27,9 @@
   --slot-size: max(0px, min(var(--slot-max-size), var(--slot-width-limit),
     (var(--board-height) - 2 * var(--frame-width) - (var(--board-rows) + 1) * var(--slot-gap)) / var(--board-rows)));
   --portrait-width: min(100%, 11rem);
+  --opponent-hand-max-height: calc(var(--sidebar-height) / 3);
+  --combat-action-height: clamp(2rem, 5.6dvh, 3.6rem);
+  --sidebar-controls-height: max(var(--combat-action-height), min(5.46rem, var(--opponent-hand-max-height)) + 0.8rem);
   display: grid;
   flex: 1 1 0;
   min-height: 0;
@@ -39,7 +43,7 @@
 
 .combat-sidebar {
   display: grid;
-  grid-template-rows: minmax(0, max-content) auto;
+  grid-template-rows: minmax(0, max-content) var(--sidebar-controls-height);
   align-content: start;
   gap: clamp(0.25rem, 1.2dvh, 0.65rem);
   width: var(--portrait-width);
@@ -63,21 +67,18 @@
   pointer-events: none;
 }
 
-.combat-opponent {
-  --opponent-hand-max-height: calc(var(--sidebar-height) / 3);
-  grid-area: opponent;
-}
+.combat-opponent { grid-area: opponent; }
+.combat-opponent > .combat-hand { align-self: start; }
 
 .combat-sidebar > .combatant-panel {
   grid-area: auto;
-  grid-template-rows: minmax(0, max-content) auto auto;
+  grid-template-rows: minmax(0, max-content) auto;
   width: 100%;
   min-height: 0;
 }
 
 .combat-sidebar .combatant-panel__portrait { grid-row: 1; width: 100%; min-height: 0; max-height: 100%; }
-.combat-sidebar .combatant-panel__name { grid-row: 2; }
-.combat-sidebar .combatant-panel__counters { grid-row: 3; }
+.combat-sidebar .combatant-panel__counters { grid-row: 2; }
 
 .combat-board {
   --bevel: var(--frame-width);
@@ -170,24 +171,28 @@
 
 .combat-board__rune-stats {
   display: flex;
-  --badge-size: clamp(0.625rem, var(--slot-size) * 0.25, 1.85rem);
+  gap: 2px;
   position: absolute;
   top: 0;
   left: 0;
 }
 
-.combat-board__rune-stats .combat-stat-badge {
-  box-sizing: border-box;
-  height: var(--badge-size);
-  border: 0 solid var(--rune-rim);
-  border-right-width: var(--rune-border-width);
-  border-bottom-width: var(--rune-border-width);
-  border-radius: 0;
-  box-shadow: inset 0 -2px 4px #100c1580;
+.combat-board__rune-stats .combat-counter {
+  padding: 1px;
 }
 
-.combat-board__rune-stats .combat-stat-badge:last-child {
-  border-bottom-right-radius: var(--rune-corner-radius);
+.combat-board__rune-stats .combat-counter__window {
+  min-width: calc(1.12em + 2px);
+  padding-block: 0;
+  font-size: clamp(0.5rem, var(--slot-size) * 0.14, 1.2rem);
+}
+
+.combat-board__rune-stats .combat-counter__reel {
+  flex: none;
+}
+
+.combat-board__socket--ineligible .combat-board__rune {
+  filter: brightness(0.45);
 }
 
 .combat-board__target {
@@ -197,7 +202,7 @@
   place-items: center;
   border: 2px solid #d1a756;
   border-radius: 3px;
-  background: #211b1080;
+  background: transparent;
   color: #fff8d8;
   font: 700 clamp(0.5rem, var(--slot-size) * 0.19, 1rem) / 1 var(--combat-type);
 }
@@ -210,6 +215,7 @@
 }
 
 .combat-actions {
+  align-self: start;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-areas: 'draw end-turn';
@@ -219,7 +225,7 @@
 .combat-actions > div { grid-area: end-turn; }
 
 .combat-actions .combat-button {
-  min-height: clamp(2rem, 5.6dvh, 3.6rem);
+  min-height: var(--combat-action-height);
   gap: 0.35em;
   padding-inline: 0.26em;
   font-size: clamp(0.6875rem, 8cqi, 1.35rem);

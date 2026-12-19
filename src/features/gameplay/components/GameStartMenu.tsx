@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { ClickSoundButton } from '../../../components/ClickSoundButton';
 
-export function GameStartMenu({ title, onBack, onContinue, continueLabel, continueDescription, onNew, newLabel, aside }: {
+export function GameStartMenu({ title, onBack, onContinue, continueLabel, continueDescription, onNew, newLabel, aside, titleGlow = false }: {
   title: string;
   onBack: () => void;
   onContinue?: () => void;
@@ -11,6 +11,7 @@ export function GameStartMenu({ title, onBack, onContinue, continueLabel, contin
   onNew: () => void;
   newLabel: string;
   aside?: ReactNode;
+  titleGlow?: boolean;
 }) {
   const menuRef = useRef<HTMLElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -40,7 +41,7 @@ export function GameStartMenu({ title, onBack, onContinue, continueLabel, contin
         {aside}
       </header>
       <div className="woodland-menu__body">
-        <h1 className="woodland-menu__title woodland-heading">{title}</h1>
+        <h1 className={`woodland-menu__title woodland-heading${titleGlow ? ' woodland-menu__title--glow' : ''}`}>{title}</h1>
         <div className="woodland-menu__actions">
           {onContinue && <ClickSoundButton ref={primaryRef} title={continueLabel} description={continueDescription}
             action={onContinue} className="woodland-button woodland-button--primary" />}

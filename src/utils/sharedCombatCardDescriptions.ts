@@ -49,7 +49,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'scorch-fire': return 'Adjacent runes gain 1 Power. Lose 1 Health for each adjacent rune';
     case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
     case 'self-damage': return effect.amount === 'consumed-power' ? 'Lose Health equal to its Power' : effect.amount === 'source-stats' ? "Lose Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Lose Health equal to this rune's Power" : `Lose ${effect.amount} Health`;
-    case 'destroy-lowest-power': return 'Destroy the lowest Power rune';
+    case 'destroy-lowest-power': return 'Destroy the rune with the lowest Power';
     case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
     case 'return': if (effect.selection !== 'random' && Object.keys(effect.filter).length === 0) return 'Return a rune';
@@ -70,7 +70,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
 
 const passiveLabels = { 'start-turn': 'Start', 'end-turn': 'End', overload: 'Overload', discard: 'Discard', 'shielded-play': 'When a rune with Shield is played', 'life-destroyed': 'When a Life rune is destroyed', 'friendly-play': 'When you play a rune' };
 
-export function describeSharedCombatEffects({ id, consume, cast, passive }: CombatCardDefinition) {
+export function describeSharedCombatEffects({ consume, cast, passive }: CombatCardDefinition) {
   const castEffects: CombatEffectDescription[] = [];
   if (cast) castEffects.push(describeEffect(cast));
 
@@ -78,7 +78,7 @@ export function describeSharedCombatEffects({ id, consume, cast, passive }: Comb
     consume: consume && (Object.keys(consume).length === 0 ? 'a rune'
       : `a ${[consume.owner, STARTER_COMBAT_CATALOG.disciplines.find(({ id }) => id === consume.disciplineId)?.name, 'rune'].filter(Boolean).join(' ')}`),
     castEffects,
-    passive: passive && { trigger: passiveLabels[passive.trigger], text: id === 'supernova' && passive.trigger === 'discard' && passive.effect.type === 'gain-power' ? 'Gain 2 Power' : describeEffect(passive.effect) },
+    passive: passive && { trigger: passiveLabels[passive.trigger], text: describeEffect(passive.effect) },
   };
 }
 

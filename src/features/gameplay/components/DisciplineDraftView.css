@@ -19,10 +19,6 @@
   --metal-bottom: #151b23;
 }
 
-.discipline-draft .combatant-panel__name {
-  background: linear-gradient(#292f38, #141c25);
-}
-
 .discipline-draft__picks {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
