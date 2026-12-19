@@ -89,7 +89,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
       <header className="combat-toolbar">{actions}<CombatRequestNotice request={request} /></header>
 
       <div className="discipline-draft__field">
-        <CombatantPanel label="Player" name={roster.name}>
+        <CombatantPanel label="Player">
           <DraftPicks picks={draft.picked.player} quota={draft.rules.quotas.player} />
         </CombatantPanel>
         <div ref={choicesRef} className="discipline-draft__choices" role="group" aria-label="Disciplines">
@@ -131,7 +131,7 @@ export function DisciplineDraftView({ draft, roster, monster, onPick, onStart, a
             );
           })}
         </div>
-        <CombatantPanel label="Opponent" name={monster.name} monster={monster}>
+        <CombatantPanel label="Opponent" monster={monster}>
           <DraftPicks picks={draft.picked.opponent} quota={draft.rules.quotas.opponent} />
         </CombatantPanel>
       </div>

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, us
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
 import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
-import { canDrawMatchCard, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { canDrawMatchCard, getBoardPower, getBoardShield, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 import { useClickSound } from '../../../hooks/useClickSound';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
 import { useRuneSound } from '../../../hooks/useRuneSound';
 import type { CombatRequestState } from '../hooks/useGameSession';
+import { CombatCounter } from './CombatCounter';
 import { CombatantPanel } from './CombatantPanel';
 import { CombatHand } from './CombatHand';
 import { CombatLogControl } from './CombatLog';
@@ -73,8 +74,8 @@ function BoardRune({ card, cell, owner, animation, pulses, decorative = false }:
       className="combat-board__rune" data-owner={owner}>
       <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow pulses={pulses} />
       <div aria-hidden="true" className="combat-board__rune-stats">
-        <CombatStatBadge stat="power" value={cell.power} />
-        <CombatStatBadge stat="shield" value={cell.shield} />
+        <CombatCounter label="Power" value={cell.power} />
+        <CombatCounter label="Shield" value={cell.shield} />
       </div>
     </div>
   );
@@ -362,14 +363,14 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       </header>
       <div className="combat-field">
         <div className="combat-sidebar combat-player">
-          <CombatantPanel label="Player" name={player.name} counterMotion={counterMotion('player')} stats={{
+          <CombatantPanel label="Player" counterMotion={counterMotion('player')} stats={{
             health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
           }} />
           {!match.result && (
             <div className="combat-actions">
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
                 className="combat-button combat-button--draw">
-                DRAW <CombatStatBadge stat="focus" value={DRAW_FOCUS_COST} />
+                DRAW <CombatStatBadge stat="focus" />
               </button>
               <div ref={turnControlRef}>
                 <EndTurnControl
@@ -462,7 +463,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           </tbody>
         </table>
         <div className="combat-sidebar combat-opponent">
-          <CombatantPanel label="Opponent" name={opponent.name} monster={monster} counterMotion={counterMotion('opponent')} stats={{
+          <CombatantPanel label="Opponent" monster={monster} counterMotion={counterMotion('opponent')} stats={{
             health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
           }}>
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
