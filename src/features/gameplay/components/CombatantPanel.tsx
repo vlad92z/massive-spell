@@ -2,15 +2,17 @@ import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { animate, useMotionValue, useMotionValueEvent } from 'framer-motion';
 import wizardImage from '../../../assets/combat/portraits/wizard.jpg';
+import { BASE_FOCUS } from '../../../utils/sharedCombatQueries';
 import type { MonsterDefinition } from '../../../utils/monsterCatalog';
 import type { CounterMotion } from './combatBoardMotion';
+import { CombatStatBadge } from './CombatStatBadge';
 import { monsterCombatPortraits } from './combatPortraits';
 import './CombatantPanel.css';
 
 const reelDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
 function CombatCounter({ label, value, motion }: {
-  label: 'Health' | 'Power' | 'Focus' | 'Shield';
+  label: 'Health' | 'Power' | 'Shield';
   value: number;
   motion?: CounterMotion;
 }) {
@@ -40,7 +42,7 @@ function CombatCounter({ label, value, motion }: {
     <div className="combat-counter" data-stat={label.toLowerCase()} title={label}>
       <dt className="sr-only">{label}</dt>
       <dd>
-        <span className="sr-only" aria-live={label === 'Focus' ? 'polite' : undefined}>{value}</span>
+        <span className="sr-only">{value}</span>
         <span className="combat-counter__window" aria-hidden="true">
           {displayed < 0 && <span>−</span>}
           {Array.from({ length: digitCount }, (_, index) => {
@@ -62,9 +64,8 @@ function CombatCounter({ label, value, motion }: {
   );
 }
 
-export function CombatantPanel({ label, name, monster, stats, counterMotion, children }: {
+export function CombatantPanel({ label, monster, stats, counterMotion, children }: {
   label: 'Player' | 'Opponent';
-  name: string;
   monster?: Pick<MonsterDefinition, 'id'>;
   stats?: { health: number; power: number; focus: number; shield: number };
   counterMotion?: { health?: CounterMotion; power?: CounterMotion };
@@ -77,15 +78,23 @@ export function CombatantPanel({ label, name, monster, stats, counterMotion, chi
       {image && (
         <div className="combatant-panel__portrait">
           <img src={image} alt="" />
+          {stats && (
+            <div className="combatant-panel__focus" role="img" aria-label={`${stats.focus} Focus`} aria-live="polite">
+              {Array.from({ length: BASE_FOCUS }, (_, index) => (
+                <span key={index} className={index >= stats.focus ? 'combatant-panel__focus-empty' : undefined} aria-hidden="true">
+                  <CombatStatBadge stat="focus" />
+                </span>
+              ))}
+              {stats.focus > BASE_FOCUS && <span className="combatant-panel__focus-extra" aria-hidden="true">+{stats.focus - BASE_FOCUS}</span>}
+            </div>
+          )}
         </div>
       )}
-      <h2 className="combatant-panel__name" title={name}>{name}</h2>
       {stats && (
         <dl className="combatant-panel__counters">
           <CombatCounter label="Health" value={stats.health} motion={counterMotion?.health} />
           <CombatCounter label="Shield" value={stats.shield} />
           <CombatCounter label="Power" value={stats.power} motion={counterMotion?.power} />
-          <CombatCounter label="Focus" value={stats.focus} />
         </dl>
       )}
       {children}

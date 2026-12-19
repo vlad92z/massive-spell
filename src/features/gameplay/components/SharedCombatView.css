@@ -72,19 +72,13 @@
 
 .combat-sidebar > .combatant-panel {
   grid-area: auto;
-  grid-template-rows: minmax(0, max-content) auto auto;
+  grid-template-rows: minmax(0, max-content) auto;
   width: 100%;
   min-height: 0;
 }
 
 .combat-sidebar .combatant-panel__portrait { grid-row: 1; width: 100%; min-height: 0; max-height: 100%; }
-.combat-sidebar .combatant-panel__name {
-  grid-row: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.combat-sidebar .combatant-panel__counters { grid-row: 3; }
+.combat-sidebar .combatant-panel__counters { grid-row: 2; }
 
 .combat-board {
   --bevel: var(--frame-width);

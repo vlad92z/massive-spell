@@ -97,23 +97,24 @@ describe('Adventure route', () => {
     expect(opening.match(/<tr>/g)).toHaveLength(4);
     expect(opening.match(/aria-label="Empty square"/g)).toHaveLength(16);
     expect(opening).toContain('5 runes in hand');
-    expect(opening).toMatch(/>DRAW <span class="combat-stat-badge combat-stat-badge--focus font-pixel">1<span class="sr-only"> focus<\/span>/);
+    expect(opening).toMatch(/>DRAW <span class="combat-stat-badge combat-stat-badge--focus font-pixel"><span class="sr-only"> focus<\/span>/);
     expect(opening).not.toContain('Ice Block');
     expect(opening).not.toContain('Round 1 / 40');
     expect(opening).not.toContain('combat-board__rune');
     expect(opening).toMatch(/combat-stat-badge--shield[^>]*>0<span class="sr-only"> shield<\/span><\/span><span[^>]*>Firebolt/);
     expect(opening).toMatch(/aria-label="Player".*aria-label="Shared board".*aria-label="Opponent"/);
-    expect(opening).toMatch(/<\/section><div class="combat-actions">.*>DRAW .*End Turn<\/button>.*aria-label="Shared board"/);
+    expect(opening).toMatch(/<\/section><div class="combat-actions">.*>DRAW .*END<\/button>.*aria-label="Shared board"/);
     const playerPanel = opening.match(/<section aria-label="Player".*?<\/section>/)?.[0];
     const opponentPanel = opening.match(/<section aria-label="Opponent".*?<\/section>/)?.[0];
     const opponentHand = opening.match(/<ul aria-label="Opponent hand".*?<\/ul>/)?.[0];
     expect(opponentHand?.match(/shared-rune-card--back/g)).toHaveLength(5);
     expect(opponentHand).not.toContain('data-discipline');
-    expect(playerPanel).toMatch(/wizard\.jpg.*<h2[^>]*>Arcane Apprentice<\/h2>.*<dl/);
-    expect(opponentPanel).toMatch(/goblin\.jpg.*<h2[^>]*>Goblin<\/h2>.*<dl/);
-    expect(playerPanel).toMatch(/data-stat="health".*data-stat="shield".*data-stat="power".*data-stat="focus"/);
+    expect(playerPanel).toMatch(/wizard\.jpg.*aria-label="3 Focus".*<dl/);
+    expect(opponentPanel).toMatch(/goblin\.jpg.*aria-label="6 Focus".*<dl/);
+    expect(playerPanel).toMatch(/data-stat="health".*data-stat="shield".*data-stat="power"/);
     expect(playerPanel).toMatch(/<dt class="sr-only">Health<\/dt><dd><span class="sr-only">75<\/span>/);
-    expect(opponentPanel).toMatch(/>Focus<\/dt><dd><span class="sr-only" aria-live="polite">6<\/span>/);
+    expect(playerPanel?.match(/combatant-panel__focus-empty/g)).toHaveLength(3);
+    expect(opponentPanel).not.toContain("combatant-panel__focus-empty");
     expect(playerPanel).not.toContain('Fire · Wind · Life');
     expect(opponentPanel).not.toContain('Frost · Void · Lightning');
 
@@ -567,7 +568,7 @@ describe('Adventure route', () => {
     expect(targets).toEqual([{ row: 0, column: 0 }, { row: 0, column: 2 }]);
     expect(html.match(/aria-label="Destroy at row \d+, column \d+"/g)).toHaveLength(targets.length);
     expect(html.match(/<table.*?<\/table>/)?.[0]).not.toContain('tabindex="0"');
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>End Turn<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>END<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>DRAW /);
 
     const choice = applyMatchCommand(pending, { type: 'select-target', seat: 'player', position: targets[0] }, catalog, () => 0);
@@ -591,7 +592,7 @@ describe('Adventure route', () => {
 
     for (let draws = 0; draws < 2; draws += 1) dispatch({ type: 'draw-card', seat: 'player' });
     const spent = renderCombat(store.getState().match);
-    expect(spent).toMatch(/>Focus<\/dt><dd><span class="sr-only" aria-live="polite">0<\/span>/);
+    expect(spent).toContain('aria-label="0 Focus"');
     expect(spent).toMatch(/<button[^>]*disabled=""[^>]*>DRAW /);
     expect(spent).toContain('title="End turn"');
   });

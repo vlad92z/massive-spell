@@ -20,8 +20,9 @@
 }
 
 .combatant-panel__portrait {
+  position: relative;
   overflow: hidden;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1.15;
   border: 2px solid #5d5b5c;
   border-inline-color: color-mix(in srgb, var(--portrait-accent), #273039 55%);
   border-radius: 5px 2px;
@@ -36,21 +37,30 @@
   object-fit: cover;
 }
 
-.combatant-panel__name {
-  margin: 2px 0 clamp(3px, 0.42vw, 7px);
-  padding: 0.2em 0.1em;
-  border-block: 1px solid #80776b;
-  background: linear-gradient(#372f2a, #211e1c);
-  font-size: clamp(0.625rem, 9cqi, 1.25rem);
-  font-weight: 700;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-  text-shadow: 0 2px #131013;
+.combatant-panel__focus {
+  --badge-size: clamp(0.65rem, 12cqi, 1.25rem);
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.combatant-panel__focus-empty .combat-stat-badge {
+  background: #17121cbb;
+  box-shadow: 0 0 0 1px #101014, inset 0 0 3px #000;
+}
+
+.combatant-panel__focus-extra {
+  color: white;
+  font-size: clamp(0.6rem, 8cqi, 0.85rem);
+  text-shadow: 1px 1px 2px #000;
 }
 
 .combatant-panel__counters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(2px, 0.32vw, 5px);
   padding: clamp(3px, 0.4vw, 7px);
   border: 1px solid #7b6e63;
