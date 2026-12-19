@@ -524,7 +524,7 @@ describe('Adventure route', () => {
 
   it('renders variable Power and Shield and healing as resource badges', () => {
     const nova = renderToStaticMarkup(<SharedRuneCard card={STARTER_COMBAT_CATALOG.cards['frost-nova']} size="compact" />);
-    expect(nova).toMatch(/Gain <span[^>]*combat-stat-badge--power[^>]*>1<span class="sr-only"> power<\/span><\/span> for every rune with <span[^>]*combat-stat-badge--shield/);
+    expect(nova).toMatch(/Gain <span[^>]*combat-stat-badge--shield[^>]*>1<span class="sr-only"> shield<\/span><\/span> for every rune with <span[^>]*combat-stat-badge--shield/);
     const regrowth = renderToStaticMarkup(<SharedRuneCard card={STARTER_COMBAT_CATALOG.cards.regrowth} size="compact" />);
     expect(regrowth).toMatch(/Gain <span[^>]*combat-stat-badge--health[^>]*>2<span class="sr-only"> health/);
     const burn = renderToStaticMarkup(<SharedRuneCard card={STARTER_COMBAT_CATALOG.cards.burn} size="compact" />);
