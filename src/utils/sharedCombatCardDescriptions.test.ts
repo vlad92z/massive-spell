@@ -20,7 +20,7 @@ describe('describeSharedCombatEffects', () => {
       burn: ['Consume a rune', "End: Lose Health equal to this rune's Power + Shield"],
       'ice-block': ['End: Give all adjacent runes 1 Shield'],
       tailwind: ['Gain 1 Focus', 'Overload: Gain 1 Focus'],
-      darkness: ['End: Destroy all runes tied for lowest Power'],
+      darkness: ['End: Destroy the rune with the lowest Power'],
       restore: ['Gain 1 Health for every adjacent rune'],
       circuit: ['Overload: Destroy all adjacent runes'],
       pyre: ['Gain 1 Power for every adjacent rune. Lose that much Health'],

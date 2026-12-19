@@ -49,7 +49,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'scorch-fire': return 'Adjacent runes gain 1 Power. Lose 1 Health for each adjacent rune';
     case 'return-highest-enemy': return 'Return the enemy rune with the highest Power';
     case 'self-damage': return effect.amount === 'consumed-power' ? 'Lose Health equal to its Power' : effect.amount === 'source-stats' ? "Lose Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Lose Health equal to this rune's Power" : `Lose ${effect.amount} Health`;
-    case 'destroy-lowest-power': return 'Destroy all runes tied for lowest Power';
+    case 'destroy-lowest-power': return 'Destroy the rune with the lowest Power';
     case 'return-self': return 'Return this to your hand';
     case 'destroy-self': return 'Destroy this rune';
     case 'return': if (effect.selection !== 'random' && Object.keys(effect.filter).length === 0) return 'Return a rune';

@@ -191,6 +191,10 @@
   flex: none;
 }
 
+.combat-board__socket--ineligible .combat-board__rune {
+  filter: brightness(0.45);
+}
+
 .combat-board__target {
   position: absolute;
   inset: 2px;
@@ -198,7 +202,7 @@
   place-items: center;
   border: 2px solid #d1a756;
   border-radius: 3px;
-  background: #211b1080;
+  background: transparent;
   color: #fff8d8;
   font: 700 clamp(0.5rem, var(--slot-size) * 0.19, 1rem) / 1 var(--combat-type);
 }
