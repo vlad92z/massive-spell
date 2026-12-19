@@ -420,7 +420,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                         }
                       }}
                       onBlur={() => setFocusedPosition(null)}>
-                      <div className="combat-board__socket combat-slate-socket">
+                      <div className={`combat-board__socket combat-slate-socket${card && (pendingTarget || currentCard?.consume) && !legal && !boardMotion ? " combat-board__socket--ineligible" : ""}`}>
                         {removed?.map((rune) => {
                           const fadeOut = `rune-fade-out ${RUNE_FADE_MS}ms ease ${rune.delay}ms`;
                           const animation = rune.cardId === placed?.cardId
