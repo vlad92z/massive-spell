@@ -506,11 +506,13 @@ describe('Adventure route', () => {
     expect(renderCombat(attacked)).toMatch(/>Power<\/dt><dd><span class="sr-only">8<\/span>/);
   });
 
-  it('places Power and Shield side by side in the title box', () => {
+  it.each(['compact', 'hand'] as const)('overlays stats and Focus cost above the %s card title', (size) => {
     const card = { ...STARTER_COMBAT_CATALOG.cards.rimeguard, consume: { owner: 'friendly' },
       passive: { trigger: 'end-turn', effect: { type: 'grant-shield', amount: 1 } } } as const;
-    const html = renderToStaticMarkup(<SharedRuneCard card={card} size="compact" />);
-    expect(html).toMatch(/shared-rune-card__box shared-rune-card__header"><span[^>]*combat-stat-badge--power[^>]*>2<span class="sr-only"> power<\/span><\/span><span[^>]*combat-stat-badge--shield[^>]*>3<span class="sr-only"> shield<\/span><\/span><span[^>]*>Ice Block<\/span><\/span><span class="shared-rune-card__artwork"/);
+    const html = renderToStaticMarkup(<SharedRuneCard card={card} size={size} />);
+    expect(html).toMatch(/shared-rune-card__stats"><span[^>]*combat-stat-badge--power[^>]*>2<span class="sr-only"> power<\/span><\/span><span[^>]*combat-stat-badge--shield[^>]*>5<span class="sr-only"> shield/);
+    expect(html).toMatch(/shared-rune-card__cost" role="img" aria-label="Costs 3 Focus".*shared-rune-card__title font-pixel">Ice Block/);
+    expect(html.match(/combat-stat-badge--focus/g)).toHaveLength(3);
     expect(html).toMatch(/shared-rune-card__artwork"><span class="combat-rune-artwork" data-owner="player".*ice-block\.jpg.*combat-rune-artwork__symbol/);
     expect(html).toContain('<span class="shared-rune-card__box shared-rune-card__effects"><span><strong>Consume</strong> a friendly rune</span></span>');
     expect(html).toMatch(/shared-rune-card__effects--passive"><span><strong>End:<\/strong> <span class="shared-rune-card__stat-effect">Gain\s+<span[^>]*combat-stat-badge--shield[^>]*>1<span class="sr-only"> shield/);
