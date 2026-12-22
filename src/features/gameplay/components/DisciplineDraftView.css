@@ -34,9 +34,6 @@
   border-radius: 2px;
 }
 
-.discipline-draft__choice[data-owner='player'] { --metal: var(--combat-blue); }
-.discipline-draft__choice[data-owner='opponent'] { --metal: var(--combat-orange); }
-
 .discipline-draft__choice:disabled { filter: brightness(0.7); }
 .discipline-draft__choice:enabled { cursor: pointer; }
 

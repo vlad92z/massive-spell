@@ -13,9 +13,11 @@ function isQuickPlayDraft(value: unknown): value is DisciplineDraft {
   const quota = STANDARD_DRAFT_RULES.quotas.player;
   const schedule = STANDARD_DRAFT_RULES.schedule;
   const picks = [...picked.player, ...picked.opponent];
-  return picked.player.length === picked.opponent.length && picked.player.length <= quota
+  const awaitingOpponent = picked.player.length === picked.opponent.length + 1;
+  const nextSeat = awaitingOpponent ? 'opponent' : picked.player.length === quota ? null : 'player';
+  return (awaitingOpponent || picked.player.length === picked.opponent.length) && picked.player.length <= quota
     && new Set(picks).size === picks.length
-    && value.activeSeat === (picked.player.length === quota ? null : 'player')
+    && value.activeSeat === nextSeat
     && rules.schedule.length === schedule.length
     && rules.schedule.every(({ seat, count }, index) => seat === schedule[index].seat && count === schedule[index].count)
     && (['player', 'opponent'] as const).every((seat) => value.forced[seat].length === 0

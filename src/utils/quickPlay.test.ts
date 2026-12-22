@@ -13,6 +13,7 @@ function finishDraft(session: QuickPlaySession) {
   while (ready.draft?.activeSeat) {
     const [disciplineId] = getDraftOptions(ready.draft, 'player');
     ready = advanceQuickPlay(ready, { type: 'pick', disciplineId });
+    while (ready.draft?.activeSeat === 'opponent') ready = advanceQuickPlay(ready, { type: 'opponent-draft-pick' });
   }
   return advanceQuickPlay(ready, { type: 'start-match' });
 }
@@ -36,15 +37,23 @@ describe('Quick Play', () => {
     expect(advanceQuickPlay(initial, { type: 'start-match' })).toBe(initial);
     const picked = advanceQuickPlay(initial, { type: 'pick', disciplineId: 'fire' });
     expect(picked.draft?.picked.player).toEqual(['fire']);
-    expect(picked.draft?.picked.opponent).toHaveLength(1);
-    const locked = picked.draft!.picked.opponent[0];
-    expect(advanceQuickPlay(picked, { type: 'pick', disciplineId: locked })).toBe(picked);
+    expect(picked.draft?.picked.opponent).toHaveLength(0);
+    expect(picked.draft?.activeSeat).toBe('opponent');
+    expect(picked.randomState).toBe(initial.randomState);
+    expect(advanceQuickPlay(picked, { type: 'pick', disciplineId: 'frost' })).toBe(picked);
     saveQuickPlayState(picked);
     const restored = loadQuickPlayState();
     expect(restored).toEqual(picked);
 
-    const session = finishDraft(restored!);
-    expect(session).toEqual(finishDraft(picked));
+    const reply = advanceQuickPlay(restored!, { type: 'opponent-draft-pick' });
+    expect(reply.draft?.picked.opponent).toHaveLength(1);
+    expect(reply.draft?.activeSeat).toBe('player');
+    expect(advanceQuickPlay(reply, { type: 'opponent-draft-pick' })).toBe(reply);
+    const locked = reply.draft!.picked.opponent[0];
+    expect(advanceQuickPlay(reply, { type: 'pick', disciplineId: locked })).toBe(reply);
+
+    const session = finishDraft(reply);
+    expect(session).toEqual(finishDraft(advanceQuickPlay(picked, { type: 'opponent-draft-pick' })));
     const match = session.match!;
     const { player, opponent } = match.sides;
     expect(match.combatLog).toEqual([]);

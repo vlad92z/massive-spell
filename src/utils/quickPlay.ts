@@ -16,6 +16,7 @@ export type QuickPlaySession = {
 
 export type QuickPlayAction = MatchCommand
   | { type: 'pick'; disciplineId: string }
+  | { type: 'opponent-draft-pick' }
   | { type: 'start-match' }
   | { type: 'opponent-step' };
 
@@ -65,9 +66,12 @@ export function advanceQuickPlay(
     const random = createRandomStream(randomState);
     if (action.type === 'pick') {
       const picked = pickDiscipline(draft, 'player', action.disciplineId);
-      if (picked === draft) return session;
-      const options = getDraftOptions(picked, 'opponent');
-      const reply = pickDiscipline(picked, 'opponent', options[randomIndex(options.length, random.next)]);
+      return picked === draft ? session : { ...session, draft: picked };
+    }
+    if (action.type === 'opponent-draft-pick') {
+      const options = getDraftOptions(draft, 'opponent');
+      if (!options.length) return session;
+      const reply = pickDiscipline(draft, 'opponent', options[randomIndex(options.length, random.next)]);
       return { ...session, draft: reply, randomState: random.getState() };
     }
     if (action.type !== 'start-match' || draft.activeSeat !== null) return session;
@@ -76,7 +80,7 @@ export function advanceQuickPlay(
       entries: quickPlayEntries(draft.picked.player), rules: { ...QUICK_PLAY_MATCH_RULES, firstSeat },
     }, signal), applyUpdate);
   }
-  if (action.type === 'pick' || action.type === 'start-match' || match.result) return session;
+  if (action.type === 'pick' || action.type === 'opponent-draft-pick' || action.type === 'start-match' || match.result) return session;
   if (action.type === 'opponent-step') {
     if (match.activeSeat !== 'opponent') return session;
     return mapCombatUpdate(combatEngine({ type: 'opponent-step', randomState, match,

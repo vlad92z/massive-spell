@@ -67,21 +67,20 @@ describe('Adventure route', () => {
     expect(map).toContain('Explore right 75 road from tile 0, 0');
     const initialDraft = advanceAdventure(session, { type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' } });
     let draftSession = advanceAdventure(initialDraft, { type: 'pick', disciplineId: 'fire' });
+    const pending = render(draftSession);
+    expect(pending).not.toContain('data-choice="fire"');
+    expect(pending).toContain('data-choice="frost"');
+    draftSession = advanceAdventure(draftSession, { type: 'opponent-draft-pick' });
     const draft = render(draftSession);
     expect(draft).toContain('aria-label="Discipline Draft"');
     expect(draft).not.toContain('<h1');
-    expect(draft).toMatch(/data-owner="player" aria-label="Fire · Your pick"/);
-    expect(draft).toMatch(/data-owner="opponent" aria-label="Frost · Goblin’s pick"/);
-    expect(draft).not.toMatch(/discipline-draft__status">(?:Your pick|Goblin’s pick)/);
+    expect(draft).not.toMatch(/data-choice="(?:fire|frost)"/);
+    expect(draft.match(/data-choice=/g)).toHaveLength(4);
     expect(draft.match(/class="discipline-draft__slot combat-slate-socket"/g)).toHaveLength(6);
-    expect(draft.match(/data-static="true"/g)).toHaveLength(8);
-    expect(draft).toContain('class="discipline-rune-art board-fire"');
-    for (const disciplineId of ['frost', 'wind', 'void', 'life', 'lightning']) {
-      expect(draft).toContain(`class="discipline-rune-art board-element board-element--${disciplineId}"`);
-    }
     expect(draft).not.toMatch(/Shared board|Start Match|Firebolt|1 \/ 3 picked/);
     for (const disciplineId of ['wind', 'lightning']) {
       draftSession = advanceAdventure(draftSession, { type: 'pick', disciplineId });
+      draftSession = advanceAdventure(draftSession, { type: 'opponent-draft-pick' });
     }
     const complete = render(draftSession);
     expect(complete).toContain('>Start</button>');

@@ -88,7 +88,8 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
 
   if (draft) return <DisciplineDraftView draft={draft} monster={MONSTER_CATALOG.goblin}
     playerHealth={QUICK_PLAY_ROSTER.maxHealth} opponentHealth={QUICK_PLAY_ROSTER.maxHealth} actions={exit} request={request}
-    onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />;
+    onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onOpponentPick={() => act({ type: 'opponent-draft-pick' })} opponentDelay={OPPONENT_ACTION_DELAY_MS}
+    onStart={() => act({ type: 'start-match' })} />;
 
   return (
     <SharedCombatView match={match} boardMotion={boardMotion} handCardBoundsRef={handCardBoundsRef} request={request} dispatch={act} actions={(

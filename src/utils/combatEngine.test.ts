@@ -13,6 +13,7 @@ it('uses the injected Adventure engine for the opening deal and paid draws', asy
   while (draft.draft?.activeSeat) {
     const [disciplineId] = getDraftOptions(draft.draft, 'player');
     draft = advanceAdventure(draft, { type: 'pick', disciplineId });
+    while (draft.draft?.activeSeat === 'opponent') draft = advanceAdventure(draft, { type: 'opponent-draft-pick' });
   }
 
   const engine = vi.fn<CombatEngine>(async (request) => {

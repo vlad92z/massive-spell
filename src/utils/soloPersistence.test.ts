@@ -21,6 +21,7 @@ function firstMatch() {
   while (session.draft?.activeSeat) {
     const [disciplineId] = getDraftOptions(session.draft, 'player');
     session = advanceAdventure(session, { type: 'pick', disciplineId });
+    while (session.draft?.activeSeat === 'opponent') session = advanceAdventure(session, { type: 'opponent-draft-pick' });
   }
   return advanceAdventure(session, { type: 'start-match' });
 }
@@ -86,11 +87,14 @@ describe('Adventure save and resume', () => {
     reload(createAdventureSession(42));
     const once = advanceAdventure(firstDraft(), { type: 'pick', disciplineId: 'fire' });
     expect(once.draft?.picked.player).toEqual(['fire']);
-    expect(once.draft?.picked.opponent).toHaveLength(1);
-    let restored = reload(once);
+    expect(once.draft?.picked.opponent).toHaveLength(0);
+    expect(once.draft?.activeSeat).toBe('opponent');
+    let restored = advanceAdventure(reload(once), { type: 'opponent-draft-pick' });
+    expect(restored.draft?.picked.opponent).toHaveLength(1);
     while (restored.draft?.activeSeat) {
       const [disciplineId] = getDraftOptions(restored.draft, 'player');
       restored = advanceAdventure(restored, { type: 'pick', disciplineId });
+      while (restored.draft?.activeSeat === 'opponent') restored = advanceAdventure(restored, { type: 'opponent-draft-pick' });
     }
     const started = advanceAdventure(reload(restored), { type: 'start-match' });
     expect(started.match?.sides.player.hand).toHaveLength(5);

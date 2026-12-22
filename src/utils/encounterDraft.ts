@@ -12,12 +12,19 @@ export interface EncounterDraft {
   draft: DisciplineDraft;
 }
 
+export function pickEncounterOpponentDiscipline(draft: DisciplineDraft, monster: MonsterDefinition): DisciplineDraft {
+  const options = getDraftOptions(draft, 'opponent');
+  if (!options.length) return draft;
+  const pick = monster.sharedCombat.preferredDisciplines.find((id) => options.includes(id)) ?? options[0];
+  return pickDiscipline(draft, 'opponent', pick);
+}
+
 function runOpponentDraft(session: EncounterDraft): EncounterDraft {
   let { draft } = session;
   while (draft.activeSeat === 'opponent') {
-    const options = getDraftOptions(draft, 'opponent');
-    const pick = session.monster.sharedCombat.preferredDisciplines.find((id) => options.includes(id)) ?? options[0];
-    draft = pickDiscipline(draft, 'opponent', pick);
+    const next = pickEncounterOpponentDiscipline(draft, session.monster);
+    if (next === draft) break;
+    draft = next;
   }
   return { ...session, draft };
 }

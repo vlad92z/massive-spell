@@ -138,7 +138,8 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
           <DisciplineDraftView
             draft={draft} monster={MONSTER_CATALOG[encounter.monsterId]}
             playerHealth={run.roster.maxHealth} opponentHealth={getSharedMonsterHealth(MONSTER_CATALOG[encounter.monsterId])}
-            actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
+            actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onOpponentPick={() => act({ type: 'opponent-draft-pick' })} opponentDelay={OPPONENT_ACTION_DELAY_MS}
+            onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="woodland-screen grid place-items-center p-4">

@@ -1,8 +1,8 @@
 import type { CombatEngine, CombatRequest, GameTransition } from '../types/combatEngine';
 import type { MapTravelTarget } from '../types/game';
 import type { CombatCatalog, MatchCommand, SharedMatch } from '../types/sharedCombat';
-import type { DisciplineDraft } from './disciplineDraft';
-import { createEncounterDraft, pickEncounterDiscipline } from './encounterDraft';
+import { pickDiscipline, type DisciplineDraft } from './disciplineDraft';
+import { createEncounterDraft, pickEncounterOpponentDiscipline } from './encounterDraft';
 import { localCombatEngine, mapCombatUpdate } from './localCombatEngine';
 import { MONSTER_CATALOG } from './monsterCatalog';
 import { createMonsterRoster } from './monsterFactory';
@@ -27,6 +27,7 @@ export interface AdventureSession {
 export type AdventureAction =
   | { type: 'travel'; target: MapTravelTarget }
   | { type: 'pick'; disciplineId: string }
+  | { type: 'opponent-draft-pick' }
   | { type: 'start-match' }
   | { type: 'combat'; command: MatchCommand }
   | { type: 'opponent-step' }
@@ -126,12 +127,14 @@ export function advanceAdventure(
       return { ...session, run: nextRun, randomState: random.getState(), draft: encounter
         ? createEncounterDraft(encounter.monsterId, undefined, run.roster).draft : null };
     }
-    case 'pick': {
+    case 'pick':
+    case 'opponent-draft-pick': {
       const encounter = run.map.activeEncounter;
       if (run.phase !== 'encounter' || !draft || !encounter || session.match) return session;
-      const monster = MONSTER_CATALOG[encounter.monsterId];
-      const next = pickEncounterDiscipline({ draft, player: run.roster, monster, opponent: createMonsterRoster(monster) }, action.disciplineId);
-      return next.draft === draft ? session : { ...session, draft: next.draft };
+      const next = action.type === 'pick'
+        ? pickDiscipline(draft, 'player', action.disciplineId)
+        : pickEncounterOpponentDiscipline(draft, MONSTER_CATALOG[encounter.monsterId]);
+      return next === draft ? session : { ...session, draft: next };
     }
     case 'start-match':
     case 'combat':
