@@ -1,10 +1,10 @@
-import type { PointerEvent, Ref } from 'react';
+import type { PointerEvent, ReactNode, Ref } from 'react';
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import { getHandCardRotation } from './Player/handCardLayout';
 import { SharedRuneCard } from './SharedRuneCard';
 import './CombatHand.css';
 
-export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, returnDelays }: {
+export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, returnDelays, renderCard }: {
   label?: string;
   listRef?: Ref<HTMLUListElement>;
   disabled?: boolean;
@@ -13,8 +13,9 @@ export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, di
   onCardPointerDown?: (id: string, event: PointerEvent<HTMLButtonElement>) => void;
   returnDelays?: ReadonlyMap<string, number>;
 } & (
-  | { faceDown: true; cards: readonly { id: string; card?: never }[] }
-  | { faceDown?: false; cards: readonly { id: string; card: CombatCardDefinition }[] }
+  | { faceDown: true; cards: readonly { id: string; card?: never }[]; renderCard?: never }
+  | { faceDown?: false; cards: readonly { id: string; card: CombatCardDefinition }[]; renderCard?: never }
+  | { faceDown?: false; cards: readonly { id: string; card?: never }[]; renderCard: (id: string, index: number) => ReactNode }
 )) {
   return (
     <ul ref={listRef} aria-label={label} className="combat-hand" data-face-down={faceDown || undefined}
@@ -28,6 +29,7 @@ export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, di
             style={{ transform: `rotate(${getHandCardRotation(cards.length, index)}deg)`,
               animationDelay: returnDelay === undefined ? undefined : `${returnDelay}ms` }}>
             {faceDown ? <div className="shared-rune-card shared-rune-card--hand shared-rune-card--back" />
+              : renderCard ? renderCard(id, index)
               : card && <SharedRuneCard card={card} size="hand" disabled={disabled} isSelected={isSelected}
                 onClick={onSelect && (() => onSelect(id))}
                 onPointerDown={onCardPointerDown && ((event) => onCardPointerDown(id, event))} />}

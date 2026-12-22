@@ -11,10 +11,11 @@ import './CombatantPanel.css';
 export function CombatantPanel({ label, monster, stats, counterMotion, children }: {
   label: 'Player' | 'Opponent';
   monster?: Pick<MonsterDefinition, 'id'>;
-  stats?: { health: number; power: number; focus: number; shield: number };
+  stats?: { health: number; power: number; focus?: number; shield: number };
   counterMotion?: { health?: CounterMotion; power?: CounterMotion };
   children?: ReactNode;
 }) {
+  const focus = stats?.focus;
   const image = label === 'Player' ? wizardImage : monster && monsterCombatPortraits[monster.id];
 
   return (
@@ -22,10 +23,10 @@ export function CombatantPanel({ label, monster, stats, counterMotion, children 
       {image && (
         <div className="combatant-panel__portrait">
           <img src={image} alt="" />
-          {stats && (
-            <div className="combatant-panel__focus" role="img" aria-label={`${stats.focus} Focus`} aria-live="polite">
-              {Array.from({ length: Math.max(BASE_FOCUS, stats.focus) }, (_, index) => (
-                <span key={index} className={index >= stats.focus ? 'combatant-panel__focus-empty' : index >= BASE_FOCUS ? 'combatant-panel__focus-bonus' : undefined} aria-hidden="true">
+          {focus !== undefined && (
+            <div className="combatant-panel__focus" role="img" aria-label={`${focus} Focus`} aria-live="polite">
+              {Array.from({ length: Math.max(BASE_FOCUS, focus) }, (_, index) => (
+                <span key={index} className={index >= focus ? 'combatant-panel__focus-empty' : index >= BASE_FOCUS ? 'combatant-panel__focus-bonus' : undefined} aria-hidden="true">
                   <CombatStatBadge stat="focus" />
                 </span>
               ))}
