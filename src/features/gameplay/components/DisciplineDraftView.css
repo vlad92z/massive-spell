@@ -151,3 +151,33 @@
   width: 88%;
   height: 88%;
 }
+
+/* The draft uses the same hand and card frame as combat, leaving the field clear. */
+.discipline-draft__field {
+  grid-template-areas: 'player opponent';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 70rem);
+  justify-content: space-between;
+}
+.discipline-draft__field > .combatant-panel:first-child { justify-self: start; }
+.discipline-draft__field > .combatant-panel:last-child { justify-self: end; }
+.discipline-draft__choices.combat-hand {
+  display: flex;
+  grid-area: auto;
+  grid-column: 2;
+  width: 100%;
+  gap: 0.3rem;
+}
+.discipline-draft__choices > div { flex: 0 0 var(--hand-card-width); }
+.discipline-draft__choice.shared-rune-card { grid-template-rows: minmax(0, 1fr) auto repeat(2, var(--effect-row-size)); aspect-ratio: auto; padding: var(--card-inset); text-shadow: none; }
+.discipline-draft__choice[data-owner] { opacity: 0.5; }
+.discipline-draft__choice:disabled:not([data-owner]) { filter: brightness(0.7); }
+.discipline-draft__description { font-weight: normal; }
+.discipline-draft__projectile { position: fixed; z-index: 100; pointer-events: none; }
+.discipline-draft__projectile--lightning {
+  width: 2rem; height: 0.5rem; background: #fff6a0;
+  box-shadow: 0 0 0.5rem 0.2rem #ffd239;
+}
+@media (max-width: 55.99rem) {
+  .discipline-draft__choices.combat-hand { grid-column: 1; justify-content: safe center; }
+}
