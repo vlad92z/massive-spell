@@ -13,6 +13,7 @@ import { saveSoloState, updateLongestSoloRun } from '../../../utils/soloPersiste
 import { AdventureShell } from './AdventureShell';
 import { AdventureRewardModal } from './AdventureRewardModal';
 import { CombatLog } from './CombatLog';
+import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
 import { DisciplineDraftView } from './DisciplineDraftView';
 import { RulesOverlay } from './RulesOverlay';
 import { SharedCombatView } from './SharedCombatView';
@@ -135,8 +136,10 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
           actions={encounterActions} dispatch={dispatchCombat} />}
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
-            draft={draft} roster={run.roster} monster={MONSTER_CATALOG[encounter.monsterId]}
-            actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onStart={() => act({ type: 'start-match' })} />
+            draft={draft} monster={MONSTER_CATALOG[encounter.monsterId]}
+            playerHealth={run.roster.maxHealth} opponentHealth={getSharedMonsterHealth(MONSTER_CATALOG[encounter.monsterId])}
+            actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onOpponentPick={() => act({ type: 'opponent-draft-pick' })} opponentDelay={OPPONENT_ACTION_DELAY_MS}
+            onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="woodland-screen grid place-items-center p-4">

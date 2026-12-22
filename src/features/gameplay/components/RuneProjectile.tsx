@@ -2,7 +2,11 @@ import type { CSSProperties } from 'react';
 import { RUNE_FADE_MS, RUNE_TRAVEL_MS, type ProjectileDiscipline } from './combatBoardMotion';
 import './RuneProjectile.css';
 
-export function RuneProjectile({ discipline }: { discipline: ProjectileDiscipline }) {
+export function RuneProjectile({ discipline, travelMs = RUNE_TRAVEL_MS, durationMs = RUNE_TRAVEL_MS + RUNE_FADE_MS }: {
+  discipline: ProjectileDiscipline;
+  travelMs?: number;
+  durationMs?: number;
+}) {
   switch (discipline) {
     case 'fire':
     case 'void':
@@ -10,7 +14,7 @@ export function RuneProjectile({ discipline }: { discipline: ProjectileDisciplin
     case 'frost': return <span className="combat-icicle"><span /></span>;
     case 'wind': return (
       <span className="combat-wind-projectile" style={{
-        '--projectile-travel': `${RUNE_TRAVEL_MS}ms`, '--projectile-duration': `${RUNE_TRAVEL_MS + RUNE_FADE_MS}ms`,
+        '--projectile-travel': `${travelMs}ms`, '--projectile-duration': `${durationMs}ms`,
       } as CSSProperties}>
         <span /><span /><span />
       </span>

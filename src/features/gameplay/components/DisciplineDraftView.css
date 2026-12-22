@@ -1,107 +1,45 @@
-.discipline-draft {
-  font-family: var(--combat-type);
-}
-
-.discipline-draft__field {
-  --portrait-width: min(100%, 10rem);
-  display: grid;
-  grid-template-areas: 'player opponent' 'choices choices';
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  justify-items: center;
-  gap: clamp(0.7rem, 1.6vw, 1.6rem);
-  width: min(100%, 35rem);
-  margin: clamp(0.75rem, 4dvh, 2.5rem) auto 0;
-}
-
-.discipline-draft__field > .combatant-panel {
-  --metal-top: #343c46;
-  --metal-bottom: #151b23;
+.discipline-draft__board-space {
+  grid-area: board;
+  /* Reserve the combat board's width so the sidebars stay in the same columns. */
+  width: calc(var(--board-columns) * var(--slot-size) + (var(--board-columns) + 1) * var(--slot-gap) + 2 * var(--frame-width));
 }
 
 .discipline-draft__picks {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
+  align-self: start;
   gap: clamp(0.2rem, 0.45vw, 0.5rem);
 }
 
 .discipline-draft__slot {
   position: relative;
   aspect-ratio: 1;
+  width: min(100%, var(--sidebar-controls-height));
+  justify-self: center;
 }
 
-.discipline-draft__slot > :is(.discipline-rune-art, .discipline-draft__image) {
+.discipline-draft__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.discipline-draft__slot > .discipline-draft__image {
   inset: 6%;
+  width: 88%;
+  height: 88%;
   border-radius: 2px;
 }
 
-.discipline-draft__choices {
-  display: grid;
-  grid-area: choices;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.35rem, 0.68vw, 0.8rem);
-  width: 100%;
-}
-
-.discipline-draft__choice {
-  --bevel: clamp(2px, 0.35vw, 6px);
-  --metal-top: #333944;
-  --metal-bottom: #151b23;
-  position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  aspect-ratio: 1.13;
-  width: 100%;
-  min-width: 0;
-  padding: 1px;
-  font-family: inherit;
-  font-weight: 700;
-  text-shadow: 0 2px 2px #05070b;
-}
-
-.discipline-draft__choice[data-owner='player'] { --draft-owner: var(--combat-blue); }
-.discipline-draft__choice[data-owner='opponent'] { --draft-owner: var(--combat-orange); }
-
-.discipline-draft__choice[data-owner] {
-  border-color: var(--draft-owner) color-mix(in srgb, var(--draft-owner), black 45%)
-    color-mix(in srgb, var(--draft-owner), black 60%) color-mix(in srgb, var(--draft-owner), black 25%);
-}
-
-.discipline-draft__choice[data-owner] :is(.discipline-draft__art, .discipline-draft__name) {
-  opacity: 0.48;
-}
-
-.discipline-draft__choice:disabled:not([data-owner]) .discipline-draft__art {
-  filter: brightness(0.55) saturate(0.7);
-}
-
+.discipline-draft__choice:disabled { filter: brightness(0.7); }
 .discipline-draft__choice:enabled { cursor: pointer; }
-.discipline-draft__choice:disabled { pointer-events: none; }
 
 .discipline-draft__choice:enabled:is(:hover, :focus-visible) {
-  z-index: 1;
-  border-color: var(--combat-blue);
   outline: 2px solid var(--combat-blue);
   outline-offset: 1px;
-  box-shadow: 0 0 0.7rem color-mix(in srgb, var(--combat-blue), transparent 48%);
-}
-
-.discipline-draft__art {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  border-radius: 3px 2px 0 0;
-}
-
-.discipline-draft__name {
-  padding: 0.22em 0.05em 0.25em;
-  border-top: 1px solid #9c938877;
-  background: linear-gradient(#202933, #101720);
-  font-size: clamp(0.87rem, 1.9vw, 1.9rem);
-  line-height: 1.1;
 }
 
 .discipline-draft__status {
@@ -118,66 +56,25 @@
   line-height: 1.05;
 }
 
-.discipline-draft .combat-hand {
-  min-height: calc(var(--hand-card-height) + var(--hand-padding-top) + var(--hand-padding-bottom));
-}
-
-.discipline-draft__start {
-  justify-self: end;
-  width: min(100%, 15rem);
-}
-
-@media (min-width: 56rem) {
-  .discipline-draft__field {
-    --portrait-width: 100%;
-    grid-template-areas: 'player choices opponent';
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3.15fr) minmax(0, 1fr);
-    width: min(88.5vw, 92.5rem, 140dvh);
-    margin-top: clamp(0.75rem, 4dvh, 2.5rem);
-  }
-
-  .discipline-draft__start { grid-column: 3; }
-}
-
-.discipline-draft__image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.discipline-draft__slot > .discipline-draft__image {
-  width: 88%;
-  height: 88%;
-}
-
-/* The draft uses the same hand and card frame as combat, leaving the field clear. */
-.discipline-draft__field {
-  grid-template-areas: 'player opponent';
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(100%, 70rem);
-  justify-content: space-between;
-}
-.discipline-draft__field > .combatant-panel:first-child { justify-self: start; }
-.discipline-draft__field > .combatant-panel:last-child { justify-self: end; }
-.discipline-draft__choices.combat-hand {
-  display: flex;
-  grid-area: auto;
-  grid-column: 2;
-  width: 100%;
-  gap: 0.3rem;
-}
-.discipline-draft__choices > div { flex: 0 0 var(--hand-card-width); }
-.discipline-draft__choice.shared-rune-card { grid-template-rows: minmax(0, 1fr) auto repeat(2, var(--effect-row-size)); aspect-ratio: auto; padding: var(--card-inset); text-shadow: none; }
-.discipline-draft__choice[data-owner] { opacity: 0.5; }
-.discipline-draft__choice:disabled:not([data-owner]) { filter: brightness(0.7); }
-.discipline-draft__description { font-weight: normal; }
 .discipline-draft__projectile { position: fixed; z-index: 100; pointer-events: none; }
 .discipline-draft__projectile--lightning {
-  width: 2rem; height: 0.5rem; background: #fff6a0;
+  width: 2rem;
+  height: 0.5rem;
+  background: #fff6a0;
   box-shadow: 0 0 0.5rem 0.2rem #ffd239;
 }
-@media (max-width: 55.99rem) {
-  .discipline-draft__choices.combat-hand { grid-column: 1; justify-content: safe center; }
+
+@media (width < 56rem) {
+  .discipline-draft {
+    /* Keep the combat hand size and overlap without the mobile combat board's minimum height. */
+    --draft-slot-size: clamp(1.5rem, 9vw, 3.5rem);
+  }
+
+  .discipline-draft .combat-field { grid-template-rows: auto minmax(0, 1fr); }
+  .discipline-draft .combat-sidebar { grid-template-rows: auto auto; }
+  .discipline-draft__picks { grid-auto-columns: var(--draft-slot-size); }
+  .discipline-draft > footer > .combat-hand { gap: 0; }
+  .discipline-draft > footer > .combat-hand > li + li {
+    margin-inline-start: calc(-1 * var(--hand-card-overlap));
+  }
 }

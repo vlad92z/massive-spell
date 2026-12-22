@@ -21,7 +21,7 @@ const isSeat = (value: unknown) => value === 'player' || value === 'opponent';
 const hasCard = (id: unknown): id is string => typeof id === 'string' && Object.hasOwn(catalog.cards, id);
 
 export function isSavedDraft(draft: unknown): draft is DisciplineDraft {
-  if (!isRecord(draft) || (draft.activeSeat !== null && draft.activeSeat !== 'player') || !isRecord(draft.rules)) return false;
+  if (!isRecord(draft) || (draft.activeSeat !== null && !isSeat(draft.activeSeat)) || !isRecord(draft.rules)) return false;
   const { schedule, quotas } = draft.rules;
   if (!Array.isArray(schedule) || !isRecord(quotas) || !schedule.every((step) => isRecord(step)
     && (step.seat === 'player' || step.seat === 'opponent') && isInteger(step.count, 1))) return false;
