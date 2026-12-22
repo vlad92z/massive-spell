@@ -7,7 +7,7 @@ import { createRandomStream } from './randomStream';
 import { createSharedMatch } from './sharedCombat';
 import { randomIndex } from './sharedCombatCards';
 import { createStarterRoster, STARTING_HEALTH, SHARED_COMBAT_CATALOG, STARTER_DISCIPLINES } from './sharedCombatCatalog';
-import { DEFAULT_MATCH_RULES } from './sharedCombatQueries';
+import { DEFAULT_MATCH_RULES, LINE_CONTROL_RULES } from './sharedCombatQueries';
 
 export type QuickPlaySession = {
   seed: number;
@@ -34,6 +34,7 @@ function quickPlayEntries(playerDisciplines: readonly string[]) {
   };
 }
 
+// The controlled balance playtest still uses the original combat rules.
 export function createQuickPlayMatch(
   playerDisciplines: readonly string[], firstSeat: MatchSeat, random: () => number, matchCatalog: CombatCatalog = catalog,
 ) {
@@ -77,7 +78,7 @@ export function advanceQuickPlay(
     if (action.type !== 'start-match' || draft.activeSeat !== null) return session;
     const firstSeat = random.next() < 0.5 ? 'player' : 'opponent';
     return mapCombatUpdate(combatEngine({ type: 'start-match', randomState: random.getState(),
-      entries: quickPlayEntries(draft.picked.player), rules: { ...QUICK_PLAY_MATCH_RULES, firstSeat },
+      entries: quickPlayEntries(draft.picked.player), rules: { ...QUICK_PLAY_MATCH_RULES, ...LINE_CONTROL_RULES, firstSeat },
     }, signal), applyUpdate);
   }
   if (action.type === 'pick' || action.type === 'opponent-draft-pick' || action.type === 'start-match' || match.result) return session;

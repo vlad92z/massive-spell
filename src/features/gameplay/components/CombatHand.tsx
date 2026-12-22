@@ -4,8 +4,9 @@ import { getHandCardRotation } from './Player/handCardLayout';
 import { SharedRuneCard } from './SharedRuneCard';
 import './CombatHand.css';
 
-export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, returnDelays, renderCard }: {
+export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, disabled, selectedId, onSelect, onCardPointerDown, returnDelays, renderCard, powerOnly }: {
   label?: string;
+  powerOnly?: boolean;
   listRef?: Ref<HTMLUListElement>;
   disabled?: boolean;
   selectedId?: string | null;
@@ -30,7 +31,7 @@ export function CombatHand({ cards, faceDown, label = 'Player hand', listRef, di
               animationDelay: returnDelay === undefined ? undefined : `${returnDelay}ms` }}>
             {faceDown ? <div className="shared-rune-card shared-rune-card--hand shared-rune-card--back" />
               : renderCard ? renderCard(id, index)
-              : card && <SharedRuneCard card={card} size="hand" disabled={disabled} isSelected={isSelected}
+              : card && <SharedRuneCard powerOnly={powerOnly} card={card} size="hand" disabled={disabled} isSelected={isSelected}
                 onClick={onSelect && (() => onSelect(id))}
                 onPointerDown={onCardPointerDown && ((event) => onCardPointerDown(id, event))} />}
           </li>

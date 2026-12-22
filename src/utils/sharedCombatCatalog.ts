@@ -65,7 +65,7 @@ import voidSound from '../assets/sounds/rune_void.mp3';
 import voidBlastSound from '../assets/sounds/void_blast.mp3';
 import lifeSound from '../assets/sounds/rune_life.mp3';
 import lightningSound from '../assets/sounds/rune_lightning.mp3';
-import type { CharacterRoster, CombatCatalog, Discipline } from '../types/sharedCombat';
+import type { CharacterRoster, CombatCardDefinition, CombatCatalog, Discipline } from '../types/sharedCombat';
 import { balanceFingerprint } from './balanceMetrics';
 import { BASE_FOCUS, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
@@ -124,6 +124,38 @@ export const STARTER_COMBAT_CATALOG = {
 export const SHARED_COMBAT_CATALOG = STARTER_COMBAT_CATALOG;
 
 type CardId = keyof typeof SHARED_COMBAT_CATALOG.cards;
+
+// Keep definition IDs stable so existing rosters and card artwork work with either ruleset.
+const lineControlChanges: Partial<Record<CardId, Partial<CombatCardDefinition>>> = {
+  rimeguard: { power: 5 },
+  sprout: { power: 5 },
+  burn: { passive: undefined },
+  'ice-block': { power: 5, passive: undefined },
+  tailwind: {
+    cast: { type: 'draw-runes', amount: 1, target: 'self' },
+    passive: { trigger: 'overload', effect: { type: 'draw-runes', amount: 1, target: 'self' } },
+  },
+  restore: { power: 5, cast: undefined },
+  pyre: { cast: { type: 'gain-power', amount: 1, per: 'adjacent-rune' } },
+  'frost-blast': { power: 5, passive: undefined },
+  whirlwind: { cast: { type: 'draw-runes', amount: 2, target: 'both' } },
+  'healing-rain': { power: 5, passive: undefined },
+  scorch: { passive: { trigger: 'end-turn', effect: { type: 'grant-power', amount: 1, filter: { adjacent: true } } } },
+  'frost-nova': { power: 5, cast: undefined },
+  regrowth: { power: 5, passive: undefined },
+  shock: { passive: { trigger: 'overload', effect: { type: 'draw-runes', amount: 2, target: 'self' } } },
+  'fire-shatter': { cast: { type: 'destroy', selection: 'manual', count: 1 } },
+  'frost-shatter': { cast: undefined },
+  'life-shatter': { cast: undefined },
+  'lightning-shatter': { passive: { trigger: 'overload', effect: { type: 'draw-runes', amount: 2, target: 'opponent' } } },
+};
+
+export const LINE_CONTROL_CATALOG: CombatCatalog = {
+  disciplines: STARTER_DISCIPLINES,
+  cards: Object.fromEntries(Object.entries(SHARED_COMBAT_CATALOG.cards).map(([id, card]) => [
+    id, { ...card, shield: 0, ...lineControlChanges[id as CardId] },
+  ])),
+};
 
 export const STARTER_CARD_MEDIA = {
   cinder: { cardImageSrc: fireboltArt, symbolImageSrc: fireboltSymbol, spellSound: fireSound },

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import type { BoardPosition, CombatCardDefinition, CombatCatalog, MatchCommand, MatchSeat, PlacedCard, SharedMatch } from '../../../types/sharedCombat';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
-import { SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
-import { canDrawMatchCard, getBoardPower, getBoardShield, getLegalPlacementPositions, getPendingTargetPositions, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { LINE_CONTROL_CATALOG, SHARED_COMBAT_CATALOG, STARTER_CARD_MEDIA } from '../../../utils/sharedCombatCatalog';
+import { canDrawMatchCard, getBoardPower, getBoardShield, getLegalPlacementPositions, getLineControl, getPendingTargetPositions, mustPassTurn, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 import { useClickSound } from '../../../hooks/useClickSound';
 import { useEnemyAttackSound } from '../../../hooks/useEnemyAttackSound';
 import { useShieldSound } from '../../../hooks/useShieldSound';
@@ -26,7 +26,6 @@ import { RUNE_FADE_MS, RUNE_RETURN_MS, RUNE_TRAVEL_MS, type CombatBoardMotion, t
 import './CombatScene.css';
 import './SharedCombatView.css';
 
-const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const cardMedia: Readonly<Record<string, { spellSound: string }>> = STARTER_CARD_MEDIA;
 const CARD_DRAG_THRESHOLD = 5;
 
@@ -42,6 +41,10 @@ const arrowOffsets: Record<string, readonly [number, number]> = {
   ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
 };
 
+function boardSquare(table: HTMLTableElement | null | undefined, { row, column }: BoardPosition) {
+  return table?.querySelector<HTMLTableCellElement>(`td[data-row="${row}"][data-column="${column}"]`);
+}
+
 function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, column: number) {
   const offset = arrowOffsets[event.key];
   if (!offset) return;
@@ -50,8 +53,9 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   const table = event.currentTarget.closest('table');
   let targetRow = row + rowOffset;
   let targetColumn = column + columnOffset;
-  while (table?.rows[targetRow]?.cells[targetColumn]) {
-    const button = table.rows[targetRow].cells[targetColumn].querySelector('button');
+  for (let square = boardSquare(table, { row: targetRow, column: targetColumn });
+    square; square = boardSquare(table, { row: targetRow, column: targetColumn })) {
+    const button = square.querySelector('button');
     if (button) {
       button.focus();
       return;
@@ -61,12 +65,13 @@ function moveBoardFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, co
   }
 }
 
-function BoardRune({ card, cell, owner, animation, pulses, decorative = false }: {
+function BoardRune({ card, cell, owner, animation, pulses, showShield, decorative = false }: {
   card: CombatCardDefinition;
   cell: PlacedCard;
   owner: MatchSeat;
   animation?: string;
   pulses?: readonly RunePulse[];
+  showShield: boolean;
   decorative?: boolean;
 }) {
   return (
@@ -75,10 +80,24 @@ function BoardRune({ card, cell, owner, animation, pulses, decorative = false }:
       <CombatRuneArtwork cardId={card.id} owner={owner} label={decorative ? undefined : card.name} glow pulses={pulses} />
       <div aria-hidden="true" className="combat-board__rune-stats">
         <CombatCounter label="Power" value={cell.power} />
-        <CombatCounter label="Shield" value={cell.shield} />
+        {showShield && <CombatCounter label="Shield" value={cell.shield} />}
       </div>
     </div>
   );
+}
+
+function LineTotal({ label, totals, seat }: {
+  label: string;
+  totals: Readonly<Record<MatchSeat, number>>;
+  seat: MatchSeat;
+}) {
+  const other = seat === 'player' ? 'opponent' : 'player';
+  const leads = totals[seat] > totals[other];
+  const owner = seat === 'player' ? 'Player' : 'Opponent';
+  return <span className="combat-board__line-total" role="img" data-seat={seat} data-leading={leads || undefined}
+    aria-label={`${label}, ${owner} ${totals[seat]} Power${leads ? ', controls this line' : ''}`}>
+    {totals[seat]}
+  </span>;
 }
 
 function artworkFrame({ left, top, width, height }: HandCardBounds) {
@@ -149,11 +168,15 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const playShieldSound = useShieldSound();
   const playRuneSound = useRuneSound();
   const { player, opponent } = match.sides;
+  const boardControl = match.lineControl ? getLineControl(match) : null;
+  const catalog: CombatCatalog = boardControl ? LINE_CONTROL_CATALOG : SHARED_COMBAT_CATALOG;
+  const cardDefinitions = catalog.cards;
+  const passing = !!boardControl && mustPassTurn(match, 'player', catalog);
   const pendingTarget = match.pendingTarget?.seat === 'player' ? match.pendingTarget : null;
   const locked = !!request && request.status !== 'idle';
   const canEndTurn = !locked && !boardMotion && match.activeSeat === 'player' && !match.result && !pendingTarget;
   const canDraw = !locked && !boardMotion && canDrawMatchCard(match, 'player');
-  const canPlay = canEndTurn && player.focus >= PLAY_FOCUS_COST;
+  const canPlay = canEndTurn && (boardControl ? !passing : player.focus >= PLAY_FOCUS_COST);
   const currentCard = selectedCardId ? cardDefinitions[match.cards[selectedCardId].definitionId] : null;
   const canFocusRune = !selectedCardId && !pendingTarget;
   const previewPosition = hoveredPosition ?? (canFocusRune ? focusedPosition : null);
@@ -161,18 +184,22 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const previewInstance = previewCell && match.cards[previewCell.cardId];
   const previewCard = previewInstance && cardDefinitions[previewInstance.definitionId];
   const legalPositions = pendingTarget
-    ? getPendingTargetPositions(match, SHARED_COMBAT_CATALOG)
-    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, SHARED_COMBAT_CATALOG) : [];
+    ? getPendingTargetPositions(match, catalog)
+    : selectedCardId ? getLegalPlacementPositions(match, 'player', selectedCardId, catalog) : [];
   const boardAction = pendingTarget ? (pendingTarget.kind === 'return' ? 'Return' : 'Destroy') : currentCard?.consume ? 'Consume' : 'Place';
   let statusMessage: string | null = null;
   if (match.result && !boardMotion) {
     const resultText = match.result.winner === 'player' ? 'Victory' : match.result.winner === 'opponent' ? 'Defeat' : 'Draw';
-    statusMessage = `${resultText}${match.result.reason === 'timeout' ? ' · Round limit reached' : ''}`;
+    const reason = match.result.reason === 'timeout' ? ' · Round limit reached'
+      : match.result.reason === 'stalemate' ? ' · Both sides passed' : '';
+    statusMessage = `${resultText}${reason}`;
   } else if (pendingTarget) {
     const remainingTargets = pendingTarget.kind === 'destroy' ? Math.min(pendingTarget.remaining, legalPositions.length) : 1;
     statusMessage = `Select ${remainingTargets} ${remainingTargets === 1 ? 'rune' : 'runes'} to ${boardAction.toLowerCase()}.`;
   } else if (currentCard && legalPositions.length === 0) {
     statusMessage = 'No eligible target';
+  } else if (boardControl && !match.result) {
+    statusMessage = passing ? 'No legal play · Passing' : match.activeSeat === 'player' ? 'Your turn' : 'Opponent’s turn';
   }
   const monster = Object.values(MONSTER_CATALOG).find(({ name }) => name === opponent.name);
   const {
@@ -183,7 +210,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
   const returnDelays = new Map(returns?.filter(({ destination }) => destination === 'hand').map(({ cardId, delay }) => [cardId, delay]));
   const pulsesFor = (cardId: string) => runePulses?.filter((pulse) => pulse.cardId === cardId);
   const getSocket = useCallback(({ row, column }: BoardPosition) =>
-    boardRef.current?.rows[row]?.cells[column]?.querySelector('.combat-board__socket'), []);
+    boardSquare(boardRef.current, { row, column })?.querySelector('.combat-board__socket'), []);
 
   useImperativeHandle(handCardBoundsRef, () => (seat, index, part) => {
     const hand = seat === 'player' ? handRef.current : opponentHandRef.current;
@@ -226,7 +253,10 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       else turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     } else if (restoreTurnFocus.current && canEndTurn) {
       restoreTurnFocus.current = false;
-      turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      const control = match.lineControl
+        ? handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+        : turnControlRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+      control?.focus();
     }
   }, [boardMotion, canDraw, canEndTurn, locked, match, selectedCardId, pendingTarget, draggingCard]);
 
@@ -285,12 +315,11 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
     cancelCardDrag();
     if (!drag.started || !canPlay) return;
 
-    const cell = event.target instanceof Element ? event.target.closest('td') : null;
-    const row = cell?.closest('tr');
-    if (!cell || !row || row.closest('table') !== boardRef.current) return;
+    const cell = event.target instanceof Element ? event.target.closest<HTMLTableCellElement>('td[data-row][data-column]') : null;
+    if (!cell || cell.closest('table') !== boardRef.current) return;
 
-    const position = { row: row.rowIndex, column: cell.cellIndex };
-    const legal = getLegalPlacementPositions(match, 'player', drag.cardId, SHARED_COMBAT_CATALOG);
+    const position = { row: Number(cell.dataset.row), column: Number(cell.dataset.column) };
+    const legal = getLegalPlacementPositions(match, 'player', drag.cardId, catalog);
     if (legal.some(({ row, column }) => row === position.row && column === position.column)) {
       chooseSquare(position, drag.cardId);
     }
@@ -358,15 +387,15 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
       }}>
       <header className="combat-toolbar">
         {actions}
-        <CombatLogControl match={match} catalog={SHARED_COMBAT_CATALOG} disabled={pendingTarget !== null} />
+        <CombatLogControl match={match} catalog={catalog} disabled={pendingTarget !== null} />
         <CombatRequestNotice request={request} />
       </header>
-      <div className="combat-field">
+      <div className="combat-field" data-line-control={!!boardControl || undefined}>
         <div className="combat-sidebar combat-player">
-          <CombatantPanel label="Player" counterMotion={counterMotion('player')} stats={{
+          <CombatantPanel label="Player" points={boardControl?.points.player} counterMotion={counterMotion('player')} stats={boardControl ? undefined : {
             health: player.health, power: getBoardPower(match, 'player'), focus: player.focus, shield: getBoardShield(match, 'player'),
           }} />
-          {!match.result && (
+          {!match.result && !boardControl && (
             <div className="combat-actions">
               <button ref={drawRef} type="button" disabled={!canDraw} onClick={drawCard}
                 className="combat-button combat-button--draw">
@@ -392,9 +421,19 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
           )}
         </div>
         <table ref={boardRef} aria-label="Shared board" onKeyDown={keepTargetFocus} className="combat-board combat-metal-frame">
+          {boardControl && <thead><tr>
+            <td />
+            {boardControl.columns.map((totals, column) => <th key={column} scope="col">
+              <LineTotal label={`Column ${column + 1}`} totals={totals} seat="player" />
+            </th>)}
+            <td />
+          </tr></thead>}
           <tbody>
             {match.board.map((cells, row) => (
               <tr key={row}>
+                {boardControl && <th scope="row" className="combat-board__row-total">
+                  <LineTotal label={`Row ${row + 1}`} totals={boardControl.rows[row]} seat="player" />
+                </th>}
                 {cells.map((cell, column) => {
                   const legal = !boardMotion && legalPositions.some((position) => position.row === row && position.column === column);
                   const instance = cell ? match.cards[cell.cardId] : null;
@@ -405,11 +444,11 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                   const flares = fireFlares?.filter(({ position }) => position.row === row && position.column === column);
                   const placedHere = placed?.position.row === row && placed.position.column === column;
                   const label = card && cell && instance
-                    ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power, ${cell.shield} Shield`
+                    ? `${instance.owner === 'player' ? 'Player' : 'Opponent'} rune, ${card.name}, ${cell.power} Power${boardControl ? '' : `, ${cell.shield} Shield`}`
                     : 'Empty square';
                   const position = { row, column };
                   return (
-                    <td key={column} aria-label={label} className="p-0"
+                    <td key={column} aria-label={label} className="p-0" data-row={row} data-column={column}
                       aria-describedby={previewCard && previewPosition?.row === row && previewPosition.column === column ? previewId : undefined}
                       tabIndex={card && canFocusRune ? 0 : undefined}
                       onMouseEnter={() => setHoveredPosition(card ? position : null)}
@@ -426,18 +465,18 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                           const animation = rune.cardId === placed?.cardId
                             ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both, ${fadeOut} forwards`
                             : `${fadeOut} both`;
-                          return <BoardRune key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
+                          return <BoardRune showShield={!boardControl} key={rune.id} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]}
                             owner={rune.owner} animation={animation} pulses={pulsesFor(rune.cardId)} decorative />;
                         })}
                         {returnedHere?.map((rune) => (
                           <div key={rune.id} className="combat-board__return" data-rune-return="out" style={{ animationDelay: `${rune.delay}ms` }}>
-                            <BoardRune cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
+                            <BoardRune showShield={!boardControl} cell={rune} card={cardDefinitions[match.cards[rune.cardId].definitionId]} owner={rune.owner}
                               animation={placed?.cardId === rune.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined}
                               pulses={pulsesFor(rune.cardId)} decorative />
                           </div>
                         ))}
                         {card && cell && instance && (
-                          <BoardRune key={cell.cardId} card={card} cell={cell} owner={instance.owner} pulses={pulsesFor(cell.cardId)}
+                          <BoardRune showShield={!boardControl} key={cell.cardId} card={card} cell={cell} owner={instance.owner} pulses={pulsesFor(cell.cardId)}
                             animation={placed?.cardId === cell.cardId ? `rune-fade-in ${RUNE_FADE_MS}ms ease ${landingDelay}ms both` : undefined} />
                         )}
                         {placementMist && placedHere && <RuneMist key={placed.id} discipline={placementMist} delay={landingDelay} />}
@@ -458,18 +497,28 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
                     </td>
                   );
                 })}
+                {boardControl && <td className="combat-board__row-total">
+                  <LineTotal label={`Row ${row + 1}`} totals={boardControl.rows[row]} seat="opponent" />
+                </td>}
               </tr>
             ))}
           </tbody>
+          {boardControl && <tfoot><tr>
+            <td />
+            {boardControl.columns.map((totals, column) => <td key={column}>
+              <LineTotal label={`Column ${column + 1}`} totals={totals} seat="opponent" />
+            </td>)}
+            <td />
+          </tr></tfoot>}
         </table>
         <div className="combat-sidebar combat-opponent">
-          <CombatantPanel label="Opponent" monster={monster} counterMotion={counterMotion('opponent')} stats={{
+          <CombatantPanel label="Opponent" monster={monster} points={boardControl?.points.opponent} counterMotion={counterMotion('opponent')} stats={boardControl ? undefined : {
             health: opponent.health, power: getBoardPower(match, 'opponent'), focus: opponent.focus, shield: getBoardShield(match, 'opponent'),
           }}>
             <p aria-live="polite" className="sr-only">{opponent.hand.length} {opponent.hand.length === 1 ? 'rune' : 'runes'} in hand</p>
             {previewCard && (
               <div className="combat-board-preview" id={previewId} role="tooltip">
-                <SharedRuneCard card={previewCard} owner={previewInstance?.owner} size="hand" />
+                <SharedRuneCard powerOnly={!!boardControl} card={previewCard} owner={previewInstance?.owner} size="hand" />
               </div>
             )}
           </CombatantPanel>
@@ -477,7 +526,7 @@ export function SharedCombatView({ match, dispatch, actions, boardMotion, handCa
         </div>
       </div>
       <footer>
-        <CombatHand listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
+        <CombatHand powerOnly={!!boardControl} listRef={handRef} disabled={!canPlay} selectedId={selectedCardId} returnDelays={returnDelays}
           cards={player.hand.map((id) => ({ id, card: cardDefinitions[match.cards[id].definitionId] }))}
           onSelect={(cardId) => {
             playClick();

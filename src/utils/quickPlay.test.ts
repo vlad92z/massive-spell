@@ -4,9 +4,9 @@ import { advanceQuickPlay, createQuickPlayMatch, createQuickPlaySession } from '
 import type { QuickPlaySession } from './quickPlay';
 import { loadQuickPlayState, saveQuickPlayState } from './quickPlayPersistence';
 import { applyMatchCommand, getBoardShield } from './sharedCombat';
-import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { LINE_CONTROL_CATALOG, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 import { getPendingTargetPositions } from './sharedCombatEffects';
-import { chooseSharedOpponentCommand } from './sharedCombatOpponent';
+import { chooseLineControlCommand } from './lineControlOpponent';
 
 function finishDraft(session: QuickPlaySession) {
   let ready = session;
@@ -56,15 +56,16 @@ describe('Quick Play', () => {
     expect(session).toEqual(finishDraft(advanceQuickPlay(picked, { type: 'opponent-draft-pick' })));
     const match = session.match!;
     const { player, opponent } = match.sides;
-    expect(match.combatLog).toEqual([]);
-    expect(player.health).toBe(99);
-    expect(opponent.health).toBe(99);
+    expect(match.rules.objective).toBe('line-control');
+    expect(match.combatLog).toMatchObject([{ action: 'start-turn', seat: match.activeSeat,
+      events: [{ type: 'cards-drawn', amount: 1 }] }]);
     expect(player.draftedDisciplines).toContain('fire');
     expect(opponent.draftedDisciplines).toContain(locked);
     expect(new Set([...player.draftedDisciplines, ...opponent.draftedDisciplines]).size).toBe(6);
     for (const seat of ['player', 'opponent'] as const) {
-      expect(match.sides[seat].hand).toHaveLength(5);
-      expect(match.sides[seat].drawPile).toHaveLength(10);
+      const handSize = seat === match.activeSeat ? 4 : 3;
+      expect(match.sides[seat].hand).toHaveLength(handSize);
+      expect(match.sides[seat].drawPile).toHaveLength(15 - handSize);
     }
     expect(advanceQuickPlay(session, { type: 'start-match' })).toBe(session);
   });
@@ -75,12 +76,12 @@ describe('Quick Play', () => {
     let session = finishDraft(createQuickPlaySession(42));
     saveQuickPlayState(session);
     expect(loadQuickPlayState()).toEqual(session);
-    expect(advanceQuickPlay(session, { type: 'end-turn', seat: 'opponent' })).toBe(session);
+    expect(advanceQuickPlay(session, { type: 'end-turn', seat: 'player' })).toBe(session);
     for (let step = 0; step < 500 && !session.match!.result; step++) {
       const match = session.match!;
       if (match.activeSeat === 'player') {
         expect(advanceQuickPlay(session, { type: 'opponent-step' })).toBe(session);
-        session = advanceQuickPlay(session, chooseSharedOpponentCommand(match, SHARED_COMBAT_CATALOG, 1, 'player'));
+        session = advanceQuickPlay(session, chooseLineControlCommand(match, LINE_CONTROL_CATALOG));
       } else {
         session = advanceQuickPlay(session, { type: 'opponent-step' });
         expect(session.match?.combatLog[match.combatLog.length]?.seat).toBe('opponent');

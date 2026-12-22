@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { BASE_FOCUS, DEFAULT_MATCH_RULES, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
+import { BASE_FOCUS, DEFAULT_MATCH_RULES, LINES_TO_WIN, PLAY_FOCUS_COST } from '../../../utils/sharedCombatQueries';
 
-export function RulesOverlay({ onClose }: { onClose: () => void }) {
+export function RulesOverlay({ onClose, legacy = false }: { onClose: () => void; legacy?: boolean }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
 
@@ -19,6 +19,7 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
             <h2 id="combat-rules-title" className="woodland-heading text-3xl">How to Play</h2>
             <button ref={closeRef} type="button" onClick={onClose} className="woodland-button">Close Rules</button>
           </header>
+          {legacy ? <>
           <section>
             <h3 className="text-lg">Draft</h3>
             <p>Both sides start at full health and draft three Disciplines each. A pick locks that Discipline for the other side. Each pick adds five runes to your match deck.</p>
@@ -39,6 +40,24 @@ export function RulesOverlay({ onClose }: { onClose: () => void }) {
             <h3 className="text-lg">Win and Upgrade</h3>
             <p>Reduce the enemy to zero health before the 40-round limit. When an encounter offers a reward, you can swap it for a rune of the same Discipline. Keep exploring Greenwood to find Golem Lord.</p>
           </section>
+          </> : <>
+            <section>
+              <h3 className="text-lg">Draft and Play</h3>
+              <p>Draft three Disciplines. Each adds five runes to your deck and is exclusive to your side. Both sides draw three runes at the start of the match. Draw one at the start of each turn, then play one rune.</p>
+            </section>
+            <section>
+              <h3 className="text-lg">Control Lines</h3>
+              <p>Control a row or column by having more Power there. Tied lines give neither side a point. The first side to control {LINES_TO_WIN} lines after a turn and its effects resolve wins.</p>
+            </section>
+            <section>
+              <h3 className="text-lg">Resolve Rune Effects</h3>
+              <p>Play on an empty square or use Consume to replace an eligible rune and absorb its Power. Resolve any required targets before the turn advances. Some runes draw extra cards. With six runes in hand, additional draws go to discard.</p>
+            </section>
+            <section>
+              <h3 className="text-lg">Passes and Ties</h3>
+              <p>If you have no legal play, you pass. If both sides pass in succession without either changing the board, the higher score wins. The higher score also wins at the {DEFAULT_MATCH_RULES.roundLimit}-round limit. Equal scores end in a draw.</p>
+            </section>
+          </>}
         </div>
       </section>
     </div>

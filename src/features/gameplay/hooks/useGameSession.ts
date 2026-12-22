@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GameTransition } from '../../../types/combatEngine';
 import type { SharedMatch } from '../../../types/sharedCombat';
+import { LINE_CONTROL_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { mustPassTurn } from '../../../utils/sharedCombatQueries';
 import { getCombatBoardMotion } from '../components/combatBoardMotion';
 import type { CombatBoardMotion, GetHandCardBounds } from '../components/combatBoardMotion';
 
@@ -15,12 +17,13 @@ interface GameSessionOptions<Session, Action> {
   advance: (session: Session, action: Action, signal: AbortSignal) => GameTransition<Session>;
   onCommit: (previous: Session, next: Session, action?: Action) => void;
   opponentAction: Action;
+  passAction: Action;
   opponentDelay: number;
   waitForMotion?: boolean;
 }
 
 export function useGameSession<Session extends { match: SharedMatch | null }, Action extends { type: string }>({
-  initialSession, advance, onCommit, opponentAction, opponentDelay, waitForMotion,
+  initialSession, advance, onCommit, opponentAction, passAction, opponentDelay, waitForMotion,
 }: GameSessionOptions<Session, Action>) {
   const [session, setSession] = useState(initialSession);
   const [boardMotion, setBoardMotion] = useState<CombatBoardMotion | null>(null);
@@ -56,7 +59,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
       if (isAsync) setRequestStatus('pending');
       const next = isAsync ? await transition : transition;
       if (controller.signal.aborted || current.current !== previous) return;
-      if (action.type === opponentAction.type && next === previous) throw new Error('Opponent step did not advance the match');
+      if ((action === opponentAction || action === passAction) && next === previous) throw new Error('Automatic turn step did not advance the match');
       commit(next, action);
     } catch (error) {
       if (controller.signal.aborted || current.current !== previous) return;
@@ -66,7 +69,7 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
       if (pending.current === controller) pending.current = null;
       if (!controller.signal.aborted) setRequestStatus(failed.current ? 'failed' : 'idle');
     }
-  }, [advance, commit, opponentAction.type]);
+  }, [advance, commit, opponentAction, passAction]);
 
   function retry() {
     if (!failed.current) return;
@@ -87,12 +90,15 @@ export function useGameSession<Session extends { match: SharedMatch | null }, Ac
   }, [boardMotion]);
 
   const match = session.match;
-  const opponentPaused = requestStatus !== 'idle' || (waitForMotion && !!boardMotion);
+  const turnPaused = requestStatus !== 'idle' || ((waitForMotion || !!match?.lineControl) && !!boardMotion);
   useEffect(() => {
-    if (opponentPaused || match?.activeSeat !== 'opponent' || match.result) return;
-    const timer = window.setTimeout(() => void act(opponentAction), opponentDelay);
+    if (turnPaused || !match || match.result) return;
+    const action = match.activeSeat === 'opponent' ? opponentAction
+      : mustPassTurn(match, 'player', LINE_CONTROL_CATALOG) ? passAction : null;
+    if (!action) return;
+    const timer = window.setTimeout(() => void act(action), opponentDelay);
     return () => window.clearTimeout(timer);
-  }, [act, match, opponentAction, opponentDelay, opponentPaused]);
+  }, [act, match, opponentAction, passAction, opponentDelay, turnPaused]);
 
   const request: CombatRequestState = { status: requestStatus, retry };
   return { session, current, boardMotion, handCardBoundsRef, request, act, commit };

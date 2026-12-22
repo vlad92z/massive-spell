@@ -2,11 +2,13 @@ import { expect, it, vi } from 'vitest';
 import type { CombatEngine } from '../types/combatEngine';
 import { advanceAdventure, createAdventureSession } from './adventureSession';
 import { getDraftOptions } from './disciplineDraft';
+import { LINE_CONTROL_CATALOG } from './sharedCombatCatalog';
+import { getLegalPlacementPositions } from './sharedCombatQueries';
 import { localCombatEngine } from './localCombatEngine';
 import { advanceQuickPlay, createQuickPlayMatch } from './quickPlay';
 import type { QuickPlaySession } from './quickPlay';
 
-it('uses the injected Adventure engine for the opening deal and paid draws', async () => {
+it('uses the injected Adventure engine for the opening deal, placements and automatic draws', async () => {
   let draft = advanceAdventure(createAdventureSession(42), {
     type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' },
   });
@@ -19,10 +21,10 @@ it('uses the injected Adventure engine for the opening deal and paid draws', asy
   const engine = vi.fn<CombatEngine>(async (request) => {
     if (request.type !== 'command') return localCombatEngine(request);
     const { match } = request;
-    const { player } = match.sides;
-    const [first, chosen, ...rest] = player.drawPile;
+    const { opponent } = match.sides;
+    const [first, chosen, ...rest] = opponent.drawPile;
     return localCombatEngine({ ...request, randomState: 123, match: {
-      ...match, sides: { ...match.sides, player: { ...player, drawPile: [chosen, first, ...rest] } },
+      ...match, sides: { ...match.sides, opponent: { ...opponent, drawPile: [chosen, first, ...rest] } },
     } });
   });
 
@@ -30,11 +32,17 @@ it('uses the injected Adventure engine for the opening deal and paid draws', asy
   expect(started).toEqual(advanceAdventure(draft, { type: 'start-match' }));
   expect(engine).toHaveBeenNthCalledWith(1, expect.objectContaining({ type: 'start-match' }), undefined);
 
-  const draw = { type: 'combat', command: { type: 'draw-card', seat: 'player' } } as const;
-  const drawn = await advanceAdventure(started, draw, { combatEngine: engine });
-  expect(drawn.match?.sides.player.hand.at(-1)).toBe(started.match?.sides.player.drawPile[1]);
-  expect(drawn.match?.combatLog.at(-1)).toMatchObject({ action: 'draw-card', seat: 'player' });
-  expect(drawn.randomState).toBe(123);
+  const match = started.match!;
+  expect(match.sides.player.hand).toHaveLength(4);
+  expect(match.sides.opponent.hand).toHaveLength(3);
+  const cardId = match.sides.player.hand.find((id) => getLegalPlacementPositions(match, 'player', id, LINE_CONTROL_CATALOG).length)!;
+  const [position] = getLegalPlacementPositions(match, 'player', cardId, LINE_CONTROL_CATALOG);
+  const played = await advanceAdventure(started, {
+    type: 'combat', command: { type: 'place-card', seat: 'player', cardId, position },
+  }, { combatEngine: engine });
+  expect(played.match?.sides.opponent.hand.at(-1)).toBe(match.sides.opponent.drawPile[1]);
+  expect(played.match?.combatLog.at(-1)).toMatchObject({ action: 'start-turn', seat: 'opponent' });
+  expect(played.randomState).toBe(123);
 });
 
 it('accepts an asynchronous opponent decision in Quick Play and ignores a cancelled response', async () => {

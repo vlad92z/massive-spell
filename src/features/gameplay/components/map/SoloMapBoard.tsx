@@ -65,8 +65,8 @@ function getWizardTravelDurationMs(origin: MapWorldPoint, destination: MapWorldP
 
 interface SoloMapBoardProps {
   map: SoloMapState;
-  health: number;
-  maxHealth: number;
+  health?: number;
+  maxHealth?: number;
   revealMapRoadTarget: (target: Extract<MapTravelTarget, { kind: 'road' }>) => MapLocationTravelTarget | null;
   travelToMapTarget: (target: MapTravelTarget) => void;
   resources?: ReactNode;
@@ -113,7 +113,7 @@ export function SoloMapBoard({
   const cameraWorldPoint = pendingTravel && pendingTravel.stage !== 'tile-reveal' && pendingDestination
     ? pendingDestination
     : pendingTravel?.origin ?? playerWorldPoint;
-  const healthPercent = maxHealth > 0
+  const healthPercent = health !== undefined && maxHealth !== undefined && maxHealth > 0
     ? Math.round(Math.max(0, Math.min(1, health / maxHealth)) * 100)
     : 0;
 
@@ -240,7 +240,7 @@ export function SoloMapBoard({
     <div className="relative flex h-full min-h-0 flex-col font-pixel">
       <header className="pixel-game-header z-30 grid min-h-22 grid-cols-[1fr_auto_1fr] items-center px-6 py-3">
         <div className="flex items-center gap-6 justify-self-start">
-          <div className="w-44">
+          {health !== undefined && maxHealth !== undefined && <div className="w-44">
             <div className="mb-1 flex items-center justify-between text-xs uppercase text-[#fff8d8]">
               <span>Health</span>
               <span>{health} / {maxHealth}</span>
@@ -251,7 +251,7 @@ export function SoloMapBoard({
                 style={{ width: `${healthPercent}%` }}
               />
             </div>
-          </div>
+          </div>}
           {resources}
         </div>
         <h1 className="pixel-section-title text-2xl justify-self-center">{regionName}</h1>

@@ -3,7 +3,6 @@ import { useClickSound } from '../../../hooks/useClickSound';
 import type { CombatCardDefinition } from '../../../types/sharedCombat';
 import type { ArenaMonsterDetails } from '../../../utils/arenaCatalog';
 import { describeDraftRestrictions, disciplineName } from '../../../utils/draftDescriptions';
-import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
 import { SharedRuneCard } from '../../gameplay/components/SharedRuneCard';
 
 interface ArenaEnemyOverlayProps {
@@ -15,7 +14,7 @@ function ArenaRuneRow({ cards }: { cards: CombatCardDefinition[] }) {
   return (
     <div className="flex min-w-max gap-4 p-2">
       {cards.map((card, index) => (
-        <SharedRuneCard key={`${card.id}-${index}`} card={card} size="compact" />
+        <SharedRuneCard powerOnly key={`${card.id}-${index}`} card={card} size="compact" />
       ))}
     </div>
   );
@@ -107,7 +106,6 @@ export function ArenaEnemyOverlay({ details, onClose }: ArenaEnemyOverlayProps) 
                 {details.monster.name}
               </h2>
               <p className="woodland-muted mt-1 text-sm">
-                {getSharedMonsterHealth(details.monster)} HP · <span className="capitalize">{details.monster.sharedCombat.difficulty}</span>
               </p>
             </div>
             <button

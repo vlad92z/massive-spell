@@ -21,12 +21,12 @@ import './DisciplineDraftView.css';
 
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
 const descriptions: Record<string, string> = {
-  fire: 'Consume and destroy runes. Deal lots of damage to yourself and others.',
-  frost: 'Protect yourself. Increase your block.',
-  wind: 'Increase your focus. Return runes.',
+  fire: 'Consume and destroy runes. Use adjacency to add Power.',
+  frost: 'Claim territory with 5-Power runes. Combine allied runes with Consume.',
+  wind: 'Draw extra runes. Return runes from the board to hand.',
   void: 'Discard and destroy runes.',
-  life: 'Heal and protect yourself.',
-  lightning: 'Destroy your own runes to harm your opponent.',
+  life: 'Claim territory with 5-Power runes. Use Wild Growth to Consume an ally.',
+  lightning: 'Grow Power over time. Trigger Overload to destroy or draw runes.',
 };
 const cardDefinitions: CombatCatalog['cards'] = SHARED_COMBAT_CATALOG.cards;
 const cardMedia: Readonly<Record<string, { cardImageSrc: string }>> = STARTER_CARD_MEDIA;
@@ -63,11 +63,9 @@ function DraftPicks({ picks, quota, seat }: { picks: readonly string[]; quota: n
   );
 }
 
-export function DisciplineDraftView({ draft, monster, playerHealth, opponentHealth, onPick, onOpponentPick, opponentDelay, onStart, actions, request }: {
+export function DisciplineDraftView({ draft, monster, onPick, onOpponentPick, opponentDelay, onStart, actions, request }: {
   draft: DisciplineDraft;
   monster: MonsterDefinition;
-  playerHealth: number;
-  opponentHealth: number;
   onPick: (disciplineId: string) => void;
   onOpponentPick: () => void;
   opponentDelay: number;
@@ -175,12 +173,12 @@ export function DisciplineDraftView({ draft, monster, playerHealth, opponentHeal
 
       <div ref={fieldRef} className="combat-field">
         <div className="combat-sidebar combat-player">
-          <CombatantPanel label="Player" stats={{ health: playerHealth, power: 0, shield: 0 }} />
+          <CombatantPanel label="Player" />
           <DraftPicks seat="player" picks={draft.picked.player} quota={draft.rules.quotas.player} />
         </div>
         <div className="discipline-draft__board-space" aria-hidden="true" />
         <div className="combat-sidebar combat-opponent">
-          <CombatantPanel label="Opponent" monster={monster} stats={{ health: opponentHealth, power: 0, shield: 0 }} />
+          <CombatantPanel label="Opponent" monster={monster} />
           <DraftPicks seat="opponent" picks={draft.picked.opponent} quota={draft.rules.quotas.opponent} />
         </div>
       </div>

@@ -79,6 +79,7 @@ function isLogEvent(event: unknown, cards: Record<string, unknown>, rows: number
       return isSeat(event.defender) && (event.contributors === undefined || (Array.isArray(event.contributors)
         && event.contributors.every((entry) => isRecord(entry) && card(entry.cardId)
           && isInteger(entry.power, Number.MIN_SAFE_INTEGER))));
+    case 'turn-passed':
     case 'attack-skipped':
       return true;
     case 'match-ended':
@@ -145,11 +146,16 @@ export function isSavedMatch(match: unknown, finished = false): match is SharedM
   const start = match.balanceStart;
   if (start !== undefined && (!isRecord(start) || !isInteger(start.seed) || start.seed >= 2 ** 32
     || typeof start.catalogVersion !== 'string')) return false;
+  const { rules, cards, sides, lineControl } = match;
+  if (rules.objective === 'line-control') {
+    if (!isRecord(lineControl) || typeof lineControl.previousPassWasQuiet !== 'boolean'
+      || typeof lineControl.boardChangedAtStart !== 'boolean') return false;
+  } else if (rules.objective !== undefined || lineControl !== undefined) return false;
   if (finished) {
-    if (!isRecord(match.result) || match.result.reason !== 'health' || match.result.winner !== 'player'
+    const winningReasons = lineControl ? ['line-control', 'stalemate', 'timeout'] : ['health'];
+    if (!isRecord(match.result) || !winningReasons.includes(String(match.result.reason)) || match.result.winner !== 'player'
       || (match.activeSeat !== 'player' && match.activeSeat !== 'opponent') || match.pendingTarget !== null) return false;
   } else if (!isSeat(match.activeSeat) || match.result !== null) return false;
-  const { rules, cards, sides } = match;
   if (![rules.rows, rules.columns, rules.roundLimit, rules.handLimit].every((value) => isInteger(value, 1))
     || !isInteger(rules.openingHandSize) || typeof rules.skipOpeningAttack !== 'boolean'
     || (rules.firstTurnFocus !== undefined && !isInteger(rules.firstTurnFocus))

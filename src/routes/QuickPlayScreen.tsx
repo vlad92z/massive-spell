@@ -7,16 +7,18 @@ import { GameStartMenu } from '../features/gameplay/components/GameStartMenu';
 import { SharedCombatView } from '../features/gameplay/components/SharedCombatView';
 import { useGameSession } from '../features/gameplay/hooks/useGameSession';
 import type { CombatEngine } from '../types/combatEngine';
+import type { MatchResult } from '../types/sharedCombat';
 import { localCombatEngine } from '../utils/localCombatEngine';
 import { useUIStore } from '../state/stores/uiStore';
 import { trackEvent } from '../utils/mixpanel';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
-import { advanceQuickPlay, createQuickPlaySession, QUICK_PLAY_ROSTER } from '../utils/quickPlay';
+import { advanceQuickPlay, createQuickPlaySession } from '../utils/quickPlay';
 import type { QuickPlayAction, QuickPlaySession } from '../utils/quickPlay';
 import { loadQuickPlayState, saveQuickPlayState } from '../utils/quickPlayPersistence';
 
 const OPPONENT_ACTION_DELAY_MS = 350;
 const opponentAction: QuickPlayAction = { type: 'opponent-step' };
+const passAction: QuickPlayAction = { type: 'end-turn', seat: 'player' };
 
 function loadSavedPhase() {
   const saved = loadQuickPlayState();
@@ -64,6 +66,11 @@ function persistQuickPlay(previous: QuickPlaySession, next: QuickPlaySession) {
     disciplines: match.sides.player.draftedDisciplines, firstSeat: match.rules.firstSeat,
   });
   if (match?.result) trackEvent('Quick Play Completed', match.result);
+  if (match?.lineControl) {
+    for (const entry of match.combatLog.slice(previous.match?.combatLog.length ?? 0)) {
+      if (entry.events.some((event) => event.type === 'turn-passed')) trackEvent('Quick Play Turn Passed', { seat: entry.seat, turn: entry.turn });
+    }
+  }
 }
 
 function QuickPlayGame({ initialSession, onExit, combatEngine }: {
@@ -74,7 +81,7 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
   const advance = useCallback((session: QuickPlaySession, action: QuickPlayAction, signal: AbortSignal) =>
     advanceQuickPlay(session, action, combatEngine, signal), [combatEngine]);
   const { session, boardMotion, handCardBoundsRef, request, act, commit } = useGameSession({
-    initialSession, advance, onCommit: persistQuickPlay, opponentAction, opponentDelay: OPPONENT_ACTION_DELAY_MS, waitForMotion: true,
+    initialSession, advance, onCommit: persistQuickPlay, opponentAction, passAction, opponentDelay: OPPONENT_ACTION_DELAY_MS, waitForMotion: true,
   });
   const { draft, match } = session;
   const playAgain = useRef<HTMLButtonElement>(null);
@@ -87,7 +94,7 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
   const exit = <ClickSoundButton title="Back" action={onExit} />;
 
   if (draft) return <DisciplineDraftView draft={draft} monster={MONSTER_CATALOG.goblin}
-    playerHealth={QUICK_PLAY_ROSTER.maxHealth} opponentHealth={QUICK_PLAY_ROSTER.maxHealth} actions={exit} request={request}
+    actions={exit} request={request}
     onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onOpponentPick={() => act({ type: 'opponent-draft-pick' })} opponentDelay={OPPONENT_ACTION_DELAY_MS}
     onStart={() => act({ type: 'start-match' })} />;
 
@@ -96,16 +103,16 @@ function QuickPlayGame({ initialSession, onExit, combatEngine }: {
       <>
         {exit}
         {finished && <FinishedMatchActions refocusRef={playAgain} winner={match.result!.winner}
-          timeout={match.result!.reason === 'timeout'} onPlayAgain={startAgain} />}
+          reason={match.result!.reason} onPlayAgain={startAgain} />}
       </>
     )} />
   );
 }
 
-function FinishedMatchActions({ refocusRef, winner, timeout, onPlayAgain }: {
+function FinishedMatchActions({ refocusRef, winner, reason, onPlayAgain }: {
   refocusRef: React.RefObject<HTMLButtonElement | null>;
   winner: 'player' | 'opponent' | null;
-  timeout: boolean;
+  reason: MatchResult['reason'];
   onPlayAgain: () => void;
 }) {
   const [open, setOpen] = useState(true);
@@ -136,7 +143,8 @@ function FinishedMatchActions({ refocusRef, winner, timeout, onPlayAgain }: {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="quick-play-result"
         className="woodland-panel woodland-dialog w-full max-w-xl p-8 text-center sm:p-12" onKeyDown={trapTab}>
         <h2 id="quick-play-result" className="woodland-heading text-5xl sm:text-6xl">{result}</h2>
-        {timeout && <p className="woodland-muted mt-3">Round limit reached</p>}
+        {reason === 'timeout' && <p className="woodland-muted mt-3">Round limit reached</p>}
+        {reason === 'stalemate' && <p className="woodland-muted mt-3">Neither side could play</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <button type="button" className="woodland-button woodland-button--primary" onClick={start}>Play Again</button>
           <button type="button" className="woodland-button" onClick={() => { playClick(); setOpen(false); }}>Dismiss</button>

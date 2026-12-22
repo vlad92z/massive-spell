@@ -8,12 +8,11 @@ import { localCombatEngine } from '../../../utils/localCombatEngine';
 import { flushBalanceRecords, localBalanceAvailable, recordAdventureBalance } from '../../../utils/localBalance';
 import { trackEvent } from '../../../utils/mixpanel';
 import { MONSTER_CATALOG } from '../../../utils/monsterCatalog';
-import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { LINE_CONTROL_CATALOG, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { saveSoloState, updateLongestSoloRun } from '../../../utils/soloPersistence';
 import { AdventureShell } from './AdventureShell';
 import { AdventureRewardModal } from './AdventureRewardModal';
 import { CombatLog } from './CombatLog';
-import { getSharedMonsterHealth } from '../../../utils/monsterFactory';
 import { DisciplineDraftView } from './DisciplineDraftView';
 import { RulesOverlay } from './RulesOverlay';
 import { SharedCombatView } from './SharedCombatView';
@@ -21,6 +20,7 @@ import { useGameSession } from '../hooks/useGameSession';
 import { SoloMapBoard } from './map/SoloMapBoard';
 
 const opponentAction: AdventureAction = { type: 'opponent-step' };
+const passAction: AdventureAction = { type: 'combat', command: { type: 'end-turn', seat: 'player' } };
 const OPPONENT_ACTION_DELAY_MS = 2000;
 
 function persistAdventure(previous: AdventureSession, next: AdventureSession, action?: AdventureAction) {
@@ -33,8 +33,9 @@ function persistAdventure(previous: AdventureSession, next: AdventureSession, ac
     trackEvent('New Game', {
       game: next.run.wins + 1,
       enemy: next.run.map.activeEncounter?.monsterId,
-      enemyMaxHealth: battle.sides.opponent.maxHealth,
-      startingHealth: battle.sides.player.maxHealth,
+      ...(battle.lineControl ? { objective: 'line-control' } : {
+        enemyMaxHealth: battle.sides.opponent.maxHealth, startingHealth: battle.sides.player.maxHealth,
+      }),
       disciplines: battle.sides.player.draftedDisciplines,
     });
   }
@@ -42,11 +43,17 @@ function persistAdventure(previous: AdventureSession, next: AdventureSession, ac
     trackEvent('Defeat', {
       game: next.run.wins + 1,
       enemy: previous.run.map.activeEncounter?.monsterId,
-      enemyMaxHealth: battle.sides.opponent.maxHealth,
-      health: battle.sides.player.health,
-      cause: battle.result.reason === 'timeout' ? 'round-limit' : 'health-zero',
+      ...(battle.lineControl ? { objective: 'line-control' } : {
+        enemyMaxHealth: battle.sides.opponent.maxHealth, health: battle.sides.player.health,
+      }),
+      cause: battle.result.reason === 'timeout' ? 'round-limit' : battle.result.reason === 'health' ? 'health-zero' : battle.result.reason,
       disciplines: battle.sides.player.draftedDisciplines,
     });
+  }
+  if (battle.lineControl) {
+    for (const entry of battle.combatLog.slice(previous.match?.combatLog.length ?? 0)) {
+      if (entry.events.some((event) => event.type === 'turn-passed')) trackEvent('Turn Passed', { seat: entry.seat, turn: entry.turn });
+    }
   }
   if (action?.type === 'combat' && action.command.type === 'draw-card') {
     trackEvent('Draw Card', {
@@ -72,7 +79,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
       } : undefined,
     }), [combatEngine]);
   const { session, current, boardMotion, handCardBoundsRef, request, act, commit } = useGameSession({
-    initialSession, advance, onCommit: persistAdventure, opponentAction, opponentDelay: OPPONENT_ACTION_DELAY_MS,
+    initialSession, advance, onCommit: persistAdventure, opponentAction, passAction, opponentDelay: OPPONENT_ACTION_DELAY_MS,
   });
   const { run, draft, match, reward } = session;
   const encounter = run.map.activeEncounter;
@@ -125,7 +132,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
   const lastCombatLog = match?.result && (
     <details className="mt-4 text-[#fff8d8]">
       <summary className="cursor-pointer">View last combat log</summary>
-      <CombatLog match={match} catalog={SHARED_COMBAT_CATALOG} />
+      <CombatLog match={match} catalog={match.lineControl ? LINE_CONTROL_CATALOG : SHARED_COMBAT_CATALOG} />
     </details>
   );
 
@@ -137,16 +144,16 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
         {visiblePhase === 'encounter' && !match && encounter && draft && (
           <DisciplineDraftView
             draft={draft} monster={MONSTER_CATALOG[encounter.monsterId]}
-            playerHealth={run.roster.maxHealth} opponentHealth={getSharedMonsterHealth(MONSTER_CATALOG[encounter.monsterId])}
             actions={encounterActions} request={request} onPick={(disciplineId) => act({ type: 'pick', disciplineId })} onOpponentPick={() => act({ type: 'opponent-draft-pick' })} opponentDelay={OPPONENT_ACTION_DELAY_MS}
             onStart={() => act({ type: 'start-match' })} />
         )}
         {(visiblePhase === 'victory' || visiblePhase === 'defeat') && (
           <main className="woodland-screen grid place-items-center p-4">
             <section className="woodland-panel max-w-xl space-y-5 p-5 text-center sm:p-10">
-              <h1 ref={endRef} tabIndex={-1} className="woodland-heading text-3xl">{run.phase === 'victory' ? 'Adventure Victory' : 'Adventure Defeat'}</h1>
+              <h1 ref={endRef} tabIndex={-1} className="woodland-heading text-3xl">{run.phase === 'victory' ? 'Adventure Victory' : match?.result?.winner === null ? 'Adventure Draw' : 'Adventure Defeat'}</h1>
               <p>{run.wins} encounters won</p>
               {match?.result?.reason === 'timeout' && <p>Round limit reached.</p>}
+              {match?.result?.reason === 'stalemate' && <p>Both sides passed without changing the board.</p>}
               {lastCombatLog}
               <div className="flex flex-wrap justify-center gap-3">
                 <button type="button" className="woodland-button woodland-button--primary" onClick={() => commit(createAdventureSession())}>New Run</button>
@@ -156,7 +163,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
           </main>
         )}
         {(visiblePhase === 'map' || rewardOpen) && (
-          <AdventureShell overlays={rewardOpen && <AdventureRewardModal roster={run.roster} offers={run.offers} selection={reward}
+          <AdventureShell overlays={rewardOpen && <AdventureRewardModal legacy={!!match && !match.lineControl} roster={run.roster} offers={run.offers} selection={reward}
             onOffer={(id) => act({ type: 'offer', id })}
             onReplacement={(id) => act({ type: 'replacement', id })}
             onSwap={() => act({ type: 'confirm-reward' })}
@@ -164,7 +171,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
             {lastCombatLog}
           </AdventureRewardModal>}>
             <div ref={mapRef} inert={rewardOpen} className="h-full">
-              <SoloMapBoard map={run.map} health={run.roster.maxHealth} maxHealth={run.roster.maxHealth}
+              <SoloMapBoard map={run.map}
                 revealMapRoadTarget={reveal} travelToMapTarget={travel}
                 resources={<p className="text-xs text-[#f2c14e]">Wins · {run.wins}</p>}
                 actions={actions}
@@ -173,7 +180,7 @@ export function SharedAdventureView({ initialSession, onExit, combatEngine = loc
           </AdventureShell>
         )}
       </div>
-      {showRules && <RulesOverlay onClose={closeRules} />}
+      {showRules && <RulesOverlay legacy={!!match && !match.lineControl} onClose={closeRules} />}
     </>
   );
 }

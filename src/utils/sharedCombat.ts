@@ -4,11 +4,11 @@ import type {
 } from '../types/sharedCombat';
 import { drawMatchCard, shuffleCardIds } from './sharedCombatCards';
 import {
-  getHealthResult, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
+  drawRunes, getHealthResult, recordCombatEvent, removeEffectTargets, resolveDiscardPassives, resolveTargetSelection, resolveOverloads,
   resolvePlayPassives, resolveSeatPassives, resolveAttackDamage, triggerMatchEffect, type EffectResolution,
 } from './sharedCombatEffects';
 
-import { BASE_FOCUS, canAct, canDrawMatchCard, canPlayFromHand, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, matchesCardTarget, PLAY_FOCUS_COST } from './sharedCombatQueries';
+import { BASE_FOCUS, canAct, canDrawMatchCard, canPlayFromHand, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, getLineControl, LINE_CONTROL_RULES, LINES_TO_WIN, matchesCardTarget, mustPassTurn, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
 export { BASE_FOCUS, canDrawMatchCard, DEFAULT_MATCH_RULES, DRAW_FOCUS_COST, getBoardPower, getBoardShield, getLegalPlacementPositions, PLAY_FOCUS_COST } from './sharedCombatQueries';
 
@@ -93,7 +93,7 @@ export function createSharedMatch(
   random: () => number,
   overrides: Partial<MatchRules> = {},
 ): SharedMatch {
-  const rules = { ...DEFAULT_MATCH_RULES, ...overrides };
+  const rules = { ...DEFAULT_MATCH_RULES, ...(overrides.objective === 'line-control' ? LINE_CONTROL_RULES : {}), ...overrides };
   if (![rules.rows, rules.columns, rules.roundLimit, rules.handLimit,
     entries.player.roster.maxHealth, entries.opponent.roster.maxHealth,
   ].every((number) => Number.isSafeInteger(number) && number > 0)
@@ -108,13 +108,16 @@ export function createSharedMatch(
   }
   const playerCards = createMatchCards('player', entries.player, catalog);
   const opponentCards = createMatchCards('opponent', entries.opponent, catalog);
-  const startingFocus = (seat: MatchSeat) => seat === rules.firstSeat ? rules.firstTurnFocus : BASE_FOCUS;
+  const lineControl = rules.objective === 'line-control'
+    ? { previousPassWasQuiet: false, boardChangedAtStart: false } : undefined;
+  const startingFocus = (seat: MatchSeat) => lineControl ? 0 : seat === rules.firstSeat ? rules.firstTurnFocus : BASE_FOCUS;
   const sides = {
     player: createSide(entries.player, shuffleCardIds(playerCards.map(({ id }) => id), random), rules.openingHandSize, startingFocus('player')),
     opponent: createSide(entries.opponent, shuffleCardIds(opponentCards.map(({ id }) => id), random), rules.openingHandSize, startingFocus('opponent')),
   };
-  return {
+  const match: SharedMatch = {
     rules,
+    ...(lineControl && { lineControl }),
     activeSeat: rules.firstSeat,
     completedTurns: 0,
     result: null,
@@ -124,6 +127,7 @@ export function createSharedMatch(
     cards: Object.fromEntries([...playerCards, ...opponentCards].map((card) => [card.id, card])),
     board: Array.from({ length: rules.rows }, () => Array.from({ length: rules.columns }, () => null)),
   };
+  return lineControl ? startLineControlTurn(match, catalog, random, false) : match;
 }
 
 export function placeMatchCard(
@@ -162,7 +166,7 @@ export function placeMatchCard(
     ...afterConsume,
     board,
     sides: { ...afterConsume.sides, [seat]: {
-      ...side, focus: side.focus - PLAY_FOCUS_COST, hand: side.hand.filter((id) => id !== cardId),
+      ...side, focus: match.lineControl ? 0 : side.focus - PLAY_FOCUS_COST, hand: side.hand.filter((id) => id !== cardId),
     } },
   };
   const afterOverloads = batch ? resolveOverloads(placed, batch.removed, resolution) : placed;
@@ -175,7 +179,9 @@ export function placeMatchCard(
   const resolved = cast && !getHealthResult(afterPlay) && afterPlay.board[row][column]?.cardId === cardId
     ? triggerMatchEffect(afterPlay, { seat, sourceId: cardId, origin: position }, cast, 'cast', resolution, playEventId)
     : afterPlay;
-  return withCombatLog(finishIfDefeated(resolved, resolution), seat, 'place-card', resolution);
+  const logged = withCombatLog(finishIfDefeated(resolved, resolution), seat, 'place-card', resolution);
+  return logged.lineControl && !logged.pendingTarget
+    ? finishLineControlTurn(logged, catalog, random, preview, false) : logged;
 }
 
 function createEffectResolution(match: SharedMatch, catalog: CombatCatalog, random: () => number, preview: boolean): EffectResolution {
@@ -206,6 +212,42 @@ function drawOnTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog,
   const drawEventId = recordCombatEvent(resolution, { type: 'cards-drawn', seat, amount: 1, overflow });
   const afterDraw = { ...match, sides: { ...match.sides, [seat]: { ...drawn, focus: side.focus - DRAW_FOCUS_COST } } };
   return withCombatLog(resolveDiscardPassives(afterDraw, overflow, resolution, drawEventId), seat, 'draw-card', resolution);
+}
+
+function startLineControlTurn(match: SharedMatch, catalog: CombatCatalog, random: () => number, preview: boolean): SharedMatch {
+  const seat = match.activeSeat;
+  const resolution = createEffectResolution(match, catalog, random, preview);
+  const drawn = drawRunes(match, seat, 1, resolution);
+  const ready = resolveSeatPassives(drawn, seat, 'start-turn', resolution);
+  return withCombatLog({
+    ...ready, lineControl: { ...match.lineControl!, boardChangedAtStart: ready.board !== match.board },
+  }, seat, 'start-turn', resolution);
+}
+
+function finishLineControlTurn(
+  match: SharedMatch, catalog: CombatCatalog, random: () => number, preview: boolean, passed: boolean,
+): SharedMatch {
+  const seat = match.activeSeat;
+  const resolution = createEffectResolution(match, catalog, random, preview);
+  if (passed) recordCombatEvent(resolution, { type: 'turn-passed' });
+  const ready = resolveSeatPassives(match, seat, 'end-turn', resolution);
+  const completedTurns = match.completedTurns + 1;
+  const quietPass = passed && !match.lineControl!.boardChangedAtStart && match.board === ready.board;
+  const { points } = getLineControl(ready);
+  const leader = points.player === points.opponent ? null : points.player > points.opponent ? 'player' : 'opponent';
+  let result: MatchResult | null = null;
+  if (leader && points[leader] >= LINES_TO_WIN) result = { reason: 'line-control', winner: leader };
+  else if (quietPass && match.lineControl!.previousPassWasQuiet) result = { reason: 'stalemate', winner: leader };
+  else if (completedTurns >= match.rules.roundLimit * 2) result = { reason: 'timeout', winner: leader };
+  if (result) recordCombatEvent(resolution, { type: 'match-ended', result });
+
+  const logged = withCombatLog({
+    ...ready, completedTurns, result, lineControl: { previousPassWasQuiet: quietPass, boardChangedAtStart: false },
+  }, seat, 'end-turn', resolution, completedTurns);
+  if (result) return logged;
+
+  const activeSeat = seat === 'player' ? 'opponent' : 'player';
+  return startLineControlTurn({ ...logged, activeSeat }, catalog, random, preview);
 }
 
 function endMatchTurn(match: SharedMatch, seat: MatchSeat, catalog: CombatCatalog, random: () => number, preview: boolean): SharedMatch {
@@ -257,11 +299,17 @@ export function applyMatchCommand(
   switch (command.type) {
     case 'place-card': return placeMatchCard(match, command, catalog, random, preview);
     case 'draw-card': return drawOnTurn(match, command.seat, catalog, random, preview);
-    case 'end-turn': return endMatchTurn(match, command.seat, catalog, random, preview);
+    case 'end-turn': {
+      if (!match.lineControl) return endMatchTurn(match, command.seat, catalog, random, preview);
+      return mustPassTurn(match, command.seat, catalog)
+        ? finishLineControlTurn(match, catalog, random, preview, true) : match;
+    }
     case 'select-target': {
       const resolution = createEffectResolution(match, catalog, random, preview);
       const selected = resolveTargetSelection(match, command.seat, command.position, resolution);
-      return withCombatLog(finishIfDefeated(selected, resolution), command.seat, 'select-target', resolution);
+      const logged = withCombatLog(finishIfDefeated(selected, resolution), command.seat, 'select-target', resolution);
+      return selected !== match && logged.lineControl && !logged.pendingTarget
+        ? finishLineControlTurn(logged, catalog, random, preview, false) : logged;
     }
   }
 }

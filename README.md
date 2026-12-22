@@ -18,18 +18,18 @@ Open the local URL printed by Vite and select **Quick Play**.
 | `/` | Main menu and audio settings |
 | `/quick-play` | Draft three Disciplines and play an AI match, or continue an unfinished game. |
 | `/solo` | Adventure. Start a run or continue a valid local save. |
-| `/arena` | Read-only encounter catalogue showing enemy health, rosters, draft rules, and loot. |
+| `/arena` | Read-only rune library and encounter catalogue with rosters, draft rules, and loot. |
 
 The app uses React, TypeScript, Vite, Tailwind, Framer Motion, and Zustand for shared UI state.
 
-## Play Adventure
+## Play a match
 
-1. Travel from camp to an encounter. Both sides start each match at full health. Draft three Disciplines for a 15-card deck. Picks are exclusive to one side, and some opponents force or block specific Disciplines.
-2. Start with five cards each. The first player gets 3 Focus on the opening turn. Every subsequent turn has a base of 5 Focus. Spend 1 Focus to draw or 2 Focus to play a Rune on the shared 4×4 board. Blue borders mark your runes and orange borders mark the opponent's. Keep your hand between turns. Draws beyond six cards go to discard.
-3. End your turn to resolve end-of-turn Passives and attack with your total board Power, starting on the first turn. Damage spends the defender's Shield before Health. Your Focus resets to 5 after the attack. An unresolved Adventure match ends in defeat after 40 rounds.
-4. After a normal win, swap one reward for a card of the same Discipline or skip. Clear Goblin, Witch, and Shade, then explore a new tile to reveal Golem Lord. Defeating Golem Lord completes the run.
+1. Draft three Disciplines for a 15-rune deck. Picks are exclusive to one side.
+2. Each side starts with three runes. Draw one at the start of your turn, then play one rune. The turn advances after any required targets and end-of-turn effects resolve. Some runes draw extra cards.
+3. Compare each side’s total Power in each row and column. Each line with a strict lead gives one point. The first side to control five lines wins.
+4. If you have no legal play, you pass. If both sides pass without changing the board, the higher score wins. The higher score also wins at the 40-round limit. Equal scores at either ending are a draw.
 
-**Continue Run** restores the map, an unfinished draft, an active match including Focus, mandatory targets and combat log, or an unfinished reward choice. Schema 43 saves resume with 5 Focus per side.
+Adventure uses the same match rules. Travel to an encounter to draft, then win matches to advance through Greenwood. Continue restores your active match and any unfinished target selection. Matches saved under the previous rules finish under those rules.
 
 ## Development checks
 
@@ -48,7 +48,7 @@ See the [architecture guide](docs/architecture.md#verification) for the focused 
 | [Project instructions](Agents.md) | Code placement, state boundaries, and UI conventions |
 | [Glossary](GLOSSARY.md) | Gameplay terminology |
 | [Architecture](docs/architecture.md) | Entry points, state ownership, catalogues, and verification |
-| [Shared-board combat](docs/prd-9-shared-board-combat.md) | Current rules, design trade-offs, and the Stage 10 playtest plan |
+| [Shared-board combat](docs/prd-9-shared-board-combat.md) | Previous health-based combat and the Stage 10 playtest plan |
 | [Greenwood navigation](docs/prd-7-solo-map-navigation.md) | Tile topology, movement, and encounter progression |
 | [Changelog](docs/change-log.md) | Historical changes |
 

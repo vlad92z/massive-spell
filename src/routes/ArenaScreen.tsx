@@ -6,7 +6,6 @@ import { useClickSound } from '../hooks/useClickSound';
 import type { MonsterId } from '../types/game';
 import { getArenaMonsterDetails } from '../utils/arenaCatalog';
 import { MONSTER_CATALOG } from '../utils/monsterCatalog';
-import { getSharedMonsterHealth } from '../utils/monsterFactory';
 
 const monsters = Object.values(MONSTER_CATALOG);
 
@@ -116,10 +115,7 @@ export function ArenaBestiary() {
               <img src={monsterCombatPortraits[monster.id]} alt="" className="arena-enemy__portrait" />
               <div className="space-y-1 px-4 py-3">
                 <h2 className="text-2xl">{monster.name}</h2>
-                <div className="woodland-muted flex items-center justify-between gap-2 text-sm">
-                  <span>{getSharedMonsterHealth(monster)} HP</span>
-                  {monster.isBoss && <span className="text-[#ffc4a3]">Boss</span>}
-                </div>
+                {monster.isBoss && <p className="text-sm text-[#ffc4a3]">Boss</p>}
               </div>
             </button>
           ))}

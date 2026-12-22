@@ -7,7 +7,7 @@ import { SHARED_COMBAT_CATALOG as catalog } from './sharedCombatCatalog';
 
 const SOLO_STATE_KEY = 'necromancer-solo-state';
 const SOLO_BEST_KEY = 'massive-spell-adventure-best';
-export const SOLO_STATE_VERSION = 47;
+export const SOLO_STATE_VERSION = 48;
 
 const disciplines = new Set(catalog.disciplines.map(({ id }) => id));
 const locations = ['start', 'A', 'B', 'C', 'D'];
@@ -140,10 +140,10 @@ export function loadSoloState(): AdventureSession | null {
     const raw = window.localStorage.getItem(SOLO_STATE_KEY);
     if (!raw) return null;
     const payload: unknown = JSON.parse(raw);
-    if (isRecord(payload) && (payload.version === SOLO_STATE_VERSION || payload.version === 46 || payload.version === 45 || payload.version === 44 || payload.version === 43)) {
+    if (isRecord(payload) && typeof payload.version === 'number' && [SOLO_STATE_VERSION, 47, 46, 45, 44, 43].includes(payload.version)) {
       const withFocus = payload.version === 43 ? addFocusToSchema43(payload.state) : payload.state;
       const withCurrentRunes = payload.version === 43 || payload.version === 44 ? replaceRetiredRunes(withFocus) : withFocus;
-      const state = payload.version === SOLO_STATE_VERSION ? withCurrentRunes : migrateMatchShield(withCurrentRunes, payload.version === 46);
+      const state = payload.version >= 47 ? withCurrentRunes : migrateMatchShield(withCurrentRunes, payload.version === 46);
       if (isSession(state)) return state;
     }
   } catch {

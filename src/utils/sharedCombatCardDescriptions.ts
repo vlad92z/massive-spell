@@ -25,7 +25,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     case 'gain-power': {
       const action = effect.amount < 0 ? 'Lose' : 'Gain';
       const count = effect.per === 'shielded-rune' ? ' for every rune with Shield'
-        : effect.per === 'allied-rune' ? ' per allied rune' : '';
+        : effect.per === 'allied-rune' ? ' per allied rune' : effect.per === 'adjacent-rune' ? ' per adjacent rune' : '';
       return `${action} ${Math.abs(effect.amount)} Power${count}`;
     }
     case 'grant-power': return `Give all ${describeTarget(effect.filter, 'runes')} ${effect.amount} Power`;
@@ -41,6 +41,8 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
           : loses ? 'Lose' : 'Gain';
       return { action, stat: 'focus', amount: Math.abs(effect.amount) };
     }
+    case 'draw-runes':
+      return `${effect.target === 'both' ? 'Both sides draw' : effect.target === 'opponent' ? 'Opponent draws' : 'Draw'} ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'}`;
     case 'discard-random':
       return `${effect.target === 'both' ? 'Everybody discards' : effect.target === 'opponent' ? 'Foe: Discard' : 'Discard'} ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random${effect.target === 'both' ? '.' : ''}`;
     case 'heal': return effect.amount === 'source-stats' ? "Restore Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Restore Health equal to this rune's Power" : effect.per === 'adjacent-rune' ? `Restore ${effect.amount} Health for every adjacent rune` : effect.per === 'allied-rune' ? `Restore ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody restores ${effect.amount} Health` : `Restore ${effect.amount} Health`;

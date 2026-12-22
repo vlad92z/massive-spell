@@ -9,6 +9,7 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
   switch (event.type) {
     case 'card-played':
       return `${cardName} placed at ${square}.`;
+    case 'turn-passed': return 'No legal play. Turn passed.';
     case 'attack-skipped':
       return 'Opening attack skipped.';
     case 'attack-committed':
@@ -55,7 +56,9 @@ function describeEvent(event: CombatLogEvent, match: SharedMatch, catalog: Comba
       return `${match.sides[event.defender].name} took ${event.amount} HP damage · ${event.healthLeft} HP left.`;
     case 'match-ended': {
       const outcome = event.result.winner ? `${match.sides[event.result.winner].name} won.` : 'Draw.';
-      return event.result.reason === 'timeout' ? `Round limit reached. ${outcome}` : outcome;
+      if (event.result.reason === 'timeout') return `Round limit reached. ${outcome}`;
+      if (event.result.reason === 'stalemate') return `Both sides passed without changing the board. ${outcome}`;
+      return outcome;
     }
   }
 }

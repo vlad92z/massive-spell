@@ -8,9 +8,10 @@ import { CombatStatBadge } from './CombatStatBadge';
 import { monsterCombatPortraits } from './combatPortraits';
 import './CombatantPanel.css';
 
-export function CombatantPanel({ label, monster, stats, counterMotion, children }: {
+export function CombatantPanel({ label, monster, stats, points, counterMotion, children }: {
   label: 'Player' | 'Opponent';
   monster?: Pick<MonsterDefinition, 'id'>;
+  points?: number;
   stats?: { health: number; power: number; focus?: number; shield: number };
   counterMotion?: { health?: CounterMotion; power?: CounterMotion };
   children?: ReactNode;
@@ -20,9 +21,12 @@ export function CombatantPanel({ label, monster, stats, counterMotion, children 
 
   return (
     <section aria-label={label} className="combatant-panel combat-metal-frame" data-side={label.toLowerCase()}>
-      {image && (
+      {(image || points !== undefined) && (
         <div className="combatant-panel__portrait">
-          <img src={image} alt="" />
+          {image && <img src={image} alt="" />}
+          {points !== undefined && <div className="combatant-panel__score" aria-live="polite">
+            <span className="sr-only">{label}: </span>{points} <span>PTS</span>
+          </div>}
           {focus !== undefined && (
             <div className="combatant-panel__focus" role="img" aria-label={`${focus} Focus`} aria-live="polite">
               {Array.from({ length: Math.max(BASE_FOCUS, focus) }, (_, index) => (

@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlacedCard } from '../types/sharedCombat';
 import { advanceAdventure, createAdventureSession, type AdventureSession } from './adventureSession';
 import { getDraftOptions } from './disciplineDraft';
+import { localCombatEngine } from './localCombatEngine';
+import { getLegalPlacementPositions } from './sharedCombatQueries';
 import { applyMatchCommand } from './sharedCombat';
 import { getPendingTargetPositions } from './sharedCombatEffects';
 import { EFFECT_TEST_CATALOG } from './sharedCombatEffects.fixture';
-import { SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
+import { LINE_CONTROL_CATALOG, SHARED_COMBAT_CATALOG } from './sharedCombatCatalog';
 import { loadSoloState, saveSoloState, SOLO_STATE_VERSION } from './soloPersistence';
 
 const storageKey = 'necromancer-solo-state';
@@ -16,14 +18,17 @@ function firstDraft() {
   return advanceAdventure(createAdventureSession(42), { type: 'travel', target: { kind: 'road', tileKey: '0,0', roadId: 'right-75' } });
 }
 
-function firstMatch() {
+function firstMatch(legacy = false) {
   let session = firstDraft();
   while (session.draft?.activeSeat) {
     const [disciplineId] = getDraftOptions(session.draft, 'player');
     session = advanceAdventure(session, { type: 'pick', disciplineId });
     while (session.draft?.activeSeat === 'opponent') session = advanceAdventure(session, { type: 'opponent-draft-pick' });
   }
-  return advanceAdventure(session, { type: 'start-match' });
+  if (!legacy) return advanceAdventure(session, { type: 'start-match' });
+  return advanceAdventure(session, { type: 'start-match' }, {
+    combatEngine: (request) => localCombatEngine(request.type === 'start-match' ? { ...request, rules: undefined } : request),
+  }) as AdventureSession;
 }
 
 function chooseTarget(session: AdventureSession) {
@@ -32,7 +37,7 @@ function chooseTarget(session: AdventureSession) {
 }
 
 function pendingScorchFromOldCatalogue() {
-  const session = firstMatch();
+  const session = firstMatch(true);
   const match = session.match!;
   const { player, opponent } = match.sides;
   const scorch = [...player.hand, ...player.drawPile].find((id) => match.cards[id].definitionId === 'cinder')!;
@@ -97,8 +102,8 @@ describe('Adventure save and resume', () => {
       while (restored.draft?.activeSeat === 'opponent') restored = advanceAdventure(restored, { type: 'opponent-draft-pick' });
     }
     const started = advanceAdventure(reload(restored), { type: 'start-match' });
-    expect(started.match?.sides.player.hand).toHaveLength(5);
-    expect(started.match?.sides.opponent.hand).toHaveLength(5);
+    expect(started.match?.sides.player.hand).toHaveLength(4);
+    expect(started.match?.sides.opponent.hand).toHaveLength(3);
     expect(advanceAdventure(reload(started), { type: 'start-match' }).match).toEqual(started.match);
   });
 
@@ -144,14 +149,14 @@ describe('Adventure save and resume', () => {
   });
 
   it('restores spent Focus and the paid Draw log', () => {
-    const drawn = advanceAdventure(firstMatch(), { type: 'combat', command: { type: 'draw-card', seat: 'player' } });
+    const drawn = advanceAdventure(firstMatch(true), { type: 'combat', command: { type: 'draw-card', seat: 'player' } });
     expect(drawn.match?.sides.player.focus).toBe(2);
     expect(drawn.match?.combatLog.at(-1)?.action).toBe('draw-card');
     reload(drawn);
   });
 
   it('restores Unmake’s Power and the discard trigger after an overflowing Draw', () => {
-    const session = firstMatch();
+    const session = firstMatch(true);
     const match = session.match!;
     const unmake = Object.values(match.cards).find(({ definitionId }) => definitionId === 'void-shard')!;
     const { player } = match.sides;
@@ -178,29 +183,26 @@ describe('Adventure save and resume', () => {
     const opponentStep = { type: 'opponent-step' } as const;
     expect(advanceAdventure(start, opponentStep)).toBe(start);
 
-    const opponentTurn = advanceAdventure(start, { type: 'combat', command: { type: 'end-turn', seat: 'player' } });
+    const opening = start.match!;
+    const cardId = opening.sides.player.hand.find((id) => getLegalPlacementPositions(opening, 'player', id, LINE_CONTROL_CATALOG).length)!;
+    const [position] = getLegalPlacementPositions(opening, 'player', cardId, LINE_CONTROL_CATALOG);
+    const opponentTurn = advanceAdventure(start, { type: 'combat', command: { type: 'place-card', seat: 'player', cardId, position } });
     expect(opponentTurn.match?.activeSeat).toBe('opponent');
     expect(opponentTurn.match?.combatLog.some(({ action, seat }) => action === 'place-card' && seat === 'opponent')).toBe(false);
     const placed = advanceAdventure(reload(opponentTurn), opponentStep);
     expect(placed).toEqual(advanceAdventure(opponentTurn, opponentStep));
-    expect(placed.match?.combatLog).toHaveLength(opponentTurn.match!.combatLog.length + 1);
-    expect(placed.match?.combatLog.at(-1)).toMatchObject({ action: 'place-card', seat: 'opponent' });
-    expect(placed.match?.activeSeat).toBe('opponent');
-    expect(advanceAdventure(reload(placed), opponentStep)).toEqual(advanceAdventure(placed, opponentStep));
-
-    const match = placed.match!;
-    const readyToDraw = { ...placed, match: { ...match, sides: {
-      ...match.sides, opponent: { ...match.sides.opponent, focus: 1 },
-    } } };
-    const drawn = advanceAdventure(reload(readyToDraw), opponentStep);
-    expect(drawn.match?.sides.opponent.hand).toHaveLength(match.sides.opponent.hand.length + 1);
-    expect(drawn.match?.combatLog.at(-1)).toMatchObject({ action: 'draw-card', seat: 'opponent' });
-    expect(drawn.match?.activeSeat).toBe('opponent');
-    expect(advanceAdventure(reload(drawn), opponentStep).match?.activeSeat).toBe('player');
+    expect(placed.match?.combatLog[opponentTurn.match!.combatLog.length]).toMatchObject({ action: 'place-card', seat: 'opponent' });
+    reload(placed);
+    if (placed.match?.pendingTarget) {
+      expect(advanceAdventure(reload(placed), opponentStep)).toEqual(advanceAdventure(placed, opponentStep));
+    } else {
+      expect(placed.match?.activeSeat).toBe('player');
+      expect(advanceAdventure(placed, opponentStep)).toBe(placed);
+    }
   });
 
   it('resumes an unconfirmed replacement and commits the reward once', () => {
-    const session = firstMatch();
+    const session = firstMatch(true);
     const match = session.match!;
     const [attacker, ...hand] = match.sides.player.hand;
     const board = match.board.map((row) => [...row]);

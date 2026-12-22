@@ -3,7 +3,7 @@ import type {
   PendingDestroy, PlacedCard, RemovalReason, RemovedCard, SharedMatch,
 } from '../types/sharedCombat';
 
-import { randomIndex } from './sharedCombatCards';
+import { drawMatchCard, randomIndex } from './sharedCombatCards';
 import { getBoardShield, getEffectTargets, getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
 
 export { getPendingTargetPositions, matchesCardTarget } from './sharedCombatQueries';
@@ -28,6 +28,7 @@ export function recordCombatEvent(resolution: EffectResolution, event: CombatLog
 }
 
 export function getHealthResult(match: SharedMatch): MatchResult | null {
+  if (match.lineControl) return null;
   const playerDefeated = match.sides.player.health === 0;
   if (match.sides.opponent.health === 0) {
     return { reason: 'health', winner: playerDefeated ? (match.rules.simultaneousDefeatOutcome === 'draw' ? null : 'opponent') : 'player' };
@@ -98,6 +99,7 @@ function changeRunePower(
   if (amount === 0) return match;
   const cell = match.board[position.row][position.column]!;
   const power = Math.max(0, cell.power + amount);
+  if (power === cell.power && match.lineControl) return match;
   recordCombatEvent(resolution, { type: 'power-changed', cardId: cell.cardId, amount: power - cell.power, power, parentEventId });
   return replaceCell(match, position, { ...cell, power });
 }
@@ -149,6 +151,30 @@ function discardRandom(match: SharedMatch, seat: MatchSeat, amount: number, reso
   return resolveDiscardPassives(discarded, count, resolution, discardEventId);
 }
 
+export function drawRunes(
+  match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId?: string,
+): SharedMatch {
+  let side = match.sides[seat];
+  const overflow: string[] = [];
+  const count = Math.min(amount, side.drawPile.length + side.discardPile.length);
+  if (!count) return match;
+  for (let i = 0; i < count; i += 1) {
+    const drawn = drawMatchCard(side, match.rules.handLimit, resolution.random);
+    if (drawn.hand.length === side.hand.length) {
+      overflow.push(drawn.discardPile[drawn.discardPile.length - 1]);
+      side = { ...drawn, discardPile: drawn.discardPile.slice(0, -1) };
+    } else {
+      side = drawn;
+    }
+  }
+  const withOverflow = { ...side, discardPile: [...side.discardPile, ...overflow] };
+  const drawEventId = recordCombatEvent(resolution, {
+    type: 'cards-drawn', seat, amount: count, overflow: overflow.length, parentEventId,
+  });
+  return resolveDiscardPassives({ ...match, sides: { ...match.sides, [seat]: withOverflow } },
+    overflow.length, resolution, drawEventId);
+}
+
 function healSide(match: SharedMatch, seat: MatchSeat, amount: number, resolution: EffectResolution, parentEventId: string): SharedMatch {
   const side = match.sides[seat];
   const health = Math.min(side.health + amount, side.maxHealth);
@@ -196,7 +222,8 @@ function resolveEffect(
     }
     case 'gain-power': {
       let count = 1;
-      if (effect.per) {
+      if (effect.per === 'adjacent-rune') count = getEffectTargets(match, source, { adjacent: true }, resolution.catalog).length;
+      else if (effect.per) {
         count = match.board.flat().filter((cell) => cell && (
           effect.per === 'shielded-rune' ? cell.shield > 0 : match.cards[cell.cardId].owner === seat
         )).length;
@@ -258,6 +285,10 @@ function resolveEffect(
       if (effect.target === 'opponent') return changeFocus(match, opponent, effect.amount, resolution, parentEventId);
       const changed = changeFocus(match, seat, effect.amount, resolution, parentEventId);
       return effect.target === 'both' ? changeFocus(changed, opponent, effect.amount, resolution, parentEventId) : changed;
+    }
+    case 'draw-runes': {
+      const drawn = drawRunes(match, effect.target === 'opponent' ? opponent : seat, effect.amount, resolution, parentEventId);
+      return effect.target === 'both' ? drawRunes(drawn, opponent, effect.amount, resolution, parentEventId) : drawn;
     }
     case 'discard-random': {
       const first = discardRandom(match, effect.target === 'opponent' ? opponent : seat, effect.amount, resolution, parentEventId);

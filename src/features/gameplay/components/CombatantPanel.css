@@ -124,3 +124,19 @@
 @media (width < 56rem) {
   .combat-screen .combatant-panel__portrait { display: none; }
 }
+
+.combatant-panel__score {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 0.25em 0.42em;
+  border: 1px solid var(--portrait-accent);
+  border-radius: 4px 2px;
+  background: #171c25ed;
+  color: var(--portrait-accent);
+  box-shadow: 0 0 4px #11151b;
+  font: 700 clamp(1rem, 16cqi, 2rem) / 1 var(--combat-type);
+  font-variant-numeric: tabular-nums;
+}
+
+.combatant-panel__score span:not(.sr-only) { font-size: 0.53em; }

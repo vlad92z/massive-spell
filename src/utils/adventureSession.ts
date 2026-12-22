@@ -1,3 +1,4 @@
+import { LINE_CONTROL_RULES } from './sharedCombatQueries';
 import type { CombatEngine, CombatRequest, GameTransition } from '../types/combatEngine';
 import type { MapTravelTarget } from '../types/game';
 import type { CombatCatalog, MatchCommand, SharedMatch } from '../types/sharedCombat';
@@ -79,7 +80,7 @@ function updateCombat(
   let request: CombatRequest;
   if (action.type === 'start-match') {
     if (previous) return session;
-    request = { type: 'start-match', randomState, entries: {
+    request = { type: 'start-match', randomState, rules: LINE_CONTROL_RULES, entries: {
       player: { roster: run.roster, draftedDisciplines: draft.picked.player },
       opponent: { roster: createMonsterRoster(monster), draftedDisciplines: draft.picked.opponent },
     } };
@@ -97,7 +98,7 @@ function updateCombat(
 
   return mapCombatUpdate(combatEngine(request, signal), (update) => {
     if (!update || signal?.aborted) return session;
-    const match = !previous && import.meta.env.DEV
+    const match = !previous && !update.match.lineControl && import.meta.env.DEV
       ? { ...update.match, balanceStart: { seed: randomState, catalogVersion: BALANCE_CATALOG_VERSION } }
       : update.match;
     if (!match.result) return { ...session, match, randomState: update.randomState };

@@ -36,11 +36,11 @@ export type DestroyEffect = {
 } & DestroySelection;
 
 export type PassiveTrigger = 'start-turn' | 'end-turn' | 'overload' | 'discard' | 'shielded-play' | 'life-destroyed' | 'friendly-play';
-type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' | 'shielded-rune' };
+type PowerEffect = { type: 'gain-power'; amount: number; per?: 'allied-rune' | 'shielded-rune' | 'adjacent-rune' };
 type GrantPowerEffect = { type: 'grant-power'; amount: number; filter: CardTargetFilter & { adjacent?: boolean } };
 type ShieldEffect = { type: 'grant-shield'; amount: number; filter?: CardTargetFilter & { adjacent?: boolean }; per?: 'shielded-rune' };
 type FocusEffect = { type: 'change-focus'; amount: number; target: 'self' | 'opponent' | 'both' };
-type CardZoneEffect = { type: 'discard-random'; amount: number; target: 'self' | 'opponent' | 'both' };
+type CardZoneEffect = { type: 'discard-random' | 'draw-runes'; amount: number; target: 'self' | 'opponent' | 'both' };
 type HealthEffect = { type: 'heal'; amount: number; per?: 'allied-rune' | 'adjacent-rune'; target?: 'both' } | { type: 'self-damage'; amount: number | 'source-power' | 'source-stats' };
 type VariableCast = { type: 'self-damage' | 'grant-shield'; amount: 'consumed-power' } | { type: 'heal'; amount: 'source-power' } | { type: 'heal'; amount: 'source-stats' };
 type SelfDestroyEffect = { type: 'destroy-self' };
@@ -76,6 +76,7 @@ export interface MatchEntry {
 }
 
 export interface MatchRules {
+  objective?: 'line-control';
   rows: number;
   columns: number;
   firstSeat: MatchSeat;
@@ -126,6 +127,7 @@ export interface SharedMatch {
   board: readonly (readonly (PlacedCard | null)[])[];
   combatLog: readonly CombatLogEntry[];
   pendingTarget: PendingTarget | null;
+  lineControl?: { previousPassWasQuiet: boolean; boardChangedAtStart: boolean };
   balanceStart?: { seed: number; catalogVersion: string };
 }
 
@@ -150,7 +152,8 @@ export type PendingTarget = PendingDestroy | (PendingSelection & { kind: 'return
 
 export type MatchResult =
   | { reason: 'health'; winner: MatchSeat | null }
-  | { reason: 'timeout'; winner: 'opponent' | null };
+  | { reason: 'timeout' | 'stalemate'; winner: MatchSeat | null }
+  | { reason: 'line-control'; winner: MatchSeat };
 
 export interface PlaceCardCommand {
   seat: MatchSeat;
@@ -174,6 +177,7 @@ export interface RemovedCard extends PlacedCard {
 
 export type CombatLogEvent = (
   | { type: 'card-played'; cardId: string; position: BoardPosition }
+  | { type: 'turn-passed' }
   | { type: 'attack-skipped' }
   | { type: 'attack-committed'; defender: MatchSeat; power: number; contributors?: readonly Pick<PlacedCard, 'cardId' | 'power'>[] }
   | { type: 'shield-blocked'; defender: MatchSeat; amount: number }

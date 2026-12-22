@@ -13,7 +13,7 @@ function LibraryRuneList({ label, cards }: { label: string; cards: CombatCardDef
       <ul className="flex flex-wrap gap-x-3 gap-y-4">
         {cards.map((card, index) => (
           <li key={`${card.id}-${index}`}>
-            <SharedRuneCard card={card} size="compact" />
+            <SharedRuneCard powerOnly card={card} size="compact" />
           </li>
         ))}
       </ul>

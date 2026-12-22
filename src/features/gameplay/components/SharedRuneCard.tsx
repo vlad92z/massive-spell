@@ -29,6 +29,7 @@ function renderEffect(effect: CombatEffectDescription) {
 interface SharedRuneCardProps {
   card: CombatCardDefinition;
   size: 'hand' | 'compact';
+  powerOnly?: boolean;
   owner?: MatchSeat;
   isSelected?: boolean;
   disabled?: boolean;
@@ -36,7 +37,7 @@ interface SharedRuneCardProps {
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
 }
 
-export function SharedRuneCard({ card, size, owner, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
+export function SharedRuneCard({ card, size, owner, powerOnly, isSelected = false, disabled, onClick, onPointerDown }: SharedRuneCardProps) {
   const { consume, castEffects, passive } = describeSharedCombatEffects(card);
   const frame = {
     className: `shared-rune-card shared-rune-card--${size}`,
@@ -48,11 +49,11 @@ export function SharedRuneCard({ card, size, owner, isSelected = false, disabled
         <CombatRuneArtwork cardId={card.id} owner={owner} />
         <span className="shared-rune-card__stats">
           <CombatCounter label="Power" value={card.power} staticValue />
-          <CombatCounter label="Shield" value={card.shield} staticValue />
+          {!powerOnly && <CombatCounter label="Shield" value={card.shield} staticValue />}
         </span>
-        <span className="shared-rune-card__cost" role="img" aria-label={`Costs ${PLAY_FOCUS_COST} Focus`}>
+        {!powerOnly && <span className="shared-rune-card__cost" role="img" aria-label={`Costs ${PLAY_FOCUS_COST} Focus`}>
           {Array.from({ length: PLAY_FOCUS_COST }, (_, index) => <CombatStatBadge key={index} stat="focus" />)}
-        </span>
+        </span>}
       </span>
       <span className="shared-rune-card__box shared-rune-card__title font-pixel">{card.name}</span>
       <span className="shared-rune-card__box shared-rune-card__effects">

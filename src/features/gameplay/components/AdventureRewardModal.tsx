@@ -1,14 +1,13 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import type { CharacterRoster, CombatCardDefinition } from '../../../types/sharedCombat';
+import type { CharacterRoster, CombatCatalog } from '../../../types/sharedCombat';
 import type { RewardSelection } from '../../../utils/adventureSession';
 import { disciplineName } from '../../../utils/draftDescriptions';
-import { SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
+import { LINE_CONTROL_CATALOG, SHARED_COMBAT_CATALOG } from '../../../utils/sharedCombatCatalog';
 import { SharedRuneCard } from './SharedRuneCard';
 
-const sharedCards: Readonly<Record<string, CombatCardDefinition>> = SHARED_COMBAT_CATALOG.cards;
-
-export function AdventureRewardModal({ offers, roster, selection, onOffer, onReplacement, onSkip, onSwap, children }: {
+export function AdventureRewardModal({ offers, roster, selection, onOffer, onReplacement, onSkip, onSwap, children, legacy }: {
   offers: readonly string[];
+  legacy?: boolean;
   roster: CharacterRoster;
   selection: RewardSelection;
   onOffer: (id: string) => void;
@@ -18,6 +17,7 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
   onSwap: () => void;
 }) {
   const { offerId, replacementId } = selection;
+  const sharedCards: CombatCatalog['cards'] = (legacy ? SHARED_COMBAT_CATALOG : LINE_CONTROL_CATALOG).cards;
   const dialogRef = useRef<HTMLDivElement>(null);
   const replacementRef = useRef<HTMLDivElement>(null);
   const offer = offerId ? sharedCards[offerId] : null;
@@ -58,7 +58,7 @@ export function AdventureRewardModal({ offers, roster, selection, onOffer, onRep
           <p className="woodland-muted mt-2">Choose an upgrade, then swap out a rune from the same Discipline.</p>
           <div aria-label="Reward offers" className="mt-5 flex flex-wrap gap-5">
             {offers.map((id) => (
-              <SharedRuneCard key={id} card={sharedCards[id]} size="compact" isSelected={offerId === id} onClick={() => onOffer(id)} />
+              <SharedRuneCard powerOnly={!legacy} key={id} card={sharedCards[id]} size="compact" isSelected={offerId === id} onClick={() => onOffer(id)} />
             ))}
           </div>
           {offer && (
