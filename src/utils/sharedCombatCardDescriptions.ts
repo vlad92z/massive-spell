@@ -43,7 +43,7 @@ function describeEffect(effect: CastEffect): CombatEffectDescription {
     }
     case 'discard-random':
       return `${effect.target === 'both' ? 'Everybody discards' : effect.target === 'opponent' ? 'Foe: Discard' : 'Discard'} ${effect.amount} ${effect.amount === 1 ? 'rune' : 'runes'} at random${effect.target === 'both' ? '.' : ''}`;
-    case 'heal': return effect.amount === 'source-stats' ? "Gain Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Gain Health equal to this rune's Power" : effect.per === 'adjacent-rune' ? `Gain ${effect.amount} Health for every adjacent rune` : effect.per === 'allied-rune' ? `Gain ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody gains ${effect.amount} Health` : `Gain ${effect.amount} Health`;
+    case 'heal': return effect.amount === 'source-stats' ? "Restore Health equal to this rune's Power + Shield" : effect.amount === 'source-power' ? "Restore Health equal to this rune's Power" : effect.per === 'adjacent-rune' ? `Restore ${effect.amount} Health for every adjacent rune` : effect.per === 'allied-rune' ? `Restore ${effect.amount} Health for every friendly rune` : effect.target === 'both' ? `Everybody restores ${effect.amount} Health` : `Restore ${effect.amount} Health`;
     case 'power-per-adjacent-self-damage': return 'Gain 1 Power for every adjacent rune. Lose that much Health';
     case 'power-per-ally-self-damage': return 'Gain 1 Power per friendly rune. Lose Health equal to the Power gained';
     case 'scorch-fire': return 'Adjacent runes gain 1 Power. Lose 1 Health for each adjacent rune';
